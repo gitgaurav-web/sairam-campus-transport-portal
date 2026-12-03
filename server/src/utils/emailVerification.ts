@@ -67,10 +67,32 @@ export async function validateEmailWithDomainCheck(
       };
     }
   } catch (err: any) {
-    if (err?.message === 'DNS_TIMEOUT' || err?.code === 'ETIMEOUT' || err?.code === 'EAI_AGAIN') {
-      // Allow gracefully if local DNS resolver is temporarily unreachable/offline
-      return { valid: true, normalizedEmail };
+    const code = err?.code || err?.message;
+    const isResolverUnavailable =
+      code === 'DNS_TIMEOUT' ||
+      code === 'ETIMEOUT' ||
+      code === 'EAI_AGAIN' ||
+      code === 'ECONNREFUSED' ||
+      code === 'EREFUSED' ||
+      code === 'ESERVFAIL';
+
+    if (isResolverUnavailable) {
+      // Fallback to OS native DNS resolver (reliable on Windows & restricted DNS environments)
+      try {
+        await dns.lookup(domain);
+        return { valid: true, normalizedEmail };
+      } catch (lookupErr: any) {
+        if (lookupErr?.code === 'EAI_AGAIN' || lookupErr?.code === 'ETIMEOUT') {
+          return { valid: true, normalizedEmail };
+        }
+        return {
+          valid: false,
+          normalizedEmail,
+          error: `Domain "${domain}" does not exist or cannot receive emails.`,
+        };
+      }
     }
+
     return {
       valid: false,
       normalizedEmail,
