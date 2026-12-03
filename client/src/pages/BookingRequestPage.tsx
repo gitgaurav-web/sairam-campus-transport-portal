@@ -2,26 +2,13 @@ import React, { useState, useEffect } from 'react';
 import { useSearchParams, useNavigate } from 'react-router-dom';
 import {
   Car,
-  Bus,
-  Users,
   CheckCircle2,
   AlertCircle,
-  Sparkles,
   Send,
-  ArrowLeft,
-  FileCheck,
-  FileText,
-  X,
   ShieldCheck,
   MapPin,
-  Clock,
   Compass,
   FileUp,
-  Fuel,
-  Check,
-  ArrowRight,
-  Calendar,
-  AlertTriangle,
   Utensils,
 } from 'lucide-react';
 import confetti from 'canvas-confetti';
@@ -127,14 +114,11 @@ export const BookingRequestPage: React.FC = () => {
   const [departureTime, setDepartureTime] = useState<string>(initialDepTime);
   const [returnTime, setReturnTime] = useState<string>('17:30');
 
-  // Step 2: Optional Vehicle Category Hint (Exact vehicle & driver assigned by Transport Manager)
-  const [preferredVehicleType, setPreferredVehicleType] = useState<'ANY' | 'BUS' | 'CAR' | 'VAN'>('ANY');
-
   // Optional Food / Mess Arrangement State
   const [foodRequired, setFoodRequired] = useState<boolean>(false);
   const [foodDetails, setFoodDetails] = useState<string>('');
 
-  // Step 3: Traveling Faculty Coordinator
+  // Step 2: Traveling Faculty Coordinator
   const [coordinatorName, setCoordinatorName] = useState<string>(user?.name || '');
   const [coordinatorPhone, setCoordinatorPhone] = useState<string>(user?.phone || '');
   const [email, setEmail] = useState<string>(user?.email || '');
@@ -163,7 +147,6 @@ export const BookingRequestPage: React.FC = () => {
       const deptsData = await apiRequest<Department[]>('/users/departments');
       setDepartments(deptsData);
 
-      const targetTypeParam = searchParams.get('type');
       const targetPaxParam = searchParams.get('passengers');
       const targetPickup = searchParams.get('pickup');
       const targetDrop = searchParams.get('drop') || searchParams.get('destination');
@@ -182,10 +165,6 @@ export const BookingRequestPage: React.FC = () => {
       if (targetPaxParam) {
         const paxNum = parseInt(targetPaxParam, 10);
         if (!isNaN(paxNum) && paxNum > 0) setPassengerCount(paxNum);
-      }
-
-      if (targetTypeParam && ['BUS', 'CAR', 'VAN'].includes(targetTypeParam.toUpperCase())) {
-        setPreferredVehicleType(targetTypeParam.toUpperCase() as 'BUS' | 'CAR' | 'VAN');
       }
 
       const defaultDept = user?.departmentId || (deptsData.length > 0 ? deptsData[0].id : '');
@@ -308,7 +287,7 @@ export const BookingRequestPage: React.FC = () => {
       setSubmitting(true);
       const hasFoodText = Boolean(foodRequired && foodDetails.trim());
       const payload = {
-        preferredVehicleType,
+        preferredVehicleType: 'ANY',
         tripTitle: tripTitle.trim(),
         eventName: tripTitle.trim(),
         tripPurpose,
@@ -875,108 +854,12 @@ export const BookingRequestPage: React.FC = () => {
         </div>
 
         {/* ======================================================== */}
-        {/* STEP 2: Vehicle Category Hint & Fleet Status Overview */}
-        {/* ======================================================== */}
-        <div
-          id="field-vehicleId"
-          className="p-6 rounded-3xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 shadow-xs space-y-5"
-        >
-          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-slate-100 dark:border-slate-800 pb-3">
-            <div>
-              <h2 className="text-base font-bold text-slate-900 dark:text-white flex items-center gap-2">
-                <span className="w-6 h-6 rounded-full bg-blue-100 dark:bg-blue-950 text-blue-700 dark:text-blue-300 text-xs flex items-center justify-center font-bold">
-                  2
-                </span>
-                <span>Vehicle Allocation Policy &amp; Preferred Category</span>
-              </h2>
-              <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
-                The <strong>Transport Manager</strong> will review live vehicle &amp; driver availability for <strong>{startDate}</strong> and assign the exact fleet unit upon approval.
-              </p>
-            </div>
-
-            <div className="flex items-center gap-2 shrink-0">
-              <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-xl bg-blue-50 dark:bg-blue-950/40 text-blue-700 dark:text-blue-300 text-xs font-bold border border-blue-200 dark:border-blue-800">
-                <ShieldCheck className="w-3.5 h-3.5" />
-                <span>Assigned by Transport Manager</span>
-              </span>
-            </div>
-          </div>
-
-          <div className="p-4 rounded-2xl bg-blue-50/70 dark:bg-blue-950/30 border border-blue-200 dark:border-blue-800/60 flex items-start gap-3 text-xs text-blue-900 dark:text-blue-200">
-            <ShieldCheck className="w-5 h-5 text-blue-600 dark:text-blue-400 shrink-0 mt-0.5" />
-            <div className="space-y-1">
-              <p className="font-bold">Centralized Manager Vehicle Allocation Active</p>
-              <p className="text-blue-800/80 dark:text-blue-300/90 leading-relaxed">
-                Requesters only provide passenger count and optional category hint below. Specific bus/car and driver selection is managed exclusively by the <strong>Transport Manager</strong>, after which confirmation copies are sent to you, the <strong>Principal</strong>{foodRequired && foodDetails.trim() ? ', and the Mess Manager' : ''}.
-              </p>
-            </div>
-          </div>
-
-          <div className="space-y-2">
-            <label className="block text-xs font-bold text-slate-700 dark:text-slate-300 uppercase tracking-wider">
-              Preferred Vehicle Category (Optional Hint for Transport Manager)
-            </label>
-            <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
-              {[
-                { key: 'ANY', label: 'Let Manager Decide', sub: 'Best match for passengers', icon: Sparkles },
-                { key: 'BUS', label: 'College Bus', sub: '35-55 Seater (IV / Group)', icon: Bus },
-                { key: 'VAN', label: 'Traveller Van', sub: '14-20 Seater', icon: Car },
-                { key: 'CAR', label: 'Staff Car', sub: '4-7 Seater (VIP / Faculty)', icon: Car },
-              ].map((opt) => {
-                const Icon = opt.icon;
-                const isSelected = preferredVehicleType === opt.key;
-                return (
-                  <button
-                    key={opt.key}
-                    type="button"
-                    onClick={() => setPreferredVehicleType(opt.key as any)}
-                    className={`p-3.5 rounded-2xl border text-left transition cursor-pointer flex flex-col gap-1 ${
-                      isSelected
-                        ? 'border-blue-600 dark:border-amber-400 ring-2 ring-blue-600/20 dark:ring-amber-400/20 bg-blue-50/60 dark:bg-blue-950/40'
-                        : 'border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800/60 hover:border-slate-300'
-                    }`}
-                  >
-                    <div className="flex items-center justify-between">
-                      <Icon className={`w-4 h-4 ${isSelected ? 'text-blue-600 dark:text-amber-400' : 'text-slate-400'}`} />
-                      {isSelected && <Check className="w-3.5 h-3.5 text-blue-600 dark:text-amber-400" />}
-                    </div>
-                    <span className="text-xs font-bold text-slate-900 dark:text-white mt-1">{opt.label}</span>
-                    <span className="text-[10px] text-slate-500 dark:text-slate-400">{opt.sub}</span>
-                  </button>
-                );
-              })}
-            </div>
-          </div>
-
-          {/* Route Corridor Summary Strip */}
-          <div className="p-3.5 rounded-2xl bg-slate-900 text-white flex flex-col sm:flex-row sm:items-center justify-between gap-3 text-xs">
-            <div className="flex items-center gap-2">
-              <Compass className="w-4 h-4 text-amber-400 shrink-0" />
-              <div>
-                <span className="text-[10px] uppercase font-bold text-slate-400 block">
-                  Route Corridor &amp; Window:
-                </span>
-                <span className="font-semibold text-white">
-                  {pickupLocation || 'Campus Gate 1'} ➔ {dropLocation || 'Destination'} ({startDate}, {departureTime} - {returnTime})
-                </span>
-              </div>
-            </div>
-
-            <div className="flex items-center gap-2 shrink-0">
-              <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-slate-800 text-amber-300 font-bold border border-slate-700">
-                <span>Manager Checks Availability</span>
-              </span>
-            </div>
-          </div>
-        </div>
-
-        {/* ======================================================== */}
-        {/* STEP 3: Traveling Faculty Coordinator Credentials */}
+        {/* STEP 2: Traveling Faculty Coordinator Credentials */}
         {/* ======================================================== */}
         <div className="p-6 rounded-3xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 shadow-xs space-y-4">
           <h2 className="text-base font-bold text-slate-900 dark:text-white flex items-center gap-2">
             <span className="w-6 h-6 rounded-full bg-blue-100 dark:bg-blue-950 text-blue-700 dark:text-blue-300 text-xs flex items-center justify-center font-bold">
-              3
+              2
             </span>
             <span>Traveling Faculty Coordinator</span>
           </h2>
@@ -1051,12 +934,12 @@ export const BookingRequestPage: React.FC = () => {
         </div>
 
         {/* ======================================================== */}
-        {/* STEP 4: Special Requirements & Sanction Letter */}
+        {/* STEP 3: Special Requirements & Sanction Letter */}
         {/* ======================================================== */}
         <div className="p-6 rounded-3xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 shadow-xs space-y-4">
           <h2 className="text-base font-bold text-slate-900 dark:text-white flex items-center gap-2">
             <span className="w-6 h-6 rounded-full bg-blue-100 dark:bg-blue-950 text-blue-700 dark:text-blue-300 text-xs flex items-center justify-center font-bold">
-              4
+              3
             </span>
             <span>Special Requirements &amp; Sanction Letter</span>
           </h2>
