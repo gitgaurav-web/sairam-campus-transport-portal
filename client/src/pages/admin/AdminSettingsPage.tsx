@@ -98,8 +98,6 @@ export const AdminSettingsPage: React.FC = () => {
       { key: 'transportManagerEmail', fallback: 'estate.admin@sairamce.edu.in', label: 'Transport Manager Alert Email', required: true },
       { key: 'principalNotificationEmail', fallback: 'principal@sairamce.edu.in', label: 'Principal Approval Copy Email', required: true },
       { key: 'messManagerNotificationEmail', fallback: 'mess@sairamce.edu.in', label: 'Mess / Catering Manager Email', required: false },
-      { key: 'iqacNotificationEmail', fallback: 'iqac@sairamce.edu.in', label: 'IQAC Reference Email', required: false },
-      { key: 'storeNotificationEmail', fallback: 'store@sairamce.edu.in', label: 'Store & Estate Desk Email', required: false },
     ];
     for (const item of emailFieldsToCheck) {
       const check = getEmailInputState(settings[item.key], item.fallback, item.required);
@@ -532,27 +530,6 @@ export const AdminSettingsPage: React.FC = () => {
                   },
                 ];
 
-                const secondaryEmails = [
-                  {
-                    key: 'iqacNotificationEmail',
-                    label: 'IQAC Reference Email',
-                    placeholder: 'iqac@sairamce.edu.in',
-                    fallback: 'iqac@sairamce.edu.in',
-                    required: false,
-                    descBold: '',
-                    descText: 'Institutional IQAC archive reference email address.',
-                  },
-                  {
-                    key: 'storeNotificationEmail',
-                    label: 'Store & Estate Desk Email',
-                    placeholder: 'store@sairamce.edu.in',
-                    fallback: 'store@sairamce.edu.in',
-                    required: false,
-                    descBold: '',
-                    descText: 'Institutional campus store & logistics reference email.',
-                  },
-                ];
-
                 const renderEmailInput = (field: typeof primaryEmails[number]) => {
                   const validation = getEmailInputState(settings[field.key], field.fallback, field.required);
                   const borderClass =
@@ -593,14 +570,9 @@ export const AdminSettingsPage: React.FC = () => {
                 };
 
                 return (
-                  <>
-                    <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
-                      {primaryEmails.map(renderEmailInput)}
-                    </div>
-                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 pt-2">
-                      {secondaryEmails.map(renderEmailInput)}
-                    </div>
-                  </>
+                  <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+                    {primaryEmails.map(renderEmailInput)}
+                  </div>
                 );
               })()}
             </div>
