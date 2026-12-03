@@ -66,8 +66,48 @@ export const AdminSettingsPage: React.FC = () => {
     }
   };
 
+  const isValidEmailFormat = (value: string): boolean => {
+    const trimmed = value.trim();
+    if (!trimmed) return false;
+    return /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(trimmed);
+  };
+
+  const getEmailInputState = (value: string | undefined, fallback: string, required = false) => {
+    const raw = value !== undefined ? value : fallback;
+    const trimmed = raw.trim();
+    if (!trimmed) {
+      return {
+        raw,
+        state: required ? ('invalid' as const) : ('neutral' as const),
+        hint: required ? 'Email address is required' : '',
+      };
+    }
+    if (isValidEmailFormat(trimmed)) {
+      return { raw, state: 'valid' as const, hint: 'Valid email format' };
+    }
+    return {
+      raw,
+      state: 'invalid' as const,
+      hint: 'Enter a valid email (e.g. name@domain.com)',
+    };
+  };
+
   const handleSave = async (e: React.FormEvent) => {
     e.preventDefault();
+    const emailFieldsToCheck = [
+      { key: 'transportManagerEmail', fallback: 'estate.admin@sairamce.edu.in', label: 'Transport Manager Alert Email', required: true },
+      { key: 'principalNotificationEmail', fallback: 'principal@sairamce.edu.in', label: 'Principal Approval Copy Email', required: true },
+      { key: 'messManagerNotificationEmail', fallback: 'mess@sairamce.edu.in', label: 'Mess / Catering Manager Email', required: false },
+      { key: 'iqacNotificationEmail', fallback: 'iqac@sairamce.edu.in', label: 'IQAC Reference Email', required: false },
+      { key: 'storeNotificationEmail', fallback: 'store@sairamce.edu.in', label: 'Store & Estate Desk Email', required: false },
+    ];
+    for (const item of emailFieldsToCheck) {
+      const check = getEmailInputState(settings[item.key], item.fallback, item.required);
+      if (check.state === 'invalid') {
+        alert(`Please enter a valid email address for ${item.label}.`);
+        return;
+      }
+    }
     try {
       setSaving(true);
       await apiRequest('/settings', {
@@ -461,89 +501,108 @@ export const AdminSettingsPage: React.FC = () => {
 
             {/* Automated Dispatch Email Recipients (Strict Role Routing) */}
             <div className="space-y-4 pt-3 border-t border-slate-100 dark:border-slate-800">
-              <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
-                <div>
-                  <label className="block font-semibold text-slate-700 dark:text-slate-300 mb-1">
-                    Transport Manager Alert Email *
-                  </label>
-                  <input
-                    type="email"
-                    placeholder="estate.admin@sairamce.edu.in"
-                    value={settings.transportManagerEmail !== undefined ? settings.transportManagerEmail : 'estate.admin@sairamce.edu.in'}
-                    onChange={(e) => handleChange('transportManagerEmail', e.target.value)}
-                    className="w-full px-3 py-2 rounded-xl border border-amber-300 dark:border-amber-700 bg-white dark:bg-slate-800 text-xs"
-                  />
-                  <p className="text-[11px] text-slate-400 mt-1">
-                    <strong>PENDING Requests Only:</strong> Exclusively receives new transport requests to assign vehicle &amp; driver.
-                  </p>
-                </div>
+              {(() => {
+                const primaryEmails = [
+                  {
+                    key: 'transportManagerEmail',
+                    label: 'Transport Manager Alert Email *',
+                    placeholder: 'estate.admin@sairamce.edu.in',
+                    fallback: 'estate.admin@sairamce.edu.in',
+                    required: true,
+                    descBold: 'PENDING Requests Only:',
+                    descText: 'Exclusively receives new transport requests to assign vehicle & driver.',
+                  },
+                  {
+                    key: 'principalNotificationEmail',
+                    label: 'Principal Approval Copy Email *',
+                    placeholder: 'principal@sairamce.edu.in',
+                    fallback: 'principal@sairamce.edu.in',
+                    required: true,
+                    descBold: 'On Approval:',
+                    descText: 'Receives confirmed vehicle & driver copy + official PDF Gate Pass.',
+                  },
+                  {
+                    key: 'messManagerNotificationEmail',
+                    label: 'Mess / Catering Manager Email',
+                    placeholder: 'mess@sairamce.edu.in',
+                    fallback: 'mess@sairamce.edu.in',
+                    required: false,
+                    descBold: 'On Approval (If Food Requested):',
+                    descText: 'Receives catering slip ONLY when food option is filled.',
+                  },
+                ];
 
-                <div>
-                  <label className="block font-semibold text-slate-700 dark:text-slate-300 mb-1">
-                    Principal Approval Copy Email *
-                  </label>
-                  <input
-                    type="email"
-                    placeholder="principal@sairamce.edu.in"
-                    value={settings.principalNotificationEmail !== undefined ? settings.principalNotificationEmail : 'principal@sairamce.edu.in'}
-                    onChange={(e) => handleChange('principalNotificationEmail', e.target.value)}
-                    className="w-full px-3 py-2 rounded-xl border border-emerald-300 dark:border-emerald-700 bg-white dark:bg-slate-800 text-xs"
-                  />
-                  <p className="text-[11px] text-slate-400 mt-1">
-                    <strong>On Approval:</strong> Receives confirmed vehicle &amp; driver copy + official PDF Gate Pass.
-                  </p>
-                </div>
+                const secondaryEmails = [
+                  {
+                    key: 'iqacNotificationEmail',
+                    label: 'IQAC Reference Email',
+                    placeholder: 'iqac@sairamce.edu.in',
+                    fallback: 'iqac@sairamce.edu.in',
+                    required: false,
+                    descBold: '',
+                    descText: 'Institutional IQAC archive reference email address.',
+                  },
+                  {
+                    key: 'storeNotificationEmail',
+                    label: 'Store & Estate Desk Email',
+                    placeholder: 'store@sairamce.edu.in',
+                    fallback: 'store@sairamce.edu.in',
+                    required: false,
+                    descBold: '',
+                    descText: 'Institutional campus store & logistics reference email.',
+                  },
+                ];
 
-                <div>
-                  <label className="block font-semibold text-slate-700 dark:text-slate-300 mb-1">
-                    Mess / Catering Manager Email
-                  </label>
-                  <input
-                    type="email"
-                    placeholder="mess@sairamce.edu.in"
-                    value={settings.messManagerNotificationEmail !== undefined ? settings.messManagerNotificationEmail : 'mess@sairamce.edu.in'}
-                    onChange={(e) => handleChange('messManagerNotificationEmail', e.target.value)}
-                    className="w-full px-3 py-2 rounded-xl border border-orange-300 dark:border-orange-700 bg-white dark:bg-slate-800 text-xs"
-                  />
-                  <p className="text-[11px] text-slate-400 mt-1">
-                    <strong>On Approval (If Food Requested):</strong> Receives catering slip ONLY when food option is filled.
-                  </p>
-                </div>
-              </div>
+                const renderEmailInput = (field: typeof primaryEmails[number]) => {
+                  const validation = getEmailInputState(settings[field.key], field.fallback, field.required);
+                  const borderClass =
+                    validation.state === 'valid'
+                      ? 'border-2 border-emerald-500 ring-2 ring-emerald-500/20 bg-white dark:bg-slate-800 focus:outline-none'
+                      : validation.state === 'invalid'
+                      ? 'border-2 border-rose-500 ring-2 ring-rose-500/20 bg-rose-50/40 dark:bg-rose-950/30 focus:outline-none'
+                      : 'border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 focus:outline-none focus:ring-2 focus:ring-blue-500/30';
 
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 pt-2">
-                <div>
-                  <label className="block font-semibold text-slate-700 dark:text-slate-300 mb-1">
-                    IQAC Reference Email
-                  </label>
-                  <input
-                    type="email"
-                    placeholder="iqac@sairamce.edu.in"
-                    value={settings.iqacNotificationEmail !== undefined ? settings.iqacNotificationEmail : 'iqac@sairamce.edu.in'}
-                    onChange={(e) => handleChange('iqacNotificationEmail', e.target.value)}
-                    className="w-full px-3 py-2 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-xs"
-                  />
-                  <p className="text-[11px] text-slate-400 mt-1">
-                    Institutional IQAC archive reference email address.
-                  </p>
-                </div>
+                  return (
+                    <div key={field.key}>
+                      <label className="block font-semibold text-slate-700 dark:text-slate-300 mb-1">
+                        {field.label}
+                      </label>
+                      <input
+                        type="email"
+                        placeholder={field.placeholder}
+                        value={validation.raw}
+                        onChange={(e) => handleChange(field.key, e.target.value)}
+                        className={`w-full px-3 py-2 rounded-xl text-xs transition ${borderClass}`}
+                      />
+                      {validation.state === 'valid' && (
+                        <p className="text-[10.5px] font-semibold text-emerald-600 dark:text-emerald-400 mt-1">
+                          ✓ Valid email
+                        </p>
+                      )}
+                      {validation.state === 'invalid' && (
+                        <p className="text-[10.5px] font-semibold text-rose-600 dark:text-rose-400 mt-1">
+                          ✕ {validation.hint}
+                        </p>
+                      )}
+                      <p className="text-[11px] text-slate-400 mt-1">
+                        {field.descBold && <strong>{field.descBold} </strong>}
+                        {field.descText}
+                      </p>
+                    </div>
+                  );
+                };
 
-                <div>
-                  <label className="block font-semibold text-slate-700 dark:text-slate-300 mb-1">
-                    Store &amp; Estate Desk Email
-                  </label>
-                  <input
-                    type="email"
-                    placeholder="store@sairamce.edu.in"
-                    value={settings.storeNotificationEmail !== undefined ? settings.storeNotificationEmail : 'store@sairamce.edu.in'}
-                    onChange={(e) => handleChange('storeNotificationEmail', e.target.value)}
-                    className="w-full px-3 py-2 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-xs"
-                  />
-                  <p className="text-[11px] text-slate-400 mt-1">
-                    Institutional campus store &amp; logistics reference email.
-                  </p>
-                </div>
-              </div>
+                return (
+                  <>
+                    <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+                      {primaryEmails.map(renderEmailInput)}
+                    </div>
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 pt-2">
+                      {secondaryEmails.map(renderEmailInput)}
+                    </div>
+                  </>
+                );
+              })()}
             </div>
 
             {/* Public Upcoming Events Privacy Mode */}
