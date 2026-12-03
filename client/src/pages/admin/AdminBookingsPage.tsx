@@ -1,7 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { apiRequest, downloadCsvFile } from '../../services/api';
-import { Booking, Hall, Department } from '../../types';
+import { Booking, Hall, Department, Driver } from '../../types';
 import { StatusBadge } from '../../components/StatusBadge';
 import {
   Layers,
@@ -94,6 +94,8 @@ export const AdminBookingsPage: React.FC = () => {
   const [selectedBookingForAction, setSelectedBookingForAction] = useState<Booking | null>(null);
   const [actionNotes, setActionNotes] = useState('');
   const [actionVehicleId, setActionVehicleId] = useState('');
+  const [actionDriverId, setActionDriverId] = useState('');
+  const [driversList, setDriversList] = useState<Driver[]>([]);
   const [actionDriverName, setActionDriverName] = useState('');
   const [actionDriverPhone, setActionDriverPhone] = useState('');
   const [actionSubmitting, setActionSubmitting] = useState(false);
@@ -138,18 +140,33 @@ export const AdminBookingsPage: React.FC = () => {
     }
   };
 
-  const openActionModal = (booking: Booking) => {
+  const openActionModal = async (booking: Booking) => {
     setSelectedBookingForAction(booking);
     setActionNotes(booking.adminNotes || '');
     setActionVehicleId(booking.vehicleId || '');
+    setActionDriverId(booking.assignedDriverId || '');
     setActionDriverName(booking.assignedDriverName || booking.vehicle?.driverName || '');
     setActionDriverPhone(booking.assignedDriverPhone || booking.vehicle?.driverPhone || '');
+
+    try {
+      const endD = booking.endDate && booking.endDate >= booking.bookingDate ? booking.endDate : booking.bookingDate;
+      const dList = await apiRequest<Driver[]>(
+        `/drivers?startDate=${booking.bookingDate}&endDate=${endD}&startTime=${encodeURIComponent(
+          booking.startTime
+        )}&endTime=${encodeURIComponent(booking.endTime)}&excludeBookingId=${encodeURIComponent(booking.id)}`
+      );
+      setDriversList(dList);
+    } catch {
+      setDriversList([]);
+    }
   };
 
   const closeActionModal = () => {
     setSelectedBookingForAction(null);
     setActionNotes('');
     setActionVehicleId('');
+    setActionDriverId('');
+    setDriversList([]);
     setActionDriverName('');
     setActionDriverPhone('');
   };
@@ -191,6 +208,7 @@ export const AdminBookingsPage: React.FC = () => {
         method: 'PATCH',
         body: JSON.stringify({
           vehicleId: resolvedVehId || undefined,
+          assignedDriverId: actionDriverId || undefined,
           assignedDriverName: actionDriverName.trim() || undefined,
           assignedDriverPhone: actionDriverPhone.trim() || undefined,
           adminNotes: finalNotes,
@@ -818,6 +836,10 @@ export const AdminBookingsPage: React.FC = () => {
                       setActionVehicleId(nextId);
                       const matched = halls.find((h) => h.id === nextId);
                       if (matched) {
+                        const matchDriver = driversList.find(
+                          (d) => d.name.trim().toLowerCase() === (matched.driverName || '').trim().toLowerCase()
+                        );
+                        setActionDriverId(matchDriver?.id || '');
                         setActionDriverName(matched.driverName || '');
                         setActionDriverPhone(matched.driverPhone || '');
                       }
@@ -835,6 +857,36 @@ export const AdminBookingsPage: React.FC = () => {
                   </select>
                 </div>
 
+                {driversList.length > 0 && (
+                  <div>
+                    <label className="text-[10.5px] font-semibold text-slate-700 dark:text-slate-300 block mb-1">
+                      Select Driver from Driver Master (Live Conflict Check)
+                    </label>
+                    <select
+                      value={actionDriverId}
+                      onChange={(e) => {
+                        const dId = e.target.value;
+                        setActionDriverId(dId);
+                        const picked = driversList.find((d) => d.id === dId);
+                        if (picked) {
+                          setActionDriverName(picked.name);
+                          setActionDriverPhone(picked.phone);
+                        }
+                      }}
+                      className="w-full px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-xs text-slate-800 dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-emerald-500/20 focus:border-emerald-500 font-semibold"
+                    >
+                      <option value="">-- Custom / Auto from Vehicle --</option>
+                      {driversList.map((d) => (
+                        <option key={d.id} value={d.id} disabled={d.status !== 'ACTIVE'}>
+                          {d.availableForSlot === false
+                            ? `⚠️ ${d.name} (${d.conflictReason || d.status})`
+                            : `✅ ${d.name} • ${d.phone} (Available)`}
+                        </option>
+                      ))}
+                    </select>
+                  </div>
+                )}
+
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
                   <div>
                     <label className="text-[10.5px] font-semibold text-slate-700 dark:text-slate-300 block mb-1">
@@ -843,7 +895,10 @@ export const AdminBookingsPage: React.FC = () => {
                     <input
                       type="text"
                       value={actionDriverName}
-                      onChange={(e) => setActionDriverName(e.target.value)}
+                      onChange={(e) => {
+                        setActionDriverId('');
+                        setActionDriverName(e.target.value);
+                      }}
                       placeholder="e.g. Ramesh Kumar"
                       className="w-full px-3 py-1.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-xs text-slate-800 dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-emerald-500/20 focus:border-emerald-500"
                     />
@@ -855,7 +910,10 @@ export const AdminBookingsPage: React.FC = () => {
                     <input
                       type="tel"
                       value={actionDriverPhone}
-                      onChange={(e) => setActionDriverPhone(e.target.value)}
+                      onChange={(e) => {
+                        setActionDriverId('');
+                        setActionDriverPhone(e.target.value);
+                      }}
                       placeholder="e.g. +91 98450 12345"
                       className="w-full px-3 py-1.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-xs text-slate-800 dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-emerald-500/20 focus:border-emerald-500 font-mono"
                     />

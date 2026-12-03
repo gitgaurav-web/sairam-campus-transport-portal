@@ -62,6 +62,31 @@ export interface Vehicle {
 
 export type Hall = Vehicle;
 
+export interface Driver {
+  id: string;
+  name: string;
+  phone: string;
+  licenseNumber: string;
+  licenseExpiry?: string | null;
+  badgeNumber?: string | null;
+  experienceYears: number;
+  status: 'ACTIVE' | 'ON_LEAVE' | 'INACTIVE';
+  notes?: string | null;
+  bookingsCount?: number;
+  availableForSlot?: boolean;
+  conflictReason?: string | null;
+  upcomingTrips?: {
+    id: string;
+    bookingId: string;
+    eventName: string;
+    bookingDate: string;
+    endDate?: string | null;
+    startTime: string;
+    endTime: string;
+    vehicleName?: string | null;
+  }[];
+}
+
 export interface Booking {
   id: string;
   bookingId: string; // e.g. REQ-DEC26-001, BUS-NOV26-001
@@ -115,6 +140,7 @@ export interface Booking {
 
   // Workflow & Dispatch
   status: 'PENDING' | 'APPROVED' | 'REJECTED' | 'CANCELLED';
+  assignedDriverId?: string | null;
   assignedDriverName?: string;
   assignedDriverPhone?: string;
   driverNotifiedAt?: string;

@@ -106,6 +106,8 @@ model Booking {
   
   // Administrative Workflow
   status              String      @default("PENDING") // PENDING, APPROVED, REJECTED, CANCELLED
+  assignedDriverId    String?
+  assignedDriver      Driver?     @relation(fields: [assignedDriverId], references: [id])
   assignedDriverName  String?
   assignedDriverPhone String?
   driverNotifiedAt    DateTime?
@@ -118,6 +120,21 @@ model Booking {
   odometerEnd         Int?        // Recorded at trip end
   createdAt           DateTime    @default(now())
   updatedAt           DateTime    @updatedAt
+}
+
+model Driver {
+  id              String    @id @default(uuid())
+  name            String
+  phone           String
+  licenseNumber   String    @unique
+  licenseExpiry   String?   // YYYY-MM-DD
+  badgeNumber     String?
+  experienceYears Int       @default(1)
+  status          String    @default("ACTIVE") // ACTIVE, ON_LEAVE, INACTIVE
+  notes           String?
+  createdAt       DateTime  @default(now())
+  updatedAt       DateTime  @updatedAt
+  bookings        Booking[]
 }
 
 model Maintenance {

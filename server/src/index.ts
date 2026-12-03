@@ -17,6 +17,7 @@ import notificationsRoutes from './routes/notifications';
 import activityLogsRoutes from './routes/activityLogs';
 import settingsRoutes from './routes/settings';
 import campusRoutes from './routes/campusRoutes';
+import driversRoutes from './routes/drivers';
 
 import helmet from 'helmet';
 import uploadRoutes, { handleAuthorizedFileDownload } from './routes/upload';
@@ -104,6 +105,7 @@ app.use('/api/notifications', notificationsRoutes);
 app.use('/api/activity-logs', activityLogsRoutes);
 app.use('/api/settings', settingsRoutes);
 app.use('/api/routes', campusRoutes);
+app.use('/api/drivers', driversRoutes);
 
 // Health Check
 app.get('/api/health', (_req, res) => {

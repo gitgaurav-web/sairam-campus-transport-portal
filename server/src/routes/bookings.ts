@@ -8,6 +8,7 @@ import { isValidStrictIsoDate, getLocalIsoDate, getLocalTime, isValidStrictTime 
 import { sendBookingNotificationEmail } from '../utils/emailService';
 import { sendDriverTripAssignmentSmsWhatsApp } from '../utils/smsWhatsAppService';
 import { apiMutationRateLimiter } from '../middleware/rateLimiter';
+import { checkDriverConflict } from '../utils/driverConflict';
 
 const router = Router();
 
@@ -644,7 +645,15 @@ router.get('/:id', authenticate, async (req: AuthRequest, res: Response): Promis
 router.patch('/:id/approve', authenticate, requireRole('ADMIN', 'SUPER_ADMIN'), apiMutationRateLimiter, async (req: AuthRequest, res: Response): Promise<void> => {
   try {
     const id = req.params.id as string;
-    const { vehicleId, hallId, adminNotes, assignedDriverName, assignedDriverPhone, odometerStart } = req.body;
+    const {
+      vehicleId,
+      hallId,
+      adminNotes,
+      assignedDriverId,
+      assignedDriverName,
+      assignedDriverPhone,
+      odometerStart,
+    } = req.body;
 
     const existing = await prisma.booking.findUnique({ where: { id }, include: { vehicle: true } });
     if (!existing) {
@@ -690,6 +699,33 @@ router.patch('/:id/approve', authenticate, requireRole('ADMIN', 'SUPER_ADMIN'), 
         throw new Error(`CONFLICT: ${conflict.reason}`);
       }
 
+      const rawDriverId = assignedDriverId?.trim() || null;
+      const rawDriverName = rawDriverId
+        ? (assignedDriverName?.trim() || undefined)
+        : (assignedDriverName?.trim() || existing.assignedDriverName || targetVehicle.driverName || undefined);
+      const rawDriverPhone = rawDriverId
+        ? (assignedDriverPhone?.trim() || undefined)
+        : (assignedDriverPhone?.trim() || existing.assignedDriverPhone || targetVehicle.driverPhone || undefined);
+
+      const driverCheck = await checkDriverConflict(tx, {
+        driverId: rawDriverId,
+        driverName: rawDriverName,
+        driverPhone: rawDriverPhone,
+        startDate: existing.bookingDate,
+        endDate: existing.endDate || existing.bookingDate,
+        startTime: existing.startTime,
+        endTime: existing.endTime,
+        excludeBookingId: existing.id,
+      });
+
+      if (driverCheck.hasConflict) {
+        const prefix = driverCheck.statusCode === 400 ? 'BAD_REQUEST:' : 'CONFLICT:';
+        throw new Error(`${prefix} ${driverCheck.reason}`);
+      }
+
+      const resolvedDriverName = assignedDriverName?.trim() || driverCheck.resolvedDriver?.name || rawDriverName || null;
+      const resolvedDriverPhone = assignedDriverPhone?.trim() || driverCheck.resolvedDriver?.phone || rawDriverPhone || null;
+
       return await tx.booking.update({
         where: { id },
         data: {
@@ -698,8 +734,9 @@ router.patch('/:id/approve', authenticate, requireRole('ADMIN', 'SUPER_ADMIN'), 
           approvedById: req.user!.id,
           approvedAt: new Date(),
           adminNotes: adminNotes !== undefined ? adminNotes : existing.adminNotes,
-          assignedDriverName: assignedDriverName?.trim() || existing.assignedDriverName || targetVehicle.driverName,
-          assignedDriverPhone: assignedDriverPhone?.trim() || existing.assignedDriverPhone || targetVehicle.driverPhone,
+          assignedDriverId: driverCheck.resolvedDriver?.id || rawDriverId,
+          assignedDriverName: resolvedDriverName,
+          assignedDriverPhone: resolvedDriverPhone,
           odometerStart: odometerStart !== undefined ? Number(odometerStart) : existing.odometerStart,
         },
         include: { vehicle: true, department: true, user: true },
@@ -805,6 +842,10 @@ router.patch('/:id/approve', authenticate, requireRole('ADMIN', 'SUPER_ADMIN'), 
       message: `Approved! ${assignedVehicleName} & driver ${driverName} assigned. Email sent to Faculty, Principal${updated.foodRequired && updated.foodDetails ? ' & Mess Manager' : ''}.`,
     });
   } catch (error: any) {
+    if (error.message && error.message.startsWith('BAD_REQUEST:')) {
+      res.status(400).json({ error: error.message.replace('BAD_REQUEST:', '').trim() });
+      return;
+    }
     if (error.message && error.message.startsWith('CONFLICT:')) {
       res.status(409).json({ error: error.message.replace('CONFLICT:', '').trim() });
       return;
@@ -1129,6 +1170,9 @@ router.put('/:id', authenticate, requireRole('ADMIN', 'SUPER_ADMIN'), apiMutatio
       email,
       specialRequirements,
       adminNotes,
+      assignedDriverId,
+      assignedDriverName,
+      assignedDriverPhone,
       status,
     } = req.body;
 
@@ -1152,6 +1196,10 @@ router.put('/:id', authenticate, requireRole('ADMIN', 'SUPER_ADMIN'), apiMutatio
     }
 
     const updated = await prisma.$transaction(async (tx) => {
+      let resolvedDriverId = assignedDriverId !== undefined ? (assignedDriverId?.trim() || null) : existing.assignedDriverId;
+      let resolvedDriverName = assignedDriverName !== undefined ? (assignedDriverName?.trim() || null) : existing.assignedDriverName;
+      let resolvedDriverPhone = assignedDriverPhone !== undefined ? (assignedDriverPhone?.trim() || null) : existing.assignedDriverPhone;
+
       if (targetStatus === 'APPROVED' && targetVehicleId) {
         const holidaySetting = await tx.systemSetting.findUnique({ where: { key: 'allowHolidayBookings' } });
         const allowHolidays = holidaySetting?.value === 'true';
@@ -1171,6 +1219,28 @@ router.put('/:id', authenticate, requireRole('ADMIN', 'SUPER_ADMIN'), apiMutatio
 
         if (conflict.hasConflict) {
           throw new Error(`CONFLICT: ${conflict.reason}`);
+        }
+
+        const driverCheck = await checkDriverConflict(tx, {
+          driverId: resolvedDriverId,
+          driverName: resolvedDriverName,
+          driverPhone: resolvedDriverPhone,
+          startDate: targetDate,
+          endDate: effectiveEnd,
+          startTime: resolvedStartTime,
+          endTime: resolvedEndTime,
+          excludeBookingId: id,
+        });
+
+        if (driverCheck.hasConflict) {
+          const prefix = driverCheck.statusCode === 400 ? 'BAD_REQUEST:' : 'CONFLICT:';
+          throw new Error(`${prefix} ${driverCheck.reason}`);
+        }
+
+        if (driverCheck.resolvedDriver) {
+          resolvedDriverId = driverCheck.resolvedDriver.id;
+          resolvedDriverName = resolvedDriverName || driverCheck.resolvedDriver.name;
+          resolvedDriverPhone = resolvedDriverPhone || driverCheck.resolvedDriver.phone;
         }
       }
 
@@ -1199,6 +1269,9 @@ router.put('/:id', authenticate, requireRole('ADMIN', 'SUPER_ADMIN'), apiMutatio
             ? (typeof specialRequirements === 'string' ? specialRequirements : JSON.stringify(specialRequirements || []))
             : existing.specialRequirements,
           adminNotes: adminNotes !== undefined ? adminNotes : existing.adminNotes,
+          assignedDriverId: resolvedDriverId,
+          assignedDriverName: resolvedDriverName,
+          assignedDriverPhone: resolvedDriverPhone,
           status: targetStatus,
           approvedById: (targetStatus === 'APPROVED' && !existing.approvedById) ? req.user!.id : existing.approvedById,
           approvedAt: (targetStatus === 'APPROVED' && !existing.approvedAt) ? new Date() : existing.approvedAt,
@@ -1214,6 +1287,10 @@ router.put('/:id', authenticate, requireRole('ADMIN', 'SUPER_ADMIN'), apiMutatio
       specialRequirements: JSON.parse(updated.specialRequirements || '[]'),
     });
   } catch (error: any) {
+    if (error.message && error.message.startsWith('BAD_REQUEST:')) {
+      res.status(400).json({ error: error.message.replace('BAD_REQUEST:', '').trim() });
+      return;
+    }
     if (error.message && error.message.startsWith('CONFLICT:')) {
       res.status(409).json({ error: error.message.replace('CONFLICT:', '').trim() });
       return;

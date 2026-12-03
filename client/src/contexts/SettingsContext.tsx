@@ -18,6 +18,7 @@ export interface SystemSettings {
   allowHolidayBookings: string;
   emailNotificationsEnabled: string;
   publicUpcomingDisplay: string;
+  customEquipmentCatalog?: string;
   transportOfficerEmail?: string;
   transportManagerEmail?: string;
   principalNotificationEmail?: string;

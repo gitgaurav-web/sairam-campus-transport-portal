@@ -1,6 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import { apiRequest } from '../../services/api';
-import { Booking, Vehicle, AvailabilityDayInfo } from '../../types';
+import { Booking, Vehicle, Driver, AvailabilityDayInfo } from '../../types';
 import { StatusBadge } from '../../components/StatusBadge';
 import {
   Clock,
@@ -30,8 +30,10 @@ export const AdminPendingPage: React.FC = () => {
 
   // Allocation & Approval Modal States
   const [availabilityMap, setAvailabilityMap] = useState<Record<string, Record<string, AvailabilityDayInfo>>>({});
+  const [driversList, setDriversList] = useState<Driver[]>([]);
   const [checkingFleet, setCheckingFleet] = useState(false);
   const [chosenVehicleId, setChosenVehicleId] = useState<string>('');
+  const [assignedDriverId, setAssignedDriverId] = useState<string>('');
   const [assignedDriverName, setAssignedDriverName] = useState<string>('');
   const [assignedDriverPhone, setAssignedDriverPhone] = useState<string>('');
   const [adminNotes, setAdminNotes] = useState('');
@@ -64,19 +66,29 @@ export const AdminPendingPage: React.FC = () => {
     setApprovalModal(true);
     setAdminNotes(booking.adminNotes || '');
     setChosenVehicleId(booking.vehicleId || '');
+    setAssignedDriverId(booking.assignedDriverId || '');
     setAssignedDriverName(booking.assignedDriverName || booking.vehicle?.driverName || '');
     setAssignedDriverPhone(booking.assignedDriverPhone || booking.vehicle?.driverPhone || '');
 
     try {
       setCheckingFleet(true);
       const endD = booking.endDate && booking.endDate >= booking.bookingDate ? booking.endDate : booking.bookingDate;
-      const availRes = await apiRequest<{ availability: Record<string, Record<string, AvailabilityDayInfo>> }>(
-        `/availability?startDate=${booking.bookingDate}&endDate=${endD}`
-      );
+      const [availRes, driversRes] = await Promise.all([
+        apiRequest<{ availability: Record<string, Record<string, AvailabilityDayInfo>> }>(
+          `/availability?startDate=${booking.bookingDate}&endDate=${endD}`
+        ),
+        apiRequest<Driver[]>(
+          `/drivers?startDate=${booking.bookingDate}&endDate=${endD}&startTime=${encodeURIComponent(
+            booking.startTime
+          )}&endTime=${encodeURIComponent(booking.endTime)}&excludeBookingId=${encodeURIComponent(booking.id)}`
+        ).catch(() => []),
+      ]);
       setAvailabilityMap(availRes.availability || {});
+      setDriversList(driversRes);
     } catch (err) {
       console.warn('Could not load live availability for date:', err);
       setAvailabilityMap({});
+      setDriversList([]);
     } finally {
       setCheckingFleet(false);
     }
@@ -84,6 +96,10 @@ export const AdminPendingPage: React.FC = () => {
 
   const handleSelectVehicleForBooking = (v: Vehicle) => {
     setChosenVehicleId(v.id);
+    const matchingDriver = driversList.find(
+      (d) => d.name.trim().toLowerCase() === (v.driverName || '').trim().toLowerCase()
+    );
+    setAssignedDriverId(matchingDriver?.id || '');
     setAssignedDriverName(v.driverName || '');
     setAssignedDriverPhone(v.driverPhone || '');
   };
@@ -101,6 +117,7 @@ export const AdminPendingPage: React.FC = () => {
         method: 'PATCH',
         body: JSON.stringify({
           vehicleId: chosenVehicleId,
+          assignedDriverId: assignedDriverId || undefined,
           assignedDriverName: assignedDriverName.trim(),
           assignedDriverPhone: assignedDriverPhone.trim(),
           adminNotes: adminNotes.trim(),
@@ -110,6 +127,7 @@ export const AdminPendingPage: React.FC = () => {
       setApprovalModal(false);
       setSelectedBooking(null);
       setChosenVehicleId('');
+      setAssignedDriverId('');
       setAssignedDriverName('');
       setAssignedDriverPhone('');
       setAdminNotes('');
@@ -461,8 +479,38 @@ export const AdminPendingPage: React.FC = () => {
             <div className="p-4 rounded-2xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200 dark:border-slate-700 space-y-3">
               <label className="text-xs font-bold uppercase tracking-wider text-slate-700 dark:text-slate-300 flex items-center gap-1.5">
                 <Phone className="w-3.5 h-3.5 text-emerald-500" />
-                <span>2. Confirm / Override Assigned Driver</span>
+                <span>2. Assign Driver (Live Conflict Check)</span>
               </label>
+
+              {driversList.length > 0 && (
+                <div>
+                  <label className="block text-[11px] font-semibold text-slate-500 mb-1">
+                    Select from Driver Master Roster
+                  </label>
+                  <select
+                    value={assignedDriverId}
+                    onChange={(e) => {
+                      const dId = e.target.value;
+                      setAssignedDriverId(dId);
+                      const picked = driversList.find((d) => d.id === dId);
+                      if (picked) {
+                        setAssignedDriverName(picked.name);
+                        setAssignedDriverPhone(picked.phone);
+                      }
+                    }}
+                    className="w-full px-3 py-2 rounded-xl border border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-900 text-xs font-semibold"
+                  >
+                    <option value="">-- Custom / Auto from Vehicle --</option>
+                    {driversList.map((d) => (
+                      <option key={d.id} value={d.id} disabled={d.status !== 'ACTIVE'}>
+                        {d.availableForSlot === false
+                          ? `⚠️ ${d.name} (${d.conflictReason || d.status})`
+                          : `✅ ${d.name} • ${d.phone} (Available)`}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+              )}
 
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs">
                 <div>
@@ -470,7 +518,10 @@ export const AdminPendingPage: React.FC = () => {
                   <input
                     type="text"
                     value={assignedDriverName}
-                    onChange={(e) => setAssignedDriverName(e.target.value)}
+                    onChange={(e) => {
+                      setAssignedDriverId('');
+                      setAssignedDriverName(e.target.value);
+                    }}
                     placeholder="e.g. Ramesh Kumar"
                     className="w-full px-3 py-2 rounded-xl border border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-900 text-xs"
                   />
@@ -480,7 +531,10 @@ export const AdminPendingPage: React.FC = () => {
                   <input
                     type="tel"
                     value={assignedDriverPhone}
-                    onChange={(e) => setAssignedDriverPhone(e.target.value)}
+                    onChange={(e) => {
+                      setAssignedDriverId('');
+                      setAssignedDriverPhone(e.target.value);
+                    }}
                     placeholder="e.g. 9845023456"
                     className="w-full px-3 py-2 rounded-xl border border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-900 text-xs font-mono"
                   />

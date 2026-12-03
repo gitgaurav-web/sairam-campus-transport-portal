@@ -36,6 +36,7 @@ const AdminReportsPage = lazy(() => import('./pages/admin/AdminReportsPage').the
 const AdminLogsPage = lazy(() => import('./pages/admin/AdminLogsPage').then((m) => ({ default: m.AdminLogsPage })));
 const AdminSettingsPage = lazy(() => import('./pages/admin/AdminSettingsPage').then((m) => ({ default: m.AdminSettingsPage })));
 const AdminRoutesPage = lazy(() => import('./pages/admin/AdminRoutesPage').then((m) => ({ default: m.AdminRoutesPage })));
+const AdminDriversPage = lazy(() => import('./pages/admin/AdminDriversPage').then((m) => ({ default: m.AdminDriversPage })));
 
 const PageLoader = () => (
   <div className="flex items-center justify-center min-h-[50vh] text-slate-500 text-xs">
@@ -140,6 +141,7 @@ export function App() {
                       <Route path="calendar" element={<CalendarPage />} />
                       <Route path="routes" element={<AdminRoutesPage />} />
                       <Route path="vehicles" element={<AdminVehiclesPage />} />
+                      <Route path="drivers" element={<AdminDriversPage />} />
                       <Route path="blocked-dates" element={<AdminBlockedDatesPage />} />
                       <Route path="maintenance" element={<AdminMaintenancePage />} />
                       <Route path="holidays" element={<AdminHolidaysPage />} />
