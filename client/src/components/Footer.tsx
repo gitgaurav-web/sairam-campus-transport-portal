@@ -2,9 +2,11 @@ import React from 'react';
 import { Link } from 'react-router-dom';
 import { Car, Mail, Phone, MapPin, ShieldCheck, ExternalLink, Calendar, Award } from 'lucide-react';
 import { useSettings } from '../contexts/SettingsContext';
+import { useAuth } from '../contexts/AuthContext';
 
 export const Footer: React.FC = () => {
   const { settings } = useSettings();
+  const { isAdmin } = useAuth();
 
   return (
     <footer className="border-t border-slate-200/80 bg-white dark:border-slate-800 dark:bg-slate-900 text-slate-600 dark:text-slate-400 text-xs">
@@ -42,19 +44,28 @@ export const Footer: React.FC = () => {
               Transport Services
             </h4>
             <ul className="space-y-2 text-xs">
+              {isAdmin && (
+                <>
+                  <li>
+                    <Link to="/vehicles" className="hover:text-blue-600 dark:hover:text-amber-400 transition">
+                      Campus Fleet Directory
+                    </Link>
+                  </li>
+                  <li>
+                    <Link to="/availability" className="hover:text-blue-600 dark:hover:text-amber-400 transition">
+                      Live Vehicle Availability
+                    </Link>
+                  </li>
+                  <li>
+                    <Link to="/calendar" className="hover:text-blue-600 dark:hover:text-amber-400 transition">
+                      Fleet Schedule Calendar
+                    </Link>
+                  </li>
+                </>
+              )}
               <li>
-                <Link to="/vehicles" className="hover:text-blue-600 dark:hover:text-amber-400 transition">
-                  Campus Fleet Directory
-                </Link>
-              </li>
-              <li>
-                <Link to="/availability" className="hover:text-blue-600 dark:hover:text-amber-400 transition">
-                  Live Vehicle Availability
-                </Link>
-              </li>
-              <li>
-                <Link to="/calendar" className="hover:text-blue-600 dark:hover:text-amber-400 transition">
-                  Fleet Schedule Calendar
+                <Link to="/routes" className="hover:text-blue-600 dark:hover:text-amber-400 transition">
+                  Daily Campus Bus Routes
                 </Link>
               </li>
               <li>

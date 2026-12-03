@@ -13,10 +13,12 @@ import {
   Sparkles,
 } from 'lucide-react';
 import { apiRequest } from '../services/api';
+import { useAuth } from '../contexts/AuthContext';
 import { CampusRoute, Vehicle, RouteStop } from '../types';
 import { CampusTransitExplorer } from '../components/CampusTransitExplorer';
 
 export const CampusRoutesPage: React.FC = () => {
+  const { isAdmin } = useAuth();
   const [routes, setRoutes] = useState<CampusRoute[]>([]);
   const [vehicles, setVehicles] = useState<Vehicle[]>([]);
   const [selectedRouteId, setSelectedRouteId] = useState<string>('route-101');
@@ -29,7 +31,7 @@ export const CampusRoutesPage: React.FC = () => {
         setLoading(true);
         const [routesData, vehiclesData] = await Promise.all([
           apiRequest<CampusRoute[]>('/routes').catch(() => []),
-          apiRequest<Vehicle[]>('/vehicles').catch(() => []),
+          isAdmin ? apiRequest<Vehicle[]>('/vehicles').catch(() => []) : Promise.resolve([]),
         ]);
         setRoutes(routesData);
         setVehicles(vehiclesData);
@@ -43,7 +45,7 @@ export const CampusRoutesPage: React.FC = () => {
       }
     };
     fetchRouteData();
-  }, []);
+  }, [isAdmin]);
 
   const handleSelectRouteFromSearch = (routeId: string, stopName?: string) => {
     setSelectedRouteId(routeId);

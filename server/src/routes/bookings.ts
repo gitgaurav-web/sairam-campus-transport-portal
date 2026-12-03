@@ -189,6 +189,51 @@ router.post('/', authenticate, apiMutationRateLimiter, async (req: AuthRequest, 
       return;
     }
 
+    const isTransportAdmin = req.user?.role === 'ADMIN' || req.user?.role === 'SUPER_ADMIN';
+    if (!isTransportAdmin) {
+      const policyRows = await prisma.systemSetting.findMany({
+        where: { key: { in: ['minAdvanceNoticeDays', 'maxAdvanceNoticeDays', 'allowWeekendBookings'] } },
+      });
+      const policyMap = Object.fromEntries(policyRows.map((row) => [row.key, row.value]));
+      const minNoticeDays = Number.parseInt(policyMap.minAdvanceNoticeDays || '0', 10);
+      const maxNoticeDays = Number.parseInt(policyMap.maxAdvanceNoticeDays || '0', 10);
+      const allowWeekendBookings = policyMap.allowWeekendBookings !== 'false';
+
+      const startMs = Date.parse(`${resolvedStartDate}T00:00:00Z`);
+      const todayMs = Date.parse(`${todayStr}T00:00:00Z`);
+      const daysAhead = Math.round((startMs - todayMs) / 86400000);
+
+      if (Number.isFinite(minNoticeDays) && minNoticeDays > 0 && daysAhead < minNoticeDays) {
+        res.status(400).json({
+          error: `Transport requests must be submitted at least ${minNoticeDays} day(s) in advance.`,
+          fieldErrors: { startDate: `Minimum ${minNoticeDays} day(s) advance notice required.` },
+        });
+        return;
+      }
+
+      if (Number.isFinite(maxNoticeDays) && maxNoticeDays > 0 && daysAhead > maxNoticeDays) {
+        res.status(400).json({
+          error: `Transport requests cannot be scheduled more than ${maxNoticeDays} day(s) in advance.`,
+          fieldErrors: { startDate: `Bookings are limited to ${maxNoticeDays} day(s) ahead.` },
+        });
+        return;
+      }
+
+      if (!allowWeekendBookings) {
+        const endMs = Date.parse(`${effectiveEnd}T00:00:00Z`);
+        for (let d = startMs; d <= endMs; d += 86400000) {
+          const dow = new Date(d).getUTCDay();
+          if (dow === 0 || dow === 6) {
+            res.status(400).json({
+              error: 'Weekend bookings (Saturday/Sunday) are currently disabled by Transport Policy.',
+              fieldErrors: { startDate: 'Selected dates include a weekend, which is disabled by policy.' },
+            });
+            return;
+          }
+        }
+      }
+    }
+
     let vehicle: any = null;
     if (targetVehicleId) {
       vehicle = await prisma.vehicle.findUnique({ where: { id: targetVehicleId } });

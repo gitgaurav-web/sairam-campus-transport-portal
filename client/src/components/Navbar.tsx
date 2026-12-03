@@ -141,12 +141,12 @@ export const Navbar: React.FC = () => {
     }
 
     if (text.includes('maintenance') || text.includes('service')) {
-      navigate(isAdmin ? '/admin/maintenance' : '/availability');
+      navigate(isAdmin ? '/admin/maintenance' : '/user/bookings');
       return;
     }
 
     if (text.includes('holiday') || text.includes('blocked')) {
-      navigate(isAdmin ? '/admin/blocked-dates' : '/calendar');
+      navigate(isAdmin ? '/admin/blocked-dates' : '/user/bookings');
       return;
     }
 

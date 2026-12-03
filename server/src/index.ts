@@ -52,17 +52,24 @@ const allowedOrigins = process.env.CLIENT_URL
 const corsOptions: cors.CorsOptions = {
   origin: (origin, callback) => {
     if (!origin) return callback(null, true);
-    if (origin.includes('localhost') || origin.includes('127.0.0.1')) {
-      return callback(null, true);
-    }
-    if (origin.endsWith('.onrender.com')) {
-      return callback(null, true);
-    }
     const normalizedOrigin = origin.replace(/\/$/, '');
+    try {
+      const { hostname } = new URL(origin);
+      if (
+        hostname === 'localhost' ||
+        hostname === '127.0.0.1' ||
+        hostname.endsWith('.onrender.com') ||
+        hostname.endsWith('.trycloudflare.com')
+      ) {
+        return callback(null, true);
+      }
+    } catch {
+      return callback(new Error('Invalid CORS origin'));
+    }
     if (allowedOrigins.length === 0 || allowedOrigins.includes(normalizedOrigin)) {
       return callback(null, true);
     }
-    return callback(null, true);
+    return callback(new Error(`Origin ${normalizedOrigin} is not allowed by CORS policy`));
   },
   credentials: true,
   methods: ['GET', 'POST', 'PUT', 'PATCH', 'DELETE', 'OPTIONS'],

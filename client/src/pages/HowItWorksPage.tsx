@@ -18,26 +18,26 @@ export const HowItWorksPage: React.FC = () => {
   const steps = [
     {
       num: '01',
-      title: 'Select Fleet & Check Availability',
-      desc: 'Browse the real-time schedule calendar to verify whether College Buses, Staff Cars, or Force Traveller Vans are free on your requested dates.',
+      title: 'Submit Trip Route & Passenger Count',
+      desc: 'Enter your pickup bay, destination address, travel dates, timings, passenger headcount, and academic purpose (Industrial Visit, Conference, Sports, etc.).',
       color: 'from-blue-600 to-indigo-600',
     },
     {
       num: '02',
-      title: 'Submit Vehicle Requisition',
-      desc: 'Specify the pickup bay, destination address, departure & return timings, passenger headcount, and academic purpose with HOD authorization.',
+      title: 'Optional Food / Mess Arrangement',
+      desc: 'If meals or refreshments are needed (e.g. for Industrial Visits), add manual food details. Only requisitions with food details trigger a Mess Manager catering copy.',
       color: 'from-indigo-600 to-purple-600',
     },
     {
       num: '03',
-      title: 'Automated Collision & Maintenance Check',
-      desc: 'The availability engine automatically verifies against confirmed bookings, RTO periodic garage maintenance, and institutional holidays.',
+      title: 'Transport Manager Fleet Allocation',
+      desc: 'Your pending request alerts the Transport Manager via instant pop-up & email. The Manager checks live bus/car & driver availability and assigns the ideal vehicle.',
       color: 'from-purple-600 to-pink-600',
     },
     {
       num: '04',
-      title: 'Approval & Driver WhatsApp Dispatch',
-      desc: 'Transport Desk confirms the booking, instantly dispatches the official WhatsApp/SMS trip duty slip to the driver, and issues a Gate Pass QR code.',
+      title: 'Principal & Mess Copies + QR Gate Pass',
+      desc: 'Upon approval, confirmation & Gate Pass PDF go to you and the Principal (plus Mess Manager if food requested), and driver receives a WhatsApp/SMS duty slip.',
       color: 'from-emerald-600 to-teal-600',
     },
   ];

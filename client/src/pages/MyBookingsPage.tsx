@@ -175,6 +175,22 @@ export const MyBookingsPage: React.FC = () => {
       y += 5;
       doc.text(`Department: ${selectedBooking.department?.name || 'Institutional'}`, 22, y);
 
+      if (selectedBooking.foodRequired && selectedBooking.foodDetails) {
+        y += 8;
+        doc.setFont('helvetica', 'bold');
+        doc.setFontSize(9.5);
+        doc.setTextColor(180, 83, 9);
+        doc.text('MESS / FOOD CATERING REQUISITION:', 20, y);
+        y += 5;
+        doc.setFont('helvetica', 'normal');
+        doc.setFontSize(8);
+        doc.setTextColor(120, 53, 15);
+        const foodLines = doc.splitTextToSize(selectedBooking.foodDetails, 166);
+        doc.text(foodLines, 22, y);
+        y += foodLines.length * 4.2;
+        doc.setTextColor(15, 23, 42);
+      }
+
       y += 10;
       doc.setFont('helvetica', 'bold');
       doc.setFontSize(10);
@@ -370,7 +386,7 @@ export const MyBookingsPage: React.FC = () => {
                 <div className="text-center space-y-2">
                   <div className="inline-block p-3 rounded-2xl bg-white border border-slate-200 shadow-xs">
                     <QRCodeSVG
-                      value={`PASS:${selectedBooking.bookingId}|VEHICLE:${selectedBooking.vehicle?.registrationNo}|DRIVER:${selectedBooking.assignedDriverName || 'DESIGNATED'}|STATUS:${selectedBooking.status}`}
+                      value={`PASS:${selectedBooking.bookingId}|VEHICLE:${selectedBooking.vehicle?.registrationNo || 'PENDING_ASSIGNMENT'}|DRIVER:${selectedBooking.assignedDriverName || 'PENDING'}|STATUS:${selectedBooking.status}`}
                       size={140}
                       level="M"
                     />

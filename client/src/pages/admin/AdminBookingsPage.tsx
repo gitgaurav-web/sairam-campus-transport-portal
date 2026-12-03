@@ -98,6 +98,10 @@ export const AdminBookingsPage: React.FC = () => {
   const [actionDriverPhone, setActionDriverPhone] = useState('');
   const [actionSubmitting, setActionSubmitting] = useState(false);
 
+  // Reject with Reason modal state
+  const [rejectModalTarget, setRejectModalTarget] = useState<Booking | null>(null);
+  const [rejectReasonText, setRejectReasonText] = useState('');
+
   // Action Dropdown state
   const [openDropdownId, setOpenDropdownId] = useState<string | null>(null);
 
@@ -254,6 +258,29 @@ export const AdminBookingsPage: React.FC = () => {
       loadData();
     } catch (err: any) {
       alert(err.message || 'Delete failed');
+    }
+  };
+
+  const handleRejectSubmit = async () => {
+    if (!rejectModalTarget || !rejectReasonText.trim()) return;
+    try {
+      setActionSubmitting(true);
+      await apiRequest(`/bookings/${rejectModalTarget.id}/reject`, {
+        method: 'PATCH',
+        body: JSON.stringify({
+          rejectionReason: rejectReasonText.trim(),
+          adminNotes: actionNotes.trim() || undefined,
+        }),
+      });
+      alert('Booking rejected and rejection reason emailed to requester.');
+      setRejectModalTarget(null);
+      setRejectReasonText('');
+      closeActionModal();
+      loadData();
+    } catch (err: any) {
+      alert(err.message || 'Rejection failed');
+    } finally {
+      setActionSubmitting(false);
     }
   };
 
@@ -610,7 +637,23 @@ export const AdminBookingsPage: React.FC = () => {
                                   </button>
                                 )}
 
-                                {/* Option 3: Cancel */}
+                                {/* Option 3: Reject with Reason */}
+                                {b.status === 'PENDING' && (
+                                  <button
+                                    type="button"
+                                    onClick={() => {
+                                      setOpenDropdownId(null);
+                                      setRejectModalTarget(b);
+                                      setRejectReasonText(b.rejectionReason || '');
+                                    }}
+                                    className="w-full text-left px-4 py-2 flex items-center gap-2.5 text-rose-700 dark:text-rose-400 hover:bg-rose-50 dark:hover:bg-rose-950/50 transition cursor-pointer"
+                                  >
+                                    <AlertTriangle className="w-3.5 h-3.5 text-rose-500" />
+                                    <span>Reject (With Reason)</span>
+                                  </button>
+                                )}
+
+                                {/* Option 3.5: Cancel */}
                                 {b.status !== 'CANCELLED' && b.status !== 'REJECTED' && (
                                   <button
                                     type="button"
@@ -912,6 +955,22 @@ export const AdminBookingsPage: React.FC = () => {
                   </button>
                 )}
 
+                {/* Reject Booking */}
+                {selectedBookingForAction.status === 'PENDING' && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setRejectModalTarget(selectedBookingForAction);
+                      setRejectReasonText(selectedBookingForAction.rejectionReason || '');
+                    }}
+                    disabled={actionSubmitting}
+                    className="inline-flex items-center gap-1 px-3.5 py-2 rounded-xl border border-rose-300 dark:border-rose-800 bg-rose-50 dark:bg-rose-950/40 hover:bg-rose-100 text-rose-700 dark:text-rose-300 font-semibold text-xs transition cursor-pointer"
+                  >
+                    <AlertTriangle className="w-3.5 h-3.5" />
+                    <span>Reject with Reason</span>
+                  </button>
+                )}
+
                 {/* Cancel Booking */}
                 {selectedBookingForAction.status !== 'CANCELLED' && selectedBookingForAction.status !== 'REJECTED' && (
                   <button
@@ -938,6 +997,52 @@ export const AdminBookingsPage: React.FC = () => {
                   </button>
                 )}
               </div>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Reject with Reason Modal */}
+      {rejectModalTarget && (
+        <div className="fixed inset-0 z-[60] flex items-center justify-center p-4 bg-slate-950/70 backdrop-blur-sm animate-fade-in">
+          <div className="bg-white dark:bg-slate-900 rounded-3xl border border-slate-200 dark:border-slate-800 p-6 max-w-md w-full space-y-4 shadow-2xl">
+            <h3 className="font-bold text-lg text-slate-900 dark:text-white">
+              Reject Request {rejectModalTarget.bookingId}
+            </h3>
+            <p className="text-xs text-slate-500">
+              Only the requester ({rejectModalTarget.email}) will receive the email explaining why this booking was rejected.
+            </p>
+            <div>
+              <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">
+                Reason for Rejection *
+              </label>
+              <textarea
+                rows={3}
+                value={rejectReasonText}
+                onChange={(e) => setRejectReasonText(e.target.value)}
+                placeholder="e.g. No buses free on selected date due to VTU exam duty..."
+                className="w-full px-3 py-2 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-xs"
+              />
+            </div>
+            <div className="flex justify-end gap-2 pt-2">
+              <button
+                type="button"
+                onClick={() => {
+                  setRejectModalTarget(null);
+                  setRejectReasonText('');
+                }}
+                className="px-4 py-2 rounded-xl border text-xs font-medium cursor-pointer"
+              >
+                Cancel
+              </button>
+              <button
+                type="button"
+                disabled={actionSubmitting || !rejectReasonText.trim()}
+                onClick={handleRejectSubmit}
+                className="px-4 py-2 rounded-xl bg-rose-600 hover:bg-rose-700 disabled:opacity-50 text-white text-xs font-bold cursor-pointer"
+              >
+                {actionSubmitting ? 'Rejecting...' : 'Confirm Rejection & Email Requester'}
+              </button>
             </div>
           </div>
         </div>

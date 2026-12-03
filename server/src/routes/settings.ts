@@ -7,24 +7,21 @@ import { apiMutationRateLimiter } from '../middleware/rateLimiter';
 const router = Router();
 
 export const DEFAULT_BOOKING_TERMS = [
-  'Sticking posters or notices on walls is strictly prohibited.',
-  'Use of double-sided tape, glue, nails, or any adhesive on walls is not allowed.',
-  'Any damage to walls, furniture, equipment, or other facilities must be repaired at the cost of the hosting department.',
-  'Furniture must be handled carefully and returned to its original arrangement after use.',
-  'All audio-visual equipment must be handled carefully. Unauthorised operation is not permitted.',
-  'Food and beverages are not permitted inside.',
-  'Any decorations or banners must be approved in advance.',
-  'Lights, AC, projectors, and other equipment must be switched off after use.',
-  'The hall must be vacated on time and left in proper condition.',
-  'Any damage or technical issues must be reported to the concerned authority immediately.',
-  'The hosting department is responsible for ensuring that all participants follow these rules.',
+  'Institutional vehicles (Cars, Buses, Vans) are exclusively for authorized academic, research, sports, or official college visits.',
+  'Only official requests forwarded with HOD approval and faculty coordinator undertaking will be confirmed by Transport Office.',
+  'Drivers must NOT be instructed to exceed speed governor limits (Max 40-60 km/h as per campus and state RTO regulations).',
+  'Smoking, consumption of alcohol, or hazardous items inside campus vehicles is strictly prohibited and subject to disciplinary action.',
+  'Faculty coordinator traveling must verify passenger headcount before departure and upon return at Campus Security Gate 1.',
+  'Toll receipts, parking vouchers, and fuel slips must be certified by the Faculty Coordinator and submitted to Accounts within 48 hours.',
+  'Night halts require prior written sanction from the Principal / Transport Officer during booking requisition.',
+  'In the event of road breakdown or emergency, immediately notify the Central Transport Helpdesk and Security Gate Control.',
 ];
 
 export const DEFAULT_EMAIL_GUIDELINES = [
-  'Entry Pass: Please present the attached PDF Gate Pass at the campus security gate and hall entrance.',
-  'Keys & AV Setup: Collect the hall key and verify equipment with the Store & Estate Office before your program starts.',
-  'Hall Decorum: Food, colored beverages, and sticking adhesive tapes or nails on walls/furniture are strictly prohibited.',
-  'Post-Event Checklist: Ensure all lights, projectors, and air conditioning units are switched off immediately upon conclusion.',
+  'Security Gate Pass: Present the digital or printed QR Gate Pass at College Gate 1 security before vehicle departure.',
+  'Driver Trip Sheet: Faculty coordinator must verify start and closing odometer readings on the driver trip log.',
+  'Student List: Submit a signed student nominal roll with guardian contact numbers to Campus Security before boarding.',
+  'Emergency Helpline: College Central Security: 080-27830221 / Transport Officer: +91 98765 00014.',
 ];
 
 export const EMAIL_SETTING_KEYS = [
@@ -76,7 +73,7 @@ router.get('/', async (_req: Request, res: Response): Promise<void> => {
   try {
     const list = await prisma.systemSetting.findMany();
     const settingsMap: Record<string, string> = {
-      siteName: 'Sri Sairam College Facility Booking Portal',
+      siteName: 'Sri Sairam Campus Transport Portal',
       institutionName: 'Sri Sairam College of Engineering',
       contactEmail: 'info@sairamce.edu.in',
       contactPhone: '080-27830221',
@@ -100,19 +97,19 @@ router.get('/', async (_req: Request, res: Response): Promise<void> => {
       storeNotificationEmail: 'store@sairamce.edu.in',
       bookingTermsAndConditions: JSON.stringify(DEFAULT_BOOKING_TERMS),
       emailHeaderTitle: 'SRI SAIRAM COLLEGE OF ENGINEERING',
-      emailHeaderSubtitle: 'Central Facilities Office • Official Campus Reservation Service',
-      emailApprovedHeadline: 'Your Facility Reservation is Confirmed!',
-      emailApprovedMessage: 'Great news! Your booking request for {hallName} has been approved by the administration. Your official Event Gate Pass & Entry Ticket is attached to this email as a PDF.',
-      emailPendingHeadline: 'Booking Request Received & Under Review',
-      emailPendingMessage: 'Thank you for submitting your booking request. Your reservation for {hallName} has been received and is currently under review by the Central Facilities Office. You will receive a confirmation once it is approved.',
-      emailRejectedHeadline: 'Booking Request Could Not Be Approved',
-      emailRejectedMessage: 'We regret to inform you that your reservation request for {hallName} on {bookingDate} could not be approved at this time.',
-      emailCancelledHeadline: 'Facility Reservation Cancelled',
-      emailCancelledMessage: 'This is to inform you that your reservation for {hallName} on {bookingDate} has been cancelled. The facility has been released and is open for other campus events.',
-      emailGuidelinesTitle: 'Important Guidelines for Faculty Coordinator:',
+      emailHeaderSubtitle: 'Central Transport Office • Institutional Fleet & Vehicle Portal',
+      emailApprovedHeadline: 'Your Vehicle Reservation & Gate Pass is Approved!',
+      emailApprovedMessage: 'Great news! Your campus vehicle booking for {vehicleName} has been approved by the Transport Office. Your official Transport Security Gate Pass & Driver Trip Sheet is attached.',
+      emailPendingHeadline: 'Vehicle Requisition Received & Under Review',
+      emailPendingMessage: 'Thank you for submitting your transport requisition. Your booking request for {vehicleName} has been received and is currently under review by the Central Transport Desk.',
+      emailRejectedHeadline: 'Vehicle Requisition Could Not Be Approved',
+      emailRejectedMessage: 'We regret to inform you that your vehicle requisition for {vehicleName} on {bookingDate} could not be approved at this time.',
+      emailCancelledHeadline: 'Vehicle Reservation Cancelled',
+      emailCancelledMessage: 'This is to inform you that your reservation for {vehicleName} on {bookingDate} has been cancelled. The vehicle has been restored to the active fleet roster.',
+      emailGuidelinesTitle: 'Important Guidelines for Traveling Coordinator:',
       emailFacultyGuidelines: JSON.stringify(DEFAULT_EMAIL_GUIDELINES),
-      emailFooterLine1: 'Central Facilities Office • Sri Sairam College of Engineering',
-      emailFooterLine2: 'Sai Leo Nagar, Guddanahalli Village, Anekal, Bengaluru, Karnataka • Helpdesk: facilities@sairamce.edu.in',
+      emailFooterLine1: 'Central Transport Logistics Office • Sri Sairam College of Engineering',
+      emailFooterLine2: 'Sai Leo Nagar, Guddanahalli Village, Anekal, Bengaluru, Karnataka • Transport Desk: transport@sairamce.edu.in',
     };
 
     for (const item of list) {

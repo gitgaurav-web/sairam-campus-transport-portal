@@ -706,6 +706,11 @@ export async function generateBookingPdfBuffer(data: BookingPdfData): Promise<Bu
       // ==========================================
       const footerH = 46;
       const termsBoxH = 112;
+      if (currentY + termsBoxH + footerH + 18 > pageHeight - margin) {
+        doc.addPage();
+        doc.roundedRect(margin, margin, contentWidth, pageHeight - margin * 2, 10).lineWidth(1).strokeColor('#cbd5e1').stroke();
+        currentY = margin + 12;
+      }
       // Anchor terms box gracefully above the bottom footer to balance page height
       const termsBoxY = Math.max(currentY + 10, pageHeight - margin - footerH - termsBoxH - 8);
       const termsBoxW = contentWidth - 20;
