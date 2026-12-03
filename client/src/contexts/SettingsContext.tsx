@@ -19,6 +19,9 @@ export interface SystemSettings {
   emailNotificationsEnabled: string;
   publicUpcomingDisplay: string;
   transportOfficerEmail?: string;
+  transportManagerEmail?: string;
+  principalNotificationEmail?: string;
+  messManagerNotificationEmail?: string;
   gateSecurityPhone?: string;
   bookingTermsAndConditions?: string;
   // Super Admin Email Customization
@@ -121,6 +124,9 @@ const defaultSettings: SystemSettings = {
   emailNotificationsEnabled: 'true',
   publicUpcomingDisplay: 'EVENT_TITLE',
   transportOfficerEmail: 'transport@sairamce.edu.in',
+  transportManagerEmail: 'estate.admin@sairamce.edu.in',
+  principalNotificationEmail: 'principal@sairamce.edu.in',
+  messManagerNotificationEmail: 'mess@sairamce.edu.in',
   gateSecurityPhone: '+91 98765 00019',
   bookingTermsAndConditions: JSON.stringify(DEFAULT_BOOKING_TERMS),
   ...DEFAULT_EMAIL_SETTINGS,

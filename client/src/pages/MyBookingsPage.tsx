@@ -131,8 +131,8 @@ export const MyBookingsPage: React.FC = () => {
       doc.setFontSize(8);
       doc.setTextColor(71, 85, 105);
       doc.text(`Status: ${selectedBooking.status}`, 22, y + 15);
-      doc.text(`Vehicle: ${selectedBooking.vehicle?.name} (${selectedBooking.vehicle?.registrationNo})`, 22, y + 21);
-      doc.text(`Driver: ${selectedBooking.assignedDriverName || selectedBooking.vehicle?.driverName || 'Designated Driver'} (${selectedBooking.assignedDriverPhone || selectedBooking.vehicle?.driverPhone || 'N/A'})`, 22, y + 27);
+      doc.text(`Vehicle: ${selectedBooking.vehicle?.name || 'Pending Manager Allocation'} (${selectedBooking.vehicle?.registrationNo || 'TBA'})`, 22, y + 21);
+      doc.text(`Driver: ${selectedBooking.assignedDriverName || selectedBooking.vehicle?.driverName || 'Will be assigned'} (${selectedBooking.assignedDriverPhone || selectedBooking.vehicle?.driverPhone || 'N/A'})`, 22, y + 27);
 
       doc.addImage(qrDataUrl, 'PNG', 156, y + 2, 30, 30);
 
@@ -313,8 +313,10 @@ export const MyBookingsPage: React.FC = () => {
 
                 <div className="grid grid-cols-2 sm:grid-cols-3 gap-3 text-xs text-slate-600 dark:text-slate-300 py-3">
                   <div className="flex items-center gap-1.5">
-                    <Car className="w-3.5 h-3.5 text-blue-500" />
-                    <span className="truncate">{b.vehicle?.name || b.hall?.name || 'Campus Vehicle'}</span>
+                    <Car className="w-3.5 h-3.5 text-blue-500 shrink-0" />
+                    <span className="truncate">
+                      {b.vehicle?.name || b.hall?.name || (b.preferredVehicleType && b.preferredVehicleType !== 'ANY' ? `Pending (${b.preferredVehicleType} Req.)` : 'Pending Manager Allocation')}
+                    </span>
                   </div>
                   <div className="flex items-center gap-1.5">
                     <Calendar className="w-3.5 h-3.5 text-indigo-500" />
@@ -395,11 +397,29 @@ export const MyBookingsPage: React.FC = () => {
                     </span>
                   </div>
                   <div className="flex justify-between py-1">
-                    <span className="text-slate-400">Registration No:</span>
-                    <span className="font-mono font-bold text-slate-800 dark:text-slate-200">
-                      {selectedBooking.vehicle?.registrationNo || 'KA-51-E-XXXX'}
+                    <span className="text-slate-400">Assigned Vehicle:</span>
+                    <span className="font-semibold text-slate-800 dark:text-slate-200 text-right">
+                      {selectedBooking.vehicle?.name || 'Pending Manager Allocation'}
                     </span>
                   </div>
+                  <div className="flex justify-between py-1">
+                    <span className="text-slate-400">Registration No:</span>
+                    <span className="font-mono font-bold text-slate-800 dark:text-slate-200">
+                      {selectedBooking.vehicle?.registrationNo || 'TBA'}
+                    </span>
+                  </div>
+                  {selectedBooking.foodRequired && selectedBooking.foodDetails && (
+                    <div className="p-3 rounded-xl bg-amber-50 dark:bg-amber-950/40 border border-amber-200 dark:border-amber-900 text-amber-900 dark:text-amber-200 text-[11px] mt-2">
+                      <span className="font-bold block">🍽️ Mess / Food Catering Copy:</span>
+                      <span className="whitespace-pre-wrap">{selectedBooking.foodDetails}</span>
+                    </div>
+                  )}
+                  {selectedBooking.rejectionReason && selectedBooking.status === 'REJECTED' && (
+                    <div className="p-3 rounded-xl bg-rose-50 dark:bg-rose-950/40 border border-rose-200 dark:border-rose-900 text-rose-800 dark:text-rose-200 text-[11px] mt-2">
+                      <span className="font-bold block">⚠️ Rejection Reason:</span>
+                      <span>{selectedBooking.rejectionReason}</span>
+                    </div>
+                  )}
                   {selectedBooking.adminNotes && (
                     <div className="p-3 rounded-xl bg-amber-50 dark:bg-amber-950/40 border border-amber-200 dark:border-amber-900 text-amber-800 dark:text-amber-200 text-[11px] mt-2">
                       <span className="font-bold block">Transport Admin Note:</span>

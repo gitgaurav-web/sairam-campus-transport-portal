@@ -22,6 +22,7 @@ import {
   ArrowRight,
   Calendar,
   AlertTriangle,
+  Utensils,
 } from 'lucide-react';
 import confetti from 'canvas-confetti';
 import { apiRequest } from '../services/api';
@@ -96,7 +97,6 @@ export const BookingRequestPage: React.FC = () => {
   // Live availability data mapped by date -> vehicleId -> AvailabilityDayInfo
   const [liveAvailability, setLiveAvailability] = useState<Record<string, Record<string, AvailabilityDayInfo>>>({});
   const [checkingAvailability, setCheckingAvailability] = useState(false);
-  const [vehicleCategoryFilter, setVehicleCategoryFilter] = useState<'ALL' | 'BUS' | 'CAR' | 'VAN'>('ALL');
 
   const todayIso = new Intl.DateTimeFormat('en-CA', {
     timeZone: 'Asia/Kolkata',
@@ -132,8 +132,12 @@ export const BookingRequestPage: React.FC = () => {
   const [departureTime, setDepartureTime] = useState<string>(initialDepTime);
   const [returnTime, setReturnTime] = useState<string>('17:30');
 
-  // Step 2: Selected Vehicle State
-  const [vehicleId, setVehicleId] = useState<string>('');
+  // Step 2: Optional Vehicle Category Hint (Exact vehicle & driver assigned by Transport Manager)
+  const [preferredVehicleType, setPreferredVehicleType] = useState<'ANY' | 'BUS' | 'CAR' | 'VAN'>('ANY');
+
+  // Optional Food / Mess Arrangement State
+  const [foodRequired, setFoodRequired] = useState<boolean>(false);
+  const [foodDetails, setFoodDetails] = useState<string>('');
 
   // Step 3: Traveling Faculty Coordinator
   const [coordinatorName, setCoordinatorName] = useState<string>(user?.name || '');
@@ -168,7 +172,6 @@ export const BookingRequestPage: React.FC = () => {
       setVehicles(vehiclesData);
       setDepartments(deptsData);
 
-      const targetVehicleParam = searchParams.get('vehicle') || searchParams.get('hall') || searchParams.get('vehicleId');
       const targetTypeParam = searchParams.get('type');
       const targetPaxParam = searchParams.get('passengers');
       const targetPickup = searchParams.get('pickup');
@@ -190,28 +193,9 @@ export const BookingRequestPage: React.FC = () => {
         if (!isNaN(paxNum) && paxNum > 0) setPassengerCount(paxNum);
       }
 
-      let chosenVehicleId = '';
-      if (targetVehicleParam && vehiclesData.length > 0) {
-        const queryLower = targetVehicleParam.toLowerCase();
-        const found = vehiclesData.find(
-          (v: Vehicle) =>
-            v.id.toLowerCase() === queryLower ||
-            v.name.toLowerCase().includes(queryLower) ||
-            (v.code && v.code.toLowerCase() === queryLower) ||
-            (v.registrationNo && v.registrationNo.toLowerCase() === queryLower)
-        );
-        if (found) chosenVehicleId = found.id;
+      if (targetTypeParam && ['BUS', 'CAR', 'VAN'].includes(targetTypeParam.toUpperCase())) {
+        setPreferredVehicleType(targetTypeParam.toUpperCase() as 'BUS' | 'CAR' | 'VAN');
       }
-
-      if (!chosenVehicleId && targetTypeParam && vehiclesData.length > 0) {
-        const foundByType = vehiclesData.find((v) => v.vehicleType === targetTypeParam);
-        if (foundByType) chosenVehicleId = foundByType.id;
-      }
-
-      if (!chosenVehicleId && vehiclesData.length > 0) {
-        chosenVehicleId = vehiclesData[0].id;
-      }
-      setVehicleId(chosenVehicleId);
 
       const defaultDept = user?.departmentId || (deptsData.length > 0 ? deptsData[0].id : '');
       setDepartmentId(defaultDept);
@@ -323,16 +307,6 @@ export const BookingRequestPage: React.FC = () => {
     if (!returnTime) {
       validationErrors.returnTime = 'Expected return time is required.';
     }
-    if (!vehicleId) {
-      validationErrors.vehicleId = 'Please select an available campus vehicle from the fleet below.';
-    } else {
-      // Check if the selected vehicle is currently booked
-      const dayData = liveAvailability[startDate]?.[vehicleId];
-      const isBooked = dayData?.status === 'BOOKED' || dayData?.hasApproved;
-      if (isBooked) {
-        validationErrors.vehicleId = 'The chosen vehicle is already reserved for another official booking on this schedule. Please select another available vehicle.';
-      }
-    }
 
     if (!coordinatorName.trim()) {
       validationErrors.coordinatorName = 'Coordinator faculty name is required.';
@@ -362,9 +336,9 @@ export const BookingRequestPage: React.FC = () => {
 
     try {
       setSubmitting(true);
+      const hasFoodText = Boolean(foodRequired && foodDetails.trim());
       const payload = {
-        vehicleId,
-        hallId: vehicleId,
+        preferredVehicleType,
         tripTitle: tripTitle.trim(),
         eventName: tripTitle.trim(),
         tripPurpose,
@@ -383,6 +357,8 @@ export const BookingRequestPage: React.FC = () => {
         participantCount: Number(passengerCount) || 1,
         estimatedKilometers: Number(estimatedKilometers) || 0,
         tollPaymentRequired,
+        foodRequired: hasFoodText,
+        foodDetails: hasFoodText ? foodDetails.trim() : null,
         coordinatorName: coordinatorName.trim(),
         coordinatorPhone: coordinatorPhone.trim(),
         contactNumber: coordinatorPhone.trim(),
@@ -418,7 +394,14 @@ export const BookingRequestPage: React.FC = () => {
     }
   };
 
-  const selectedVehicleObj = vehicles.find((v) => v.id === vehicleId);
+  const appendFoodItem = (itemText: string) => {
+    setFoodDetails((prev) => {
+      const clean = prev.trim();
+      if (!clean) return itemText;
+      if (clean.toLowerCase().includes(itemText.toLowerCase())) return clean;
+      return `${clean}, ${itemText}`;
+    });
+  };
 
   // Compute live vehicle statistics for current route & schedule
   const fleetAvailabilityList = vehicles.map((v) => {
@@ -426,43 +409,24 @@ export const BookingRequestPage: React.FC = () => {
     const isBooked = dayData?.status === 'BOOKED' || dayData?.hasApproved;
     const isPending = dayData?.status === 'PENDING' || dayData?.hasPending;
     const isMaintenance = dayData?.status === 'MAINTENANCE';
-    const isHoliday = dayData?.status === 'HOLIDAY';
 
     let availabilityState: 'AVAILABLE' | 'BOOKED' | 'PENDING' | 'MAINTENANCE' = 'AVAILABLE';
-    let statusLabel = 'Available / Free';
-    let conflictDetails = '';
-
     if (isBooked) {
       availabilityState = 'BOOKED';
-      statusLabel = 'Already Booked';
-      conflictDetails = dayData?.tripTitle || dayData?.eventName || 'Official Department Tour';
     } else if (isPending) {
       availabilityState = 'PENDING';
-      statusLabel = 'Pending Review';
-      conflictDetails = dayData?.tripTitle || dayData?.eventName || 'Awaiting Requisition Approval';
     } else if (isMaintenance) {
       availabilityState = 'MAINTENANCE';
-      statusLabel = 'In Garage / Maintenance';
-      conflictDetails = dayData?.reason || 'Scheduled Inspection';
     }
 
     return {
       vehicle: v,
       state: availabilityState,
-      statusLabel,
-      conflictDetails,
-      dayData,
     };
   });
 
   const availableCount = fleetAvailabilityList.filter((item) => item.state === 'AVAILABLE').length;
   const bookedCount = fleetAvailabilityList.filter((item) => item.state === 'BOOKED').length;
-
-  // Filtered by vehicle category
-  const filteredFleetList = fleetAvailabilityList.filter((item) => {
-    if (vehicleCategoryFilter === 'ALL') return true;
-    return item.vehicle.vehicleType === vehicleCategoryFilter;
-  });
 
   if (successBookingId) {
     return (
@@ -478,7 +442,7 @@ export const BookingRequestPage: React.FC = () => {
             Vehicle Booking Registered
           </h1>
           <p className="text-sm text-slate-500 dark:text-slate-400">
-            Your trip requisition has been recorded and submitted to the Transport Logistics Desk.
+            Your requisition has been forwarded to the <strong>Transport Manager</strong> for vehicle &amp; driver assignment.
           </p>
         </div>
 
@@ -491,7 +455,7 @@ export const BookingRequestPage: React.FC = () => {
           </span>
           <p className="text-xs text-slate-500">
             Route: <strong>{pickupLocation}</strong> ➔ <strong>{dropLocation}</strong> on <strong>{startDate}</strong>.
-            Upon review, your Transport Security Gate Pass with QR verification will be generated.
+            Once the Transport Manager selects an available vehicle &amp; driver and approves, confirmation copies will be sent to you, the <strong>Principal</strong>{foodRequired && foodDetails.trim() ? ', and the Mess Manager' : ''}.
           </p>
         </div>
 
@@ -507,6 +471,8 @@ export const BookingRequestPage: React.FC = () => {
               setSuccessBookingId(null);
               setTripTitle('');
               setDropLocation('');
+              setFoodRequired(false);
+              setFoodDetails('');
             }}
             className="px-6 py-3 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-800 dark:text-white font-bold text-xs transition"
           >
@@ -863,7 +829,7 @@ export const BookingRequestPage: React.FC = () => {
               <input
                 type="number"
                 min={1}
-                max={selectedVehicleObj?.capacity || 60}
+                max={120}
                 value={passengerCount}
                 onChange={(e) => setPassengerCount(Number(e.target.value))}
                 className="w-full px-4 py-2.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50/50 dark:bg-slate-800 text-xs font-medium focus:ring-2 focus:ring-blue-500 outline-hidden"
@@ -882,19 +848,93 @@ export const BookingRequestPage: React.FC = () => {
                 className="w-full px-4 py-2.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50/50 dark:bg-slate-800 text-xs font-medium focus:ring-2 focus:ring-blue-500 outline-hidden"
               />
             </div>
+
+            {/* Optional Food / Mess Catering Section (Prominent for Industrial Visit, Optional for All) */}
+            <div className="sm:col-span-2 pt-2">
+              <div
+                className={`p-4 rounded-2xl border transition-all space-y-3 ${
+                  foodRequired
+                    ? 'border-amber-400 dark:border-amber-600 bg-amber-50/70 dark:bg-amber-950/30 shadow-xs'
+                    : tripPurpose === 'INDUSTRIAL_VISIT'
+                    ? 'border-amber-200 dark:border-amber-800/60 bg-amber-50/30 dark:bg-amber-950/10'
+                    : 'border-slate-200 dark:border-slate-700 bg-slate-50/50 dark:bg-slate-800/40'
+                }`}
+              >
+                <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+                  <label className="flex items-center gap-2.5 cursor-pointer select-none">
+                    <input
+                      type="checkbox"
+                      checked={foodRequired}
+                      onChange={(e) => setFoodRequired(e.target.checked)}
+                      className="w-4 h-4 rounded border-amber-400 text-amber-600 focus:ring-amber-500"
+                    />
+                    <span className="flex items-center gap-1.5 text-xs font-bold text-slate-900 dark:text-white">
+                      <Utensils className="w-4 h-4 text-amber-600 dark:text-amber-400" />
+                      <span>Need Food / Mess Catering Arrangement?</span>
+                      <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-slate-200/80 dark:bg-slate-700 text-slate-600 dark:text-slate-300">
+                        Optional
+                      </span>
+                    </span>
+                  </label>
+                  {tripPurpose === 'INDUSTRIAL_VISIT' && !foodRequired && (
+                    <span className="text-[11px] font-semibold text-amber-700 dark:text-amber-400">
+                      Industrial Visit selected — check box only if meals/snacks needed
+                    </span>
+                  )}
+                </div>
+
+                {foodRequired && (
+                  <div className="space-y-3 pt-2 border-t border-amber-200/70 dark:border-amber-800/50 animate-fadeIn">
+                    <div className="flex flex-wrap items-center gap-1.5">
+                      <span className="text-[10px] font-bold uppercase tracking-wider text-amber-700 dark:text-amber-400 mr-1">
+                        Quick Add:
+                      </span>
+                      {[
+                        'Morning Breakfast Packets',
+                        'Veg Lunch Meals',
+                        'Evening Tea & Snacks',
+                        'Mineral Water Bottles',
+                        'Dinner Packets',
+                      ].map((mealOpt) => (
+                        <button
+                          key={mealOpt}
+                          type="button"
+                          onClick={() => appendFoodItem(mealOpt)}
+                          className="text-[11px] px-2.5 py-1 rounded-lg bg-white dark:bg-slate-900 border border-amber-200 dark:border-amber-700 text-amber-900 dark:text-amber-200 hover:bg-amber-100 dark:hover:bg-amber-900/40 font-semibold transition cursor-pointer"
+                        >
+                          + {mealOpt}
+                        </button>
+                      ))}
+                    </div>
+
+                    <div>
+                      <label className="block text-xs font-bold text-slate-800 dark:text-slate-200 mb-1">
+                        Specify Food Menu, Quantity &amp; Timing (Manual Entry)
+                      </label>
+                      <textarea
+                        rows={2}
+                        value={foodDetails}
+                        onChange={(e) => setFoodDetails(e.target.value)}
+                        placeholder="Type what food is required (e.g. 50 Breakfast Boxes at 7:30 AM, 50 Veg Lunch Meals, Tea/Biscuits for 5 Faculty)"
+                        className="w-full px-3.5 py-2.5 rounded-xl border border-amber-300 dark:border-amber-700 bg-white dark:bg-slate-900 text-xs text-slate-900 dark:text-white focus:ring-2 focus:ring-amber-500 outline-hidden"
+                      />
+                      <p className="text-[11px] text-amber-800/80 dark:text-amber-300/80 mt-1">
+                        When filled, a catering copy will automatically be sent to the <strong>Mess Manager</strong> after the Transport Manager approves the trip. Leave unchecked/empty if no food is required.
+                      </p>
+                    </div>
+                  </div>
+                )}
+              </div>
+            </div>
           </div>
         </div>
 
         {/* ======================================================== */}
-        {/* STEP 2: Real-Time Fleet Availability Checker & Selection */}
+        {/* STEP 2: Vehicle Category Hint & Fleet Status Overview */}
         {/* ======================================================== */}
         <div
           id="field-vehicleId"
-          className={`p-6 rounded-3xl bg-white dark:bg-slate-900 border transition-all ${
-            fieldErrors.vehicleId
-              ? 'border-2 border-rose-500 ring-2 ring-rose-500/20 shadow-md shadow-rose-500/10'
-              : 'border-slate-200 dark:border-slate-800 shadow-xs'
-          } space-y-5`}
+          className="p-6 rounded-3xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 shadow-xs space-y-5"
         >
           <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-slate-100 dark:border-slate-800 pb-3">
             <div>
@@ -902,71 +942,68 @@ export const BookingRequestPage: React.FC = () => {
                 <span className="w-6 h-6 rounded-full bg-blue-100 dark:bg-blue-950 text-blue-700 dark:text-blue-300 text-xs flex items-center justify-center font-bold">
                   2
                 </span>
-                <span>Select Available Vehicle (Live Fleet Status)</span>
+                <span>Vehicle Allocation Policy &amp; Preferred Category</span>
               </h2>
               <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
-                Shows which campus buses, vans, and cars are already booked vs. free for your route on <strong>{startDate}</strong>.
+                The <strong>Transport Manager</strong> will review live vehicle &amp; driver availability for <strong>{startDate}</strong> and assign the exact fleet unit upon approval.
               </p>
             </div>
 
-            {/* Category Filter Pills */}
-            <div className="flex items-center gap-1 bg-slate-100 dark:bg-slate-800 p-1 rounded-xl text-xs font-bold self-start sm:self-auto">
-              <button
-                type="button"
-                onClick={() => setVehicleCategoryFilter('ALL')}
-                className={`px-2.5 py-1 rounded-lg transition ${
-                  vehicleCategoryFilter === 'ALL'
-                    ? 'bg-white dark:bg-slate-900 text-blue-600 dark:text-amber-400 shadow-xs'
-                    : 'text-slate-600 dark:text-slate-400'
-                }`}
-              >
-                All Fleet ({fleetAvailabilityList.length})
-              </button>
-              <button
-                type="button"
-                onClick={() => setVehicleCategoryFilter('BUS')}
-                className={`px-2.5 py-1 rounded-lg transition ${
-                  vehicleCategoryFilter === 'BUS'
-                    ? 'bg-white dark:bg-slate-900 text-blue-600 dark:text-amber-400 shadow-xs'
-                    : 'text-slate-600 dark:text-slate-400'
-                }`}
-              >
-                Buses
-              </button>
-              <button
-                type="button"
-                onClick={() => setVehicleCategoryFilter('CAR')}
-                className={`px-2.5 py-1 rounded-lg transition ${
-                  vehicleCategoryFilter === 'CAR'
-                    ? 'bg-white dark:bg-slate-900 text-blue-600 dark:text-amber-400 shadow-xs'
-                    : 'text-slate-600 dark:text-slate-400'
-                }`}
-              >
-                Cars
-              </button>
-              <button
-                type="button"
-                onClick={() => setVehicleCategoryFilter('VAN')}
-                className={`px-2.5 py-1 rounded-lg transition ${
-                  vehicleCategoryFilter === 'VAN'
-                    ? 'bg-white dark:bg-slate-900 text-blue-600 dark:text-amber-400 shadow-xs'
-                    : 'text-slate-600 dark:text-slate-400'
-                }`}
-              >
-                Vans
-              </button>
+            <div className="flex items-center gap-2 shrink-0">
+              <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-xl bg-emerald-50 dark:bg-emerald-950/40 text-emerald-700 dark:text-emerald-300 text-xs font-bold border border-emerald-200 dark:border-emerald-800">
+                <span className="w-2 h-2 rounded-full bg-emerald-500 animate-pulse" />
+                <span>{checkingAvailability ? 'Checking fleet...' : `${availableCount} Fleet Units Free on ${startDate}`}</span>
+              </span>
             </div>
           </div>
 
-          {/* Missing Vehicle Warning Alert Banner */}
-          {fieldErrors.vehicleId && (
-            <div className="p-3.5 rounded-2xl bg-rose-50 dark:bg-rose-950/60 border-2 border-rose-300 dark:border-rose-800 text-rose-800 dark:text-rose-200 text-xs font-bold flex items-center gap-2 animate-bounce">
-              <AlertCircle className="w-4 h-4 shrink-0 text-rose-600 dark:text-rose-400" />
-              <span>{fieldErrors.vehicleId}</span>
+          <div className="p-4 rounded-2xl bg-blue-50/70 dark:bg-blue-950/30 border border-blue-200 dark:border-blue-800/60 flex items-start gap-3 text-xs text-blue-900 dark:text-blue-200">
+            <ShieldCheck className="w-5 h-5 text-blue-600 dark:text-blue-400 shrink-0 mt-0.5" />
+            <div className="space-y-1">
+              <p className="font-bold">Centralized Manager Vehicle Allocation Active</p>
+              <p className="text-blue-800/80 dark:text-blue-300/90 leading-relaxed">
+                Requesters only provide passenger count and optional category hint below. Specific bus/car and driver selection is managed exclusively by the <strong>Transport Manager</strong>, after which confirmation copies are sent to you, the <strong>Principal</strong>{foodRequired && foodDetails.trim() ? ', and the Mess Manager' : ''}.
+              </p>
             </div>
-          )}
+          </div>
 
-          {/* Real-Time Route & Availability Summary Banner */}
+          <div className="space-y-2">
+            <label className="block text-xs font-bold text-slate-700 dark:text-slate-300 uppercase tracking-wider">
+              Preferred Vehicle Category (Optional Hint for Transport Manager)
+            </label>
+            <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
+              {[
+                { key: 'ANY', label: 'Let Manager Decide', sub: 'Best match for passengers', icon: Sparkles },
+                { key: 'BUS', label: 'College Bus', sub: '35-55 Seater (IV / Group)', icon: Bus },
+                { key: 'VAN', label: 'Traveller Van', sub: '14-20 Seater', icon: Car },
+                { key: 'CAR', label: 'Staff Car', sub: '4-7 Seater (VIP / Faculty)', icon: Car },
+              ].map((opt) => {
+                const Icon = opt.icon;
+                const isSelected = preferredVehicleType === opt.key;
+                return (
+                  <button
+                    key={opt.key}
+                    type="button"
+                    onClick={() => setPreferredVehicleType(opt.key as any)}
+                    className={`p-3.5 rounded-2xl border text-left transition cursor-pointer flex flex-col gap-1 ${
+                      isSelected
+                        ? 'border-blue-600 dark:border-amber-400 ring-2 ring-blue-600/20 dark:ring-amber-400/20 bg-blue-50/60 dark:bg-blue-950/40'
+                        : 'border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800/60 hover:border-slate-300'
+                    }`}
+                  >
+                    <div className="flex items-center justify-between">
+                      <Icon className={`w-4 h-4 ${isSelected ? 'text-blue-600 dark:text-amber-400' : 'text-slate-400'}`} />
+                      {isSelected && <Check className="w-3.5 h-3.5 text-blue-600 dark:text-amber-400" />}
+                    </div>
+                    <span className="text-xs font-bold text-slate-900 dark:text-white mt-1">{opt.label}</span>
+                    <span className="text-[10px] text-slate-500 dark:text-slate-400">{opt.sub}</span>
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+
+          {/* Read-only Live Fleet Overview Strip */}
           <div className="p-3.5 rounded-2xl bg-slate-900 text-white flex flex-col sm:flex-row sm:items-center justify-between gap-3 text-xs">
             <div className="flex items-center gap-2">
               <Compass className="w-4 h-4 text-amber-400 shrink-0" />
@@ -982,8 +1019,7 @@ export const BookingRequestPage: React.FC = () => {
 
             <div className="flex items-center gap-3 shrink-0">
               <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-emerald-500/20 text-emerald-300 font-bold border border-emerald-500/30">
-                <span className="w-2 h-2 rounded-full bg-emerald-400 animate-pulse" />
-                <span>{availableCount} Vehicles Free</span>
+                <span>{availableCount} Free</span>
               </span>
               {bookedCount > 0 && (
                 <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-rose-500/20 text-rose-300 font-bold border border-rose-500/30">
@@ -991,100 +1027,6 @@ export const BookingRequestPage: React.FC = () => {
                 </span>
               )}
             </div>
-          </div>
-
-          {/* Vehicle Cards Grid with Live Status Badges */}
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
-            {filteredFleetList.map(({ vehicle: v, state, statusLabel, conflictDetails }) => {
-              const isSelected = vehicleId === v.id;
-              const isBooked = state === 'BOOKED';
-              const isPending = state === 'PENDING';
-              const isMaintenance = state === 'MAINTENANCE';
-              const isAvailable = state === 'AVAILABLE';
-
-              return (
-                <button
-                  key={v.id}
-                  type="button"
-                  onClick={() => {
-                    if (isBooked) {
-                      alert(`Notice: ${v.name} is already booked on ${startDate} for: "${conflictDetails}". Please choose an available vehicle.`);
-                      return;
-                    }
-                    setVehicleId(v.id);
-                    clearFieldError('vehicleId');
-                  }}
-                  className={`p-4 rounded-2xl border text-left transition flex flex-col justify-between space-y-2.5 relative cursor-pointer ${
-                    isBooked
-                      ? 'border-rose-300 dark:border-rose-900/60 bg-rose-50/40 dark:bg-rose-950/20 opacity-80'
-                      : isSelected
-                      ? 'border-blue-600 dark:border-amber-400 ring-2 ring-blue-600/30 dark:ring-amber-400/30 bg-blue-50/60 dark:bg-blue-950/40 shadow-md'
-                      : 'border-slate-200 dark:border-slate-700 hover:border-slate-300 bg-white dark:bg-slate-800/70'
-                  }`}
-                >
-                  <div>
-                    {/* Top Status Badge */}
-                    <div className="flex items-center justify-between gap-1">
-                      <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-slate-100 dark:bg-slate-700 text-slate-800 dark:text-slate-200">
-                        {v.vehicleType}
-                      </span>
-
-                      {isAvailable && (
-                        <span className="inline-flex items-center gap-1 text-[10px] font-black px-2 py-0.5 rounded-full bg-emerald-100 dark:bg-emerald-950 text-emerald-700 dark:text-emerald-300 border border-emerald-300 dark:border-emerald-800">
-                          <Check className="w-3 h-3" />
-                          <span>AVAILABLE (FREE)</span>
-                        </span>
-                      )}
-
-                      {isBooked && (
-                        <span className="inline-flex items-center gap-1 text-[10px] font-black px-2 py-0.5 rounded-full bg-rose-100 dark:bg-rose-950 text-rose-700 dark:text-rose-300 border border-rose-300 dark:border-rose-800">
-                          <AlertTriangle className="w-3 h-3" />
-                          <span>ALREADY BOOKED</span>
-                        </span>
-                      )}
-
-                      {isPending && (
-                        <span className="inline-flex items-center gap-1 text-[10px] font-bold px-2 py-0.5 rounded-full bg-amber-100 dark:bg-amber-950 text-amber-700 dark:text-amber-300 border border-amber-300 dark:border-amber-800">
-                          <Clock className="w-3 h-3" />
-                          <span>PENDING REVIEW</span>
-                        </span>
-                      )}
-
-                      {isMaintenance && (
-                        <span className="inline-flex items-center gap-1 text-[10px] font-bold px-2 py-0.5 rounded-full bg-slate-200 dark:bg-slate-700 text-slate-700 dark:text-slate-300">
-                          <span>MAINTENANCE</span>
-                        </span>
-                      )}
-                    </div>
-
-                    {/* Vehicle Title & Reg */}
-                    <h4 className="text-xs font-bold text-slate-900 dark:text-white mt-2 leading-tight">
-                      {v.name}
-                    </h4>
-                    <p className="text-[11px] text-slate-500 font-mono mt-0.5">{v.registrationNo}</p>
-
-                    {/* Conflict Explanation if Booked */}
-                    {isBooked && (
-                      <div className="mt-2 p-2 rounded-xl bg-rose-100/70 dark:bg-rose-900/40 text-[10px] text-rose-800 dark:text-rose-200">
-                        <strong>Reserved:</strong> {conflictDetails}
-                      </div>
-                    )}
-                  </div>
-
-                  {/* Footer Specs & Driver */}
-                  <div className="pt-2 border-t border-slate-100 dark:border-slate-700/60 flex items-center justify-between text-xs text-slate-500">
-                    <span className="flex items-center gap-1">
-                      <Users className="w-3 h-3 text-blue-500" />
-                      <span>{v.capacity} Seats</span>
-                    </span>
-
-                    <span className="text-[11px] font-semibold text-slate-700 dark:text-slate-300">
-                      {isSelected ? '✓ Selected' : isBooked ? 'Unavailable' : 'Click to Pick'}
-                    </span>
-                  </div>
-                </button>
-              );
-            })}
           </div>
         </div>
 

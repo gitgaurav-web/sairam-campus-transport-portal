@@ -459,38 +459,90 @@ export const AdminSettingsPage: React.FC = () => {
               </label>
             </div>
 
-            {/* Automated Dispatch Email Recipients */}
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 pt-3 border-t border-slate-100 dark:border-slate-800">
-              <div>
-                <label className="block font-semibold text-slate-700 dark:text-slate-300 mb-1">
-                  IQAC Requisition Alert Email
-                </label>
-                <input
-                  type="email"
-                  placeholder="iqac@sairamce.edu.in"
-                  value={settings.iqacNotificationEmail !== undefined ? settings.iqacNotificationEmail : 'iqac@sairamce.edu.in'}
-                  onChange={(e) => handleChange('iqacNotificationEmail', e.target.value)}
-                  className="w-full px-3 py-2 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-xs"
-                />
-                <p className="text-[11px] text-slate-400 mt-1">
-                  Receives automated copy of all new requisitions, approved bookings, and cancellation slips + PDF pass.
-                </p>
+            {/* Automated Dispatch Email Recipients (Strict Role Routing) */}
+            <div className="space-y-4 pt-3 border-t border-slate-100 dark:border-slate-800">
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+                <div>
+                  <label className="block font-semibold text-slate-700 dark:text-slate-300 mb-1">
+                    Transport Manager Alert Email *
+                  </label>
+                  <input
+                    type="email"
+                    placeholder="estate.admin@sairamce.edu.in"
+                    value={settings.transportManagerEmail !== undefined ? settings.transportManagerEmail : 'estate.admin@sairamce.edu.in'}
+                    onChange={(e) => handleChange('transportManagerEmail', e.target.value)}
+                    className="w-full px-3 py-2 rounded-xl border border-amber-300 dark:border-amber-700 bg-white dark:bg-slate-800 text-xs"
+                  />
+                  <p className="text-[11px] text-slate-400 mt-1">
+                    <strong>PENDING Requests Only:</strong> Exclusively receives new transport requests to assign vehicle &amp; driver.
+                  </p>
+                </div>
+
+                <div>
+                  <label className="block font-semibold text-slate-700 dark:text-slate-300 mb-1">
+                    Principal Approval Copy Email *
+                  </label>
+                  <input
+                    type="email"
+                    placeholder="principal@sairamce.edu.in"
+                    value={settings.principalNotificationEmail !== undefined ? settings.principalNotificationEmail : 'principal@sairamce.edu.in'}
+                    onChange={(e) => handleChange('principalNotificationEmail', e.target.value)}
+                    className="w-full px-3 py-2 rounded-xl border border-emerald-300 dark:border-emerald-700 bg-white dark:bg-slate-800 text-xs"
+                  />
+                  <p className="text-[11px] text-slate-400 mt-1">
+                    <strong>On Approval:</strong> Receives confirmed vehicle &amp; driver copy + official PDF Gate Pass.
+                  </p>
+                </div>
+
+                <div>
+                  <label className="block font-semibold text-slate-700 dark:text-slate-300 mb-1">
+                    Mess / Catering Manager Email
+                  </label>
+                  <input
+                    type="email"
+                    placeholder="mess@sairamce.edu.in"
+                    value={settings.messManagerNotificationEmail !== undefined ? settings.messManagerNotificationEmail : 'mess@sairamce.edu.in'}
+                    onChange={(e) => handleChange('messManagerNotificationEmail', e.target.value)}
+                    className="w-full px-3 py-2 rounded-xl border border-orange-300 dark:border-orange-700 bg-white dark:bg-slate-800 text-xs"
+                  />
+                  <p className="text-[11px] text-slate-400 mt-1">
+                    <strong>On Approval (If Food Requested):</strong> Receives catering slip ONLY when food option is filled.
+                  </p>
+                </div>
               </div>
 
-              <div>
-                <label className="block font-semibold text-slate-700 dark:text-slate-300 mb-1">
-                  Store &amp; Logistics Setup Email
-                </label>
-                <input
-                  type="email"
-                  placeholder="store@sairamce.edu.in"
-                  value={settings.storeNotificationEmail !== undefined ? settings.storeNotificationEmail : 'store@sairamce.edu.in'}
-                  onChange={(e) => handleChange('storeNotificationEmail', e.target.value)}
-                  className="w-full px-3 py-2 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-xs"
-                />
-                <p className="text-[11px] text-slate-400 mt-1">
-                  Receives approved booking logistics (mementos count, VIP guests, AV equipment) &amp; cancellation alerts.
-                </p>
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 pt-2">
+                <div>
+                  <label className="block font-semibold text-slate-700 dark:text-slate-300 mb-1">
+                    IQAC Reference Email
+                  </label>
+                  <input
+                    type="email"
+                    placeholder="iqac@sairamce.edu.in"
+                    value={settings.iqacNotificationEmail !== undefined ? settings.iqacNotificationEmail : 'iqac@sairamce.edu.in'}
+                    onChange={(e) => handleChange('iqacNotificationEmail', e.target.value)}
+                    className="w-full px-3 py-2 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-xs"
+                  />
+                  <p className="text-[11px] text-slate-400 mt-1">
+                    Institutional IQAC archive reference email address.
+                  </p>
+                </div>
+
+                <div>
+                  <label className="block font-semibold text-slate-700 dark:text-slate-300 mb-1">
+                    Store &amp; Estate Desk Email
+                  </label>
+                  <input
+                    type="email"
+                    placeholder="store@sairamce.edu.in"
+                    value={settings.storeNotificationEmail !== undefined ? settings.storeNotificationEmail : 'store@sairamce.edu.in'}
+                    onChange={(e) => handleChange('storeNotificationEmail', e.target.value)}
+                    className="w-full px-3 py-2 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-xs"
+                  />
+                  <p className="text-[11px] text-slate-400 mt-1">
+                    Institutional campus store &amp; logistics reference email.
+                  </p>
+                </div>
               </div>
             </div>
 

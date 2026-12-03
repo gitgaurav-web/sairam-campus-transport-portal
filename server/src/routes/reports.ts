@@ -45,7 +45,7 @@ router.get('/summary', authenticate, requireRole('ADMIN', 'SUPER_ADMIN'), async 
     const activeVehiclesToday = new Set<string>();
     for (const b of activeTodayBookings) {
       const bEnd = b.endDate || b.bookingDate;
-      if (bEnd >= today) {
+      if (bEnd >= today && b.vehicleId) {
         activeVehiclesToday.add(b.vehicleId);
       }
     }

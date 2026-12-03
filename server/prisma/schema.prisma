@@ -61,30 +61,35 @@ model Vehicle {
 }
 
 model Booking {
-  id                  String      @id @default(uuid())
-  bookingId           String      @unique // e.g. BUS-NOV26-001, CAR-NOV26-002
-  userId              String
-  user                User        @relation(fields: [userId], references: [id])
-  vehicleId           String
-  vehicle             Vehicle     @relation(fields: [vehicleId], references: [id])
-  departmentId        String?
-  department          Department? @relation(fields: [departmentId], references: [id])
+  id                   String      @id @default(uuid())
+  bookingId            String      @unique // e.g. REQ-DEC26-001, BUS-NOV26-001
+  userId               String
+  user                 User        @relation(fields: [userId], references: [id])
+  vehicleId            String?
+  vehicle              Vehicle?    @relation(fields: [vehicleId], references: [id])
+  preferredVehicleType String?     // Optional category hint: ANY, BUS, CAR, VAN
+  departmentId         String?
+  department           Department? @relation(fields: [departmentId], references: [id])
   
   // Trip Logistics
-  eventName           String      // Trip Title / Event Name
-  purpose             String      // Purpose Summary
-  description         String?
-  requestedBy         String
-  coordinatorName     String?
-  contactNumber       String
-  email               String
-  pickupLocation      String?     @default("College Campus Gate 1")
-  dropLocation        String?     // Destination Address
-  passengerCount      Int         @default(1)
-  participantCount    Int         @default(1)
-  guestCount          Int?        @default(0)
-  mementoCount        Int?        @default(0)
-  estimatedKilometers Int?        @default(0)
+  eventName            String      // Trip Title / Event Name
+  purpose              String      // Purpose Summary
+  description          String?
+  requestedBy          String
+  coordinatorName      String?
+  contactNumber        String
+  email                String
+  pickupLocation       String?     @default("College Campus Gate 1")
+  dropLocation         String?     // Destination Address
+  passengerCount       Int         @default(1)
+  participantCount     Int         @default(1)
+  guestCount           Int?        @default(0)
+  mementoCount         Int?        @default(0)
+  estimatedKilometers  Int?        @default(0)
+
+  // Food / Mess Catering (Optional - triggers Mess Manager copy on approval)
+  foodRequired         Boolean     @default(false)
+  foodDetails          String?
   
   // Schedule
   bookingDate         String      // YYYY-MM-DD (Start Date)

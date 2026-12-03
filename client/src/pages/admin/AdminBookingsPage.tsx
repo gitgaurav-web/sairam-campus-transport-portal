@@ -93,6 +93,7 @@ export const AdminBookingsPage: React.FC = () => {
   // Action & Faculty Notice Modal state
   const [selectedBookingForAction, setSelectedBookingForAction] = useState<Booking | null>(null);
   const [actionNotes, setActionNotes] = useState('');
+  const [actionVehicleId, setActionVehicleId] = useState('');
   const [actionDriverName, setActionDriverName] = useState('');
   const [actionDriverPhone, setActionDriverPhone] = useState('');
   const [actionSubmitting, setActionSubmitting] = useState(false);
@@ -136,6 +137,7 @@ export const AdminBookingsPage: React.FC = () => {
   const openActionModal = (booking: Booking) => {
     setSelectedBookingForAction(booking);
     setActionNotes(booking.adminNotes || '');
+    setActionVehicleId(booking.vehicleId || '');
     setActionDriverName(booking.assignedDriverName || booking.vehicle?.driverName || '');
     setActionDriverPhone(booking.assignedDriverPhone || booking.vehicle?.driverPhone || '');
   };
@@ -143,6 +145,7 @@ export const AdminBookingsPage: React.FC = () => {
   const closeActionModal = () => {
     setSelectedBookingForAction(null);
     setActionNotes('');
+    setActionVehicleId('');
     setActionDriverName('');
     setActionDriverPhone('');
   };
@@ -165,17 +168,31 @@ export const AdminBookingsPage: React.FC = () => {
     }
   };
 
-  const handleApproveWithNotice = async (bookingId?: string, notes?: string) => {
+  const handleApproveWithNotice = async (bookingId?: string, notes?: string, overrideVehicleId?: string) => {
     const id = bookingId || selectedBookingForAction?.id;
     if (!id) return;
+    const resolvedVehId = overrideVehicleId || actionVehicleId || selectedBookingForAction?.vehicleId || '';
+    if (!resolvedVehId) {
+      // Open modal so manager can choose an available vehicle & driver first
+      const targetBooking = bookings.find((bk) => bk.id === id);
+      if (targetBooking) {
+        openActionModal(targetBooking);
+        return;
+      }
+    }
     const finalNotes = notes !== undefined ? notes : actionNotes;
     try {
       setActionSubmitting(true);
-      await apiRequest(`/bookings/${id}/approve`, {
+      const res = await apiRequest<{ message?: string }>(`/bookings/${id}/approve`, {
         method: 'PATCH',
-        body: JSON.stringify({ adminNotes: finalNotes }),
+        body: JSON.stringify({
+          vehicleId: resolvedVehId || undefined,
+          assignedDriverName: actionDriverName.trim() || undefined,
+          assignedDriverPhone: actionDriverPhone.trim() || undefined,
+          adminNotes: finalNotes,
+        }),
       });
-      alert('Booking approved successfully! Faculty coordinator has been notified.');
+      alert(res.message || 'Booking approved successfully!');
       closeActionModal();
       loadData();
     } catch (err: any) {
@@ -398,8 +415,12 @@ export const AdminBookingsPage: React.FC = () => {
                         {b.bookingId}
                       </td>
                       <td className="py-3 px-3 font-semibold text-slate-900 dark:text-white">
-                        <div className="line-clamp-2 leading-tight" title={b.hall?.name}>
-                          {b.hall?.name}
+                        <div className="line-clamp-2 leading-tight" title={b.hall?.name || 'Pending Assignment'}>
+                          {b.hall?.name || (
+                            <span className="text-amber-600 dark:text-amber-400">
+                              ⏳ Assign Vehicle ({b.preferredVehicleType || 'Any'})
+                            </span>
+                          )}
                         </div>
                         <div className="mt-1 flex flex-wrap items-center gap-1.5 text-[10px]">
                           <span className="text-slate-500 font-medium">
@@ -432,6 +453,11 @@ export const AdminBookingsPage: React.FC = () => {
                         <span className="text-[11px] text-slate-400 block truncate max-w-[220px] mt-0.5" title={b.purpose}>
                           {b.purpose}
                         </span>
+                        {b.foodRequired && b.foodDetails && (
+                          <div className="mt-1 text-[11px] bg-orange-50 dark:bg-orange-950/40 text-orange-800 dark:text-orange-300 border border-orange-200 dark:border-orange-800/60 rounded-md px-2 py-0.5 max-w-[240px] truncate" title={b.foodDetails}>
+                            🍽️ <strong>Mess:</strong> {b.foodDetails}
+                          </div>
+                        )}
                         {/* Admin Notice Pill if present */}
                         {b.adminNotes && (
                           <div className="mt-1.5 flex items-start gap-1 text-[11px] bg-amber-50 dark:bg-amber-950/40 text-amber-800 dark:text-amber-300 border border-amber-200 dark:border-amber-800/60 rounded-md px-2 py-0.5 max-w-[240px] shadow-2xs">
@@ -556,12 +582,16 @@ export const AdminBookingsPage: React.FC = () => {
                                     type="button"
                                     onClick={() => {
                                       setOpenDropdownId(null);
-                                      handleApproveWithNotice(b.id, b.adminNotes || '');
+                                      if (!b.vehicleId) {
+                                        openActionModal(b);
+                                      } else {
+                                        handleApproveWithNotice(b.id, b.adminNotes || '', b.vehicleId);
+                                      }
                                     }}
                                     className="w-full text-left px-4 py-2 flex items-center gap-2.5 text-emerald-700 dark:text-emerald-400 hover:bg-emerald-50 dark:hover:bg-emerald-950/50 transition cursor-pointer"
                                   >
                                     <CheckCircle2 className="w-3.5 h-3.5 text-emerald-500" />
-                                    <span>{b.status === 'PENDING' ? 'Approve Booking' : 'Re-Approve'}</span>
+                                    <span>{b.status === 'PENDING' ? 'Assign & Approve' : 'Re-Approve'}</span>
                                   </button>
                                 )}
 
@@ -655,7 +685,7 @@ export const AdminBookingsPage: React.FC = () => {
                   {selectedBookingForAction.eventName}
                 </span>
                 <span className="font-semibold text-slate-700 dark:text-slate-300">
-                  {selectedBookingForAction.hall?.name}
+                  {selectedBookingForAction.hall?.name || `Pending Allocation (${selectedBookingForAction.preferredVehicleType || 'Any'})`}
                 </span>
               </div>
               <div className="grid grid-cols-2 gap-2 text-[11px] text-slate-500 dark:text-slate-400">
@@ -689,6 +719,13 @@ export const AdminBookingsPage: React.FC = () => {
                   </span>
                 )}
               </div>
+
+              {selectedBookingForAction.foodRequired && selectedBookingForAction.foodDetails && (
+                <div className="text-xs text-orange-900 dark:text-orange-200 bg-orange-50 dark:bg-orange-950/40 p-2.5 rounded-xl border border-orange-200 dark:border-orange-800 space-y-0.5">
+                  <strong className="block text-[11px]">🍽️ Mess / Food Requisition (Copy sent to Mess Manager on Approval):</strong>
+                  <p className="whitespace-pre-wrap">{selectedBookingForAction.foodDetails}</p>
+                </div>
+              )}
 
               {selectedBookingForAction.description && (
                 <div className="text-xs text-slate-600 dark:text-slate-400 bg-slate-50 dark:bg-slate-800/40 p-2.5 rounded-xl border border-slate-100 dark:border-slate-800 space-y-0.5">
@@ -726,36 +763,66 @@ export const AdminBookingsPage: React.FC = () => {
                 )}
               </div>
 
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 text-xs">
+              <div className="space-y-2 text-xs">
                 <div>
                   <label className="text-[10.5px] font-semibold text-slate-700 dark:text-slate-300 block mb-1">
-                    Assigned Driver Name
+                    Assign Fleet Vehicle (Required for Approval) *
                   </label>
-                  <input
-                    type="text"
-                    value={actionDriverName}
-                    onChange={(e) => setActionDriverName(e.target.value)}
-                    placeholder="e.g. Ramesh Kumar"
-                    className="w-full px-3 py-1.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-xs text-slate-800 dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-emerald-500/20 focus:border-emerald-500"
-                  />
+                  <select
+                    value={actionVehicleId}
+                    onChange={(e) => {
+                      const nextId = e.target.value;
+                      setActionVehicleId(nextId);
+                      const matched = halls.find((h) => h.id === nextId);
+                      if (matched) {
+                        setActionDriverName(matched.driverName || '');
+                        setActionDriverPhone(matched.driverPhone || '');
+                      }
+                    }}
+                    className="w-full px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-xs text-slate-800 dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-emerald-500/20 focus:border-emerald-500 font-semibold"
+                  >
+                    <option value="">-- Select Available Campus Vehicle --</option>
+                    {halls
+                      .filter((h) => h.status === 'ACTIVE')
+                      .map((h) => (
+                        <option key={h.id} value={h.id}>
+                          {h.name} ({h.registrationNo}) • {h.capacity} Seats
+                        </option>
+                      ))}
+                  </select>
                 </div>
-                <div>
-                  <label className="text-[10.5px] font-semibold text-slate-700 dark:text-slate-300 block mb-1">
-                    Driver Mobile Phone (with Country Code)
-                  </label>
-                  <input
-                    type="tel"
-                    value={actionDriverPhone}
-                    onChange={(e) => setActionDriverPhone(e.target.value)}
-                    placeholder="e.g. +91 98450 12345"
-                    className="w-full px-3 py-1.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-xs text-slate-800 dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-emerald-500/20 focus:border-emerald-500 font-mono"
-                  />
+
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                  <div>
+                    <label className="text-[10.5px] font-semibold text-slate-700 dark:text-slate-300 block mb-1">
+                      Assigned Driver Name
+                    </label>
+                    <input
+                      type="text"
+                      value={actionDriverName}
+                      onChange={(e) => setActionDriverName(e.target.value)}
+                      placeholder="e.g. Ramesh Kumar"
+                      className="w-full px-3 py-1.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-xs text-slate-800 dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-emerald-500/20 focus:border-emerald-500"
+                    />
+                  </div>
+                  <div>
+                    <label className="text-[10.5px] font-semibold text-slate-700 dark:text-slate-300 block mb-1">
+                      Driver Mobile Phone (with Country Code)
+                    </label>
+                    <input
+                      type="tel"
+                      value={actionDriverPhone}
+                      onChange={(e) => setActionDriverPhone(e.target.value)}
+                      placeholder="e.g. +91 98450 12345"
+                      className="w-full px-3 py-1.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-xs text-slate-800 dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-emerald-500/20 focus:border-emerald-500 font-mono"
+                    />
+                  </div>
                 </div>
               </div>
 
               <div className="flex flex-wrap items-center justify-between gap-2 pt-1 border-t border-emerald-100 dark:border-emerald-900/40">
                 <span className="text-[10.5px] text-slate-500 dark:text-slate-400">
-                  Vehicle: <strong className="text-slate-700 dark:text-slate-200">{selectedBookingForAction.vehicle?.name || selectedBookingForAction.hall?.name || 'College Fleet'}</strong> ({selectedBookingForAction.vehicle?.registrationNo || 'KA-51-F-1001'})
+                  Vehicle: <strong className="text-slate-700 dark:text-slate-200">{halls.find((h) => h.id === actionVehicleId)?.name || selectedBookingForAction.vehicle?.name || 'Not Assigned Yet'}</strong>
                 </span>
                 <button
                   type="button"
@@ -863,11 +930,11 @@ export const AdminBookingsPage: React.FC = () => {
                   <button
                     type="button"
                     onClick={() => handleApproveWithNotice()}
-                    disabled={actionSubmitting}
-                    className="inline-flex items-center gap-1 px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-semibold text-xs transition shadow-xs cursor-pointer"
+                    disabled={actionSubmitting || (!actionVehicleId && !selectedBookingForAction.vehicleId)}
+                    className="inline-flex items-center gap-1 px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 disabled:opacity-50 text-white font-semibold text-xs transition shadow-xs cursor-pointer"
                   >
                     <CheckCircle2 className="w-3.5 h-3.5" />
-                    <span>Approve Booking</span>
+                    <span>Assign &amp; Approve Booking</span>
                   </button>
                 )}
               </div>

@@ -144,19 +144,34 @@ async function isEmailNotificationsEnabled(): Promise<boolean> {
   }
 }
 
-async function getDesignatedNotificationEmails(): Promise<{ iqacEmail: string; storeEmail: string }> {
+async function getDesignatedNotificationEmails(): Promise<{
+  transportManagerEmail: string;
+  principalEmail: string;
+  messManagerEmail: string;
+  iqacEmail: string;
+  storeEmail: string;
+}> {
   try {
-    const [iqacSetting, storeSetting] = await Promise.all([
+    const [tmSetting, principalSetting, messSetting, iqacSetting, storeSetting] = await Promise.all([
+      prisma.systemSetting.findUnique({ where: { key: 'transportManagerEmail' } }),
+      prisma.systemSetting.findUnique({ where: { key: 'principalNotificationEmail' } }),
+      prisma.systemSetting.findUnique({ where: { key: 'messManagerNotificationEmail' } }),
       prisma.systemSetting.findUnique({ where: { key: 'iqacNotificationEmail' } }),
       prisma.systemSetting.findUnique({ where: { key: 'storeNotificationEmail' } }),
     ]);
 
     return {
+      transportManagerEmail: tmSetting?.value?.trim() || 'estate.admin@sairamce.edu.in',
+      principalEmail: principalSetting?.value?.trim() || 'principal@sairamce.edu.in',
+      messManagerEmail: messSetting?.value?.trim() || 'mess@sairamce.edu.in',
       iqacEmail: iqacSetting?.value?.trim() || 'iqac@sairamce.edu.in',
       storeEmail: storeSetting?.value?.trim() || 'store@sairamce.edu.in',
     };
   } catch {
     return {
+      transportManagerEmail: 'estate.admin@sairamce.edu.in',
+      principalEmail: 'principal@sairamce.edu.in',
+      messManagerEmail: 'mess@sairamce.edu.in',
       iqacEmail: 'iqac@sairamce.edu.in',
       storeEmail: 'store@sairamce.edu.in',
     };
@@ -172,6 +187,9 @@ export interface BookingEmailPayload {
   hallName: string;
   vehicleName?: string;
   vehicleRegistrationNo?: string;
+  preferredVehicleType?: string;
+  assignedDriverName?: string;
+  assignedDriverPhone?: string;
   pickupLocation?: string;
   dropLocation?: string;
   hallLocation?: string;
@@ -194,6 +212,8 @@ export interface BookingEmailPayload {
   purpose?: string;
   description?: string;
   specialRequirements?: string | string[];
+  foodRequired?: boolean;
+  foodDetails?: string | null;
   adminNotes?: string;
   pdfBuffer?: Buffer;
   facultyEmail?: string;
@@ -240,11 +260,14 @@ export async function sendBookingNotificationEmail(payload: BookingEmailPayload)
     purpose = '',
     description = '',
     specialRequirements = [],
+    foodRequired = false,
+    foodDetails = '',
     adminNotes,
     facultyEmail,
   } = payload;
 
-  const { iqacEmail, storeEmail } = await getDesignatedNotificationEmails();
+  const { transportManagerEmail, principalEmail, messManagerEmail } = await getDesignatedNotificationEmails();
+  const hasFoodRequisition = Boolean(foodRequired && foodDetails && foodDetails.trim());
 
   // Generate official PDF Gate Pass Buffer
   let pdfBuffer: Buffer | null = payload.pdfBuffer || null;
@@ -254,6 +277,10 @@ export async function sendBookingNotificationEmail(payload: BookingEmailPayload)
         bookingId,
         eventName,
         hallName,
+        vehicleName: payload.vehicleName || payload.hallName,
+        vehicleRegistrationNo: payload.vehicleRegistrationNo,
+        assignedDriverName: payload.assignedDriverName,
+        assignedDriverPhone: payload.assignedDriverPhone,
         hallLocation,
         departmentName,
         bookingDate,
@@ -271,6 +298,8 @@ export async function sendBookingNotificationEmail(payload: BookingEmailPayload)
         purpose,
         description,
         specialRequirements,
+        foodRequired: hasFoodRequisition,
+        foodDetails: foodDetails || undefined,
         adminNotes,
         rejectionReason,
       };
@@ -280,45 +309,59 @@ export async function sendBookingNotificationEmail(payload: BookingEmailPayload)
     }
   }
 
-  // Determine recipients list
-  // 1. Applicant / Coordinator email is always included
+  // Strict Email Routing Rules:
+  // - PENDING: ONLY to Transport Manager (never Principal / Mess / other recipients)
+  // - APPROVED: Applicant/Coordinator + Principal + Mess Manager (ONLY if Food/Mess is requested)
+  // - REJECTED: ONLY to Requester/Applicant with exact rejection reason
+  // - CANCELLED: Applicant/Coordinator + Transport Manager (+ Mess Manager if Food was requested)
   const recipientList: { email: string; roleTag: string }[] = [];
+  const addUniqueRecipient = (addr: string | undefined | null, roleTag: string) => {
+    if (!addr || !addr.trim()) return;
+    const clean = addr.trim();
+    if (!recipientList.some((r) => r.email.toLowerCase() === clean.toLowerCase())) {
+      recipientList.push({ email: clean, roleTag });
+    }
+  };
 
-  if (to && to.trim()) {
-    recipientList.push({ email: to.trim(), roleTag: 'APPLICANT_COORDINATOR' });
+  if (status === 'PENDING') {
+    addUniqueRecipient(transportManagerEmail, 'TRANSPORT_MANAGER');
+  } else if (status === 'REJECTED') {
+    addUniqueRecipient(to, 'APPLICANT_COORDINATOR');
+    addUniqueRecipient(facultyEmail, 'FACULTY_USER');
+  } else if (status === 'APPROVED') {
+    addUniqueRecipient(to, 'APPLICANT_COORDINATOR');
+    addUniqueRecipient(facultyEmail, 'FACULTY_USER');
+    addUniqueRecipient(principalEmail, 'PRINCIPAL');
+    if (hasFoodRequisition) {
+      addUniqueRecipient(messManagerEmail, 'MESS_MANAGER');
+    }
+  } else if (status === 'CANCELLED') {
+    addUniqueRecipient(to, 'APPLICANT_COORDINATOR');
+    addUniqueRecipient(facultyEmail, 'FACULTY_USER');
+    addUniqueRecipient(transportManagerEmail, 'TRANSPORT_MANAGER');
+    if (hasFoodRequisition) {
+      addUniqueRecipient(messManagerEmail, 'MESS_MANAGER');
+    }
   }
 
-  // 1b. Registered Faculty user email (who submitted the request) is always included
-  if (
-    facultyEmail &&
-    facultyEmail.trim() &&
-    !recipientList.some((r) => r.email.toLowerCase() === facultyEmail.trim().toLowerCase())
-  ) {
-    recipientList.push({ email: facultyEmail.trim(), roleTag: 'FACULTY_USER' });
-  }
-
-  // 2. IQAC always receives notification for all requests (Pending, Approved, Rejected, Cancelled)
-  if (iqacEmail && !recipientList.some((r) => r.email.toLowerCase() === iqacEmail.toLowerCase())) {
-    recipientList.push({ email: iqacEmail, roleTag: 'IQAC_CELL' });
-  }
-
-  // 3. Store team receives approval setup requisition & cancellation alerts
-  if (
-    (status === 'APPROVED' || status === 'CANCELLED') &&
-    storeEmail &&
-    !recipientList.some((r) => r.email.toLowerCase() === storeEmail.toLowerCase())
-  ) {
-    recipientList.push({ email: storeEmail, roleTag: 'STORE_LOGISTICS' });
+  if (recipientList.length === 0) {
+    console.warn(`[EmailService] No recipients resolved for booking ${bookingId} (${status}). Skipping email.`);
+    return false;
   }
 
   const fromAddress = process.env.SMTP_FROM || 'Sri Sairam Transport Desk <transport@sairamce.edu.in>';
   const emailConfig = await getEmailConfig();
 
-  const safeRecipient = escapeHtml(recipientName);
+  const effectiveGreetingName = status === 'PENDING' ? 'Transport Manager' : recipientName;
+  const safeRecipient = escapeHtml(effectiveGreetingName);
   const safeBookingId = escapeHtml(bookingId);
   const safeEventName = escapeHtml(eventName);
-  const vehicleDisplayName = payload.vehicleName || payload.hallName || 'Fleet Vehicle';
+  const vehicleDisplayName = payload.vehicleName || payload.hallName || 'Pending Manager Assignment';
   const safeVehicleName = escapeHtml(vehicleDisplayName);
+  const safePreferredType = escapeHtml(payload.preferredVehicleType || '');
+  const safeDriverInfo = payload.assignedDriverName
+    ? escapeHtml(`${payload.assignedDriverName}${payload.assignedDriverPhone ? ` (${payload.assignedDriverPhone})` : ''}`)
+    : '';
   const safeLocation = escapeHtml(payload.pickupLocation ? `${payload.pickupLocation} ➔ ${payload.dropLocation || 'Destination'}` : (hallLocation || 'Campus Transport Bay'));
   const safeDate = escapeHtml(bookingDate + (endDate && endDate !== bookingDate ? ` to ${endDate}` : ''));
   const safeTimeSlot = escapeHtml(timeSlot);
@@ -327,6 +370,7 @@ export async function sendBookingNotificationEmail(payload: BookingEmailPayload)
   const safeAdminNotes = escapeHtml(adminNotes);
   const safeDescription = escapeHtml(description);
   const safePurpose = escapeHtml(purpose);
+  const safeFoodDetails = hasFoodRequisition ? escapeHtml(foodDetails) : '';
   const safeCoordinator = escapeHtml(coordinatorName || recipientName);
   const safeContact = escapeHtml(contactNumber);
   const safeDept = escapeHtml(departmentName || 'Academic Unit');
@@ -349,17 +393,17 @@ export async function sendBookingNotificationEmail(payload: BookingEmailPayload)
   let statusColor = '#2563EB';
 
   if (status === 'APPROVED') {
-    subject = `Trip Confirmed: ${vehicleDisplayName} on ${bookingDate} [${bookingId}]`;
+    subject = `Approved Trip & Gate Pass: ${vehicleDisplayName} on ${bookingDate} [${bookingId}]`;
     headline = interpolateTemplate(emailConfig.approvedHeadline, templateVars);
     leadParagraph = interpolateTemplate(emailConfig.approvedMessage, templateVars);
     statusColor = '#059669';
   } else if (status === 'PENDING') {
-    subject = `Trip Requisition Received: ${vehicleDisplayName} on ${bookingDate} [${bookingId}]`;
-    headline = interpolateTemplate(emailConfig.pendingHeadline, templateVars);
-    leadParagraph = interpolateTemplate(emailConfig.pendingMessage, templateVars);
+    subject = `[Action Required] New Vehicle Requisition (${purpose || 'TRIP'}) on ${bookingDate} [${bookingId}]`;
+    headline = `New Vehicle Requisition — Assign Vehicle & Driver`;
+    leadParagraph = `A new transport requisition (${safeBookingId}) has been submitted by ${safeCoordinator} (${safeDept}) for ${safeDate}. Please log in to the Transport Admin Portal to check available vehicles & drivers, assign a fleet unit, and approve or reject this request.`;
     statusColor = '#D97706';
   } else if (status === 'REJECTED') {
-    subject = `Trip Requisition Update: ${vehicleDisplayName} [${bookingId}]`;
+    subject = `Requisition Rejected: ${eventName} on ${bookingDate} [${bookingId}]`;
     headline = interpolateTemplate(emailConfig.rejectedHeadline, templateVars);
     leadParagraph = interpolateTemplate(emailConfig.rejectedMessage, templateVars);
     statusColor = '#DC2626';
@@ -436,8 +480,20 @@ export async function sendBookingNotificationEmail(payload: BookingEmailPayload)
           ` : ''}
           <tr style="border-bottom: 1px solid #f1f5f9;">
             <td style="padding: 10px 0; color: #64748b; font-weight: 500;">Assigned Fleet Unit:</td>
-            <td style="padding: 10px 0; font-weight: 600; color: #0f172a;">${safeVehicleName} <span style="font-size: 12px; color: #64748b; font-weight: 400;">(${safeLocation})</span></td>
+            <td style="padding: 10px 0; font-weight: 600; color: #0f172a;">${safeVehicleName} ${payload.vehicleRegistrationNo ? `<span style="font-size: 12px; color: #1d4ed8; font-weight: 700;">[${escapeHtml(payload.vehicleRegistrationNo)}]</span>` : ''} <span style="font-size: 12px; color: #64748b; font-weight: 400;">(${safeLocation})</span></td>
           </tr>
+          ${safePreferredType && status === 'PENDING' ? `
+          <tr style="border-bottom: 1px solid #f1f5f9;">
+            <td style="padding: 10px 0; color: #64748b; font-weight: 500;">Preferred Category:</td>
+            <td style="padding: 10px 0; font-weight: 600; color: #475569;">${safePreferredType}</td>
+          </tr>
+          ` : ''}
+          ${safeDriverInfo ? `
+          <tr style="border-bottom: 1px solid #f1f5f9;">
+            <td style="padding: 10px 0; color: #64748b; font-weight: 500;">Assigned Driver:</td>
+            <td style="padding: 10px 0; font-weight: 700; color: #059669;">${safeDriverInfo}</td>
+          </tr>
+          ` : ''}
           <tr style="border-bottom: 1px solid #f1f5f9;">
             <td style="padding: 10px 0; color: #64748b; font-weight: 500;">Date & Schedule:</td>
             <td style="padding: 10px 0; font-weight: 600; color: #0f172a;">${safeDate} &bull; ${safeTimeSlot}</td>
@@ -488,6 +544,14 @@ export async function sendBookingNotificationEmail(payload: BookingEmailPayload)
             ` : ''}
           </table>
         </div>
+
+        <!-- Mess / Food Catering Requisition Box (Only when requested) -->
+        ${safeFoodDetails ? `
+        <div style="background-color: #fff7ed; border: 2px solid #fdba74; border-radius: 10px; padding: 14px 16px; margin-bottom: 22px; font-size: 13px; color: #9a3412;">
+          <strong style="display: block; margin-bottom: 4px; font-size: 12px; text-transform: uppercase; letter-spacing: 0.4px; color: #c2410c;">🍽️ Mess / Food &amp; Catering Requisition (Mess Manager Copy):</strong>
+          <span style="white-space: pre-wrap; line-height: 1.5; font-weight: 600;">${safeFoodDetails}</span>
+        </div>
+        ` : ''}
 
         <!-- Official Admin Notice / Notes (if present) -->
         ${safeAdminNotes ? `

@@ -35,6 +35,8 @@ export interface BookingPdfData {
   purpose?: string;
   description?: string;
   specialRequirements?: string | string[];
+  foodRequired?: boolean;
+  foodDetails?: string | null;
   adminNotes?: string;
   rejectionReason?: string;
 }
@@ -410,13 +412,20 @@ export async function generateBookingPdfBuffer(data: BookingPdfData): Promise<Bu
         .font('Helvetica-Bold')
         .fontSize(9.5)
         .fillColor('#0f172a')
-        .text(data.hallName, col2X + 8, currentY + 16, { width: colW - 16, lineBreak: false });
+        .text(data.vehicleName || data.hallName || 'Pending Transport Manager Allocation', col2X + 8, currentY + 16, { width: colW - 16, lineBreak: false });
 
       doc
         .font('Helvetica')
         .fontSize(7.5)
         .fillColor('#475569')
-        .text(data.hallLocation || 'Campus Transport Bay', col2X + 8, currentY + 28, { width: colW - 16, lineBreak: false });
+        .text(
+          data.assignedDriverName
+            ? `Driver: ${data.assignedDriverName}${data.assignedDriverPhone ? ` (${data.assignedDriverPhone})` : ''}`
+            : (data.hallLocation || 'Campus Transport Bay'),
+          col2X + 8,
+          currentY + 28,
+          { width: colW - 16, lineBreak: false }
+        );
 
       doc
         .font('Helvetica-Bold')
@@ -565,6 +574,38 @@ export async function generateBookingPdfBuffer(data: BookingPdfData): Promise<Bu
         });
 
         currentY += reqCardH + 6;
+      }
+
+      // ==========================================
+      // 8B. FOOD / MESS CATERING REQUIREMENT (IF REQUESTED)
+      // ==========================================
+      if (data.foodRequired && data.foodDetails && data.foodDetails.trim()) {
+        const fullFood = data.foodDetails.trim();
+        const foodBoxW = contentWidth - 36;
+        doc.font('Helvetica').fontSize(7.5);
+        const foodTextH = doc.heightOfString(fullFood, { width: foodBoxW, lineGap: 1.2 });
+        const foodCardH = Math.max(28, foodTextH + 18);
+
+        doc
+          .roundedRect(margin + 10, currentY, contentWidth - 20, foodCardH, 5)
+          .fillColor('#fff7ed')
+          .strokeColor('#fed7aa')
+          .lineWidth(0.8)
+          .fillAndStroke();
+
+        doc
+          .font('Helvetica-Bold')
+          .fontSize(6.5)
+          .fillColor('#c2410c')
+          .text('MESS / FOOD & CATERING REQUISITION (MESS MANAGER COPY):', margin + 18, currentY + 5);
+
+        doc
+          .font('Helvetica')
+          .fontSize(7.5)
+          .fillColor('#7c2d12')
+          .text(fullFood, margin + 18, currentY + 14, { width: foodBoxW, lineGap: 1.2 });
+
+        currentY += foodCardH + 6;
       }
 
       // ==========================================

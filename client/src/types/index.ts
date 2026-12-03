@@ -64,12 +64,13 @@ export type Hall = Vehicle;
 
 export interface Booking {
   id: string;
-  bookingId: string; // e.g. BUS-NOV26-001, CAR-NOV26-002
+  bookingId: string; // e.g. REQ-DEC26-001, BUS-NOV26-001
   userId: string;
-  vehicleId: string;
-  vehicle?: Vehicle;
-  hallId?: string; // Hall alias
-  hall?: Vehicle; // Hall alias
+  vehicleId?: string | null;
+  vehicle?: Vehicle | null;
+  preferredVehicleType?: string | null;
+  hallId?: string | null; // Hall alias
+  hall?: Vehicle | null; // Hall alias
   departmentId?: string;
   department?: Department;
 
@@ -106,6 +107,8 @@ export interface Booking {
   tollPaymentRequired?: boolean;
 
   // Requisitions & Attachments
+  foodRequired?: boolean;
+  foodDetails?: string | null;
   specialRequirements: string[];
   attachmentUrl?: string;
   additionalNotes?: string;

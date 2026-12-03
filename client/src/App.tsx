@@ -6,6 +6,7 @@ import { SettingsProvider } from './contexts/SettingsContext';
 import { Navbar } from './components/Navbar';
 import { Footer } from './components/Footer';
 import { ProtectedRoute } from './components/ProtectedRoute';
+import { TransportManagerAlertModal } from './components/TransportManagerAlertModal';
 
 // Eager load primary landing page
 import { HomePage } from './pages/HomePage';
@@ -51,6 +52,7 @@ export function App() {
           <BrowserRouter>
             <div className="min-h-screen flex flex-col bg-[#f7f6f1] dark:bg-slate-950 text-slate-900 dark:text-slate-100 transition-colors duration-200">
               <Navbar />
+              <TransportManagerAlertModal />
               <div className="flex-1">
                 <Suspense fallback={<PageLoader />}>
                   <Routes>

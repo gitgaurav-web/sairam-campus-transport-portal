@@ -113,6 +113,7 @@ router.post('/', authenticate, apiMutationRateLimiter, async (req: AuthRequest, 
     const {
       vehicleId,
       hallId,
+      preferredVehicleType,
       eventName,
       tripTitle,
       description,
@@ -134,6 +135,8 @@ router.post('/', authenticate, apiMutationRateLimiter, async (req: AuthRequest, 
       contactNumber,
       email,
       specialRequirements,
+      foodRequired = false,
+      foodDetails,
       tollPaymentRequired = false,
       pickupLocation,
       dropLocation,
@@ -142,7 +145,10 @@ router.post('/', authenticate, apiMutationRateLimiter, async (req: AuthRequest, 
       additionalNotes,
     } = req.body;
 
-    const targetVehicleId = vehicleId || hallId;
+    const targetVehicleId = (vehicleId || hallId || '').trim() || null;
+    const resolvedPreferredType = preferredVehicleType ? String(preferredVehicleType).trim().toUpperCase() : null;
+    const resolvedFoodDetails = foodDetails ? String(foodDetails).trim() : null;
+    const resolvedFoodRequired = Boolean(foodRequired && resolvedFoodDetails);
     const resolvedEventName = (eventName || tripTitle || '').trim();
     const resolvedPurpose = (purpose || req.body.tripPurpose || 'INDUSTRIAL_VISIT').trim();
     const resolvedStartDate = bookingDate || startDate;
@@ -153,7 +159,6 @@ router.post('/', authenticate, apiMutationRateLimiter, async (req: AuthRequest, 
     const resolvedEmail = (email || user.email || '').trim();
 
     const missingFields: Record<string, string> = {};
-    if (!targetVehicleId) missingFields.vehicleId = 'Please select a campus vehicle from the fleet.';
     if (!resolvedEventName) missingFields.tripTitle = 'Trip title / destination purpose is required.';
     if (!resolvedStartDate) missingFields.startDate = 'Departure date is required.';
     if (!resolvedContactNumber) missingFields.coordinatorPhone = 'Coordinator mobile number is required.';
@@ -184,38 +189,46 @@ router.post('/', authenticate, apiMutationRateLimiter, async (req: AuthRequest, 
       return;
     }
 
-    const vehicle = await prisma.vehicle.findUnique({ where: { id: targetVehicleId } });
-    if (!vehicle || vehicle.status !== 'ACTIVE') {
-      res.status(400).json({ error: 'Selected vehicle is inactive or does not exist.' });
-      return;
+    let vehicle: any = null;
+    if (targetVehicleId) {
+      vehicle = await prisma.vehicle.findUnique({ where: { id: targetVehicleId } });
+      if (!vehicle || vehicle.status !== 'ACTIVE') {
+        res.status(400).json({ error: 'Selected vehicle is inactive or does not exist.' });
+        return;
+      }
     }
 
     const isAdmin = ['ADMIN', 'SUPER_ADMIN'].includes(user.role);
     const requireApprovalSetting = await prisma.systemSetting.findUnique({ where: { key: 'requireAdminApproval' } });
     const requireAdminApproval = requireApprovalSetting?.value !== 'false';
-    const initialStatus = isAdmin ? 'APPROVED' : (requireAdminApproval ? 'PENDING' : 'APPROVED');
+    // Vehicle must be assigned before a booking can be auto-approved
+    const initialStatus = (isAdmin && targetVehicleId) ? 'APPROVED' : ((requireAdminApproval || !targetVehicleId) ? 'PENDING' : 'APPROVED');
 
     // Create Booking inside transaction with atomic ID generation
     const booking = await prisma.$transaction(async (tx) => {
       const holidaySetting = await tx.systemSetting.findUnique({ where: { key: 'allowHolidayBookings' } });
       const allowHolidays = holidaySetting?.value === 'true';
 
-      const conflict = await checkBookingConflict(
-        tx,
-        targetVehicleId,
-        resolvedStartDate,
-        effectiveEnd,
-        resolvedStartTime,
-        resolvedEndTime,
-        { allowHolidayBookings: allowHolidays }
-      );
+      if (targetVehicleId) {
+        const conflict = await checkBookingConflict(
+          tx,
+          targetVehicleId,
+          resolvedStartDate,
+          effectiveEnd,
+          resolvedStartTime,
+          resolvedEndTime,
+          { allowHolidayBookings: allowHolidays }
+        );
 
-      if (conflict.hasConflict && initialStatus === 'APPROVED') {
-        throw new Error(`CONFLICT: ${conflict.reason}`);
+        if (conflict.hasConflict && initialStatus === 'APPROVED') {
+          throw new Error(`CONFLICT: ${conflict.reason}`);
+        }
       }
 
-      // Generate atomic ID: [VEHICLE_TYPE]-[MONTH][YY]-[NUM]
-      const vType = (vehicle.vehicleType || 'VEH').toUpperCase();
+      // Generate atomic ID: [PREFIX]-[MONTH][YY]-[NUM]
+      const vType = vehicle
+        ? (vehicle.vehicleType || 'VEH').toUpperCase()
+        : (resolvedPreferredType && resolvedPreferredType !== 'ANY' ? resolvedPreferredType : 'REQ');
       const [bYearFull, bMonthNumStr] = resolvedStartDate.split('-');
       const bYear = (bYearFull || String(new Date().getFullYear())).slice(-2);
       const monthIndex = Math.max(0, Math.min(11, parseInt(bMonthNumStr || '1', 10) - 1));
@@ -243,14 +256,15 @@ router.post('/', authenticate, apiMutationRateLimiter, async (req: AuthRequest, 
           bookingId: generatedBookingId,
           userId: user.id,
           vehicleId: targetVehicleId,
+          preferredVehicleType: resolvedPreferredType,
           departmentId: departmentId || user.departmentId || null,
           eventName: resolvedEventName,
-          purpose,
+          purpose: resolvedPurpose,
           description: description || null,
           requestedBy: coordinatorName || user.name,
           coordinatorName: coordinatorName || user.name,
-          contactNumber,
-          email,
+          contactNumber: resolvedContactNumber,
+          email: resolvedEmail,
           pickupLocation: pickupLocation || 'College Campus Gate 1',
           dropLocation: dropLocation || null,
           passengerCount: resolvedPassengers,
@@ -264,14 +278,16 @@ router.post('/', authenticate, apiMutationRateLimiter, async (req: AuthRequest, 
           startTime: resolvedStartTime,
           endTime: resolvedEndTime,
           tollPaymentRequired: Boolean(tollPaymentRequired),
+          foodRequired: resolvedFoodRequired,
+          foodDetails: resolvedFoodDetails,
           specialRequirements: typeof specialRequirements === 'string'
             ? specialRequirements
             : JSON.stringify(specialRequirements || []),
           attachmentUrl: attachmentUrl || null,
           additionalNotes: additionalNotes || null,
           status: initialStatus,
-          assignedDriverName: vehicle.driverName || null,
-          assignedDriverPhone: vehicle.driverPhone || null,
+          assignedDriverName: vehicle?.driverName || null,
+          assignedDriverPhone: vehicle?.driverPhone || null,
           approvedById: initialStatus === 'APPROVED' ? user.id : null,
           approvedAt: initialStatus === 'APPROVED' ? new Date() : null,
         },
@@ -281,24 +297,46 @@ router.post('/', authenticate, apiMutationRateLimiter, async (req: AuthRequest, 
       return created;
     });
 
+    const vehicleLabel = booking.vehicle?.name || 'Pending Transport Manager Allocation';
+
     await logActivity(
       user.id,
       'CREATE_BOOKING',
       'BOOKING',
       booking.id,
-      `Vehicle requisition ${booking.bookingId} submitted for ${booking.vehicle.name} on ${resolvedStartDate} (${initialStatus}).`
+      `Vehicle requisition ${booking.bookingId} submitted (${vehicleLabel}) on ${resolvedStartDate} (${initialStatus}).`
     );
 
     await createNotification(
       user.id,
-      initialStatus === 'APPROVED' ? 'Vehicle Booking Confirmed!' : 'Requisition Submitted',
+      initialStatus === 'APPROVED' ? 'Vehicle Booking Confirmed!' : 'Requisition Submitted to Transport Manager',
       initialStatus === 'APPROVED'
-        ? `Your trip requisition ${booking.bookingId} for ${booking.vehicle.name} on ${resolvedStartDate} is confirmed.`
-        : `Your vehicle request ${booking.bookingId} for ${booking.vehicle.name} on ${resolvedStartDate} is submitted and awaiting approval.`,
+        ? `Your trip requisition ${booking.bookingId} for ${vehicleLabel} on ${resolvedStartDate} is confirmed.`
+        : `Your transport request ${booking.bookingId} for ${resolvedStartDate} (${resolvedPassengers} pax) has been sent to the Transport Manager for vehicle & driver assignment.`,
       initialStatus === 'APPROVED' ? 'SUCCESS' : 'INFO'
     );
 
-    // Email notification
+    // Notify ALL Transport Managers / Admins in-portal when a PENDING request arrives
+    if (initialStatus === 'PENDING') {
+      const adminUsers = await prisma.user.findMany({
+        where: { role: { in: ['ADMIN', 'SUPER_ADMIN'] }, status: 'ACTIVE' },
+        select: { id: true },
+      });
+      await Promise.all(
+        adminUsers
+          .filter((adm) => adm.id !== user.id)
+          .map((adm) =>
+            createNotification(
+              adm.id,
+              `New Requisition Alert: ${booking.bookingId}`,
+              `${booking.coordinatorName || user.name} (${booking.department?.name || 'Department'}) requested transport for "${booking.eventName}" on ${resolvedStartDate} (${resolvedPassengers} pax).${resolvedFoodRequired ? ' Includes Mess/Food request.' : ''}`,
+              'INFO'
+            )
+          )
+      );
+    }
+
+    // Email notification (PENDING routes ONLY to Transport Manager; APPROVED routes to Applicant + Principal + Mess if food)
     sendBookingNotificationEmail({
       to: booking.email || user.email,
       facultyEmail: user.email,
@@ -306,9 +344,12 @@ router.post('/', authenticate, apiMutationRateLimiter, async (req: AuthRequest, 
       bookingId: booking.bookingId,
       eventName: booking.eventName,
       tripTitle: booking.eventName,
-      hallName: booking.vehicle.name,
-      vehicleName: booking.vehicle.name,
-      vehicleRegistrationNo: booking.vehicle.registrationNo,
+      hallName: vehicleLabel,
+      vehicleName: booking.vehicle?.name || undefined,
+      vehicleRegistrationNo: booking.vehicle?.registrationNo || undefined,
+      preferredVehicleType: booking.preferredVehicleType || undefined,
+      assignedDriverName: booking.assignedDriverName || undefined,
+      assignedDriverPhone: booking.assignedDriverPhone || undefined,
       pickupLocation: booking.pickupLocation || undefined,
       dropLocation: booking.dropLocation || undefined,
       departmentName: booking.department?.name,
@@ -327,21 +368,23 @@ router.post('/', authenticate, apiMutationRateLimiter, async (req: AuthRequest, 
       purpose: booking.purpose,
       description: booking.description || undefined,
       specialRequirements: booking.specialRequirements || undefined,
+      foodRequired: booking.foodRequired,
+      foodDetails: booking.foodDetails,
       adminNotes: booking.adminNotes || undefined,
     }).catch((err) => console.error('Outbound email error:', err));
 
-    // Automated Driver WhatsApp & SMS Dispatch
+    // Automated Driver WhatsApp & SMS Dispatch ONLY if already approved with vehicle assigned
     let driverDispatchResult: any = null;
     const driverPhone = booking.assignedDriverPhone || booking.vehicle?.driverPhone;
     const driverName = booking.assignedDriverName || booking.vehicle?.driverName || 'Staff Driver';
 
-    if (driverPhone) {
+    if (initialStatus === 'APPROVED' && booking.vehicle && driverPhone) {
       sendDriverTripAssignmentSmsWhatsApp({
         driverName,
         driverPhone,
         bookingId: booking.bookingId,
-        vehicleName: booking.vehicle.name,
-        vehicleRegistrationNo: booking.vehicle.registrationNo,
+        vehicleName: booking.vehicle?.name || 'Assigned Campus Vehicle',
+        vehicleRegistrationNo: booking.vehicle?.registrationNo || 'KA-51',
         tripTitle: booking.eventName,
         startDate: booking.bookingDate,
         endDate: booking.endDate,
@@ -369,9 +412,9 @@ router.post('/', authenticate, apiMutationRateLimiter, async (req: AuthRequest, 
       hallId: booking.vehicleId,
       specialRequirements: JSON.parse(booking.specialRequirements || '[]'),
       driverDispatchResult,
-      message: isAdmin
+      message: initialStatus === 'APPROVED'
         ? 'Vehicle requisition confirmed successfully. Driver trip assignment dispatched via WhatsApp/SMS.'
-        : 'Vehicle reservation request submitted successfully. Waiting for Transport Admin approval.',
+        : 'Transport requisition submitted! The Transport Manager has been alerted via Email & Portal Pop-up to assign a vehicle and driver.',
     });
   } catch (error: any) {
     if (error.message && error.message.startsWith('CONFLICT:')) {
@@ -552,11 +595,11 @@ router.get('/:id', authenticate, async (req: AuthRequest, res: Response): Promis
   }
 });
 
-// PATCH /api/bookings/:id/approve - Approve Booking & Assign Driver
+// PATCH /api/bookings/:id/approve - Transport Manager Assigns Vehicle + Driver & Approves
 router.patch('/:id/approve', authenticate, requireRole('ADMIN', 'SUPER_ADMIN'), apiMutationRateLimiter, async (req: AuthRequest, res: Response): Promise<void> => {
   try {
     const id = req.params.id as string;
-    const { adminNotes, assignedDriverName, assignedDriverPhone, odometerStart } = req.body;
+    const { vehicleId, hallId, adminNotes, assignedDriverName, assignedDriverPhone, odometerStart } = req.body;
 
     const existing = await prisma.booking.findUnique({ where: { id }, include: { vehicle: true } });
     if (!existing) {
@@ -569,13 +612,25 @@ router.patch('/:id/approve', authenticate, requireRole('ADMIN', 'SUPER_ADMIN'), 
       return;
     }
 
+    const assignedVehicleId = (vehicleId || hallId || existing.vehicleId || '').trim();
+    if (!assignedVehicleId) {
+      res.status(400).json({ error: 'Please select an available campus vehicle before approving this booking.' });
+      return;
+    }
+
+    const targetVehicle = await prisma.vehicle.findUnique({ where: { id: assignedVehicleId } });
+    if (!targetVehicle || targetVehicle.status !== 'ACTIVE') {
+      res.status(400).json({ error: 'Selected vehicle is inactive or does not exist.' });
+      return;
+    }
+
     const updated = await prisma.$transaction(async (tx) => {
       const holidaySetting = await tx.systemSetting.findUnique({ where: { key: 'allowHolidayBookings' } });
       const allowHolidays = holidaySetting?.value === 'true';
 
       const conflict = await checkBookingConflict(
         tx,
-        existing.vehicleId,
+        assignedVehicleId,
         existing.bookingDate,
         existing.endDate || existing.bookingDate,
         existing.startTime,
@@ -594,29 +649,33 @@ router.patch('/:id/approve', authenticate, requireRole('ADMIN', 'SUPER_ADMIN'), 
         where: { id },
         data: {
           status: 'APPROVED',
+          vehicleId: assignedVehicleId,
           approvedById: req.user!.id,
           approvedAt: new Date(),
-          adminNotes: adminNotes || existing.adminNotes,
-          assignedDriverName: assignedDriverName || existing.assignedDriverName || existing.vehicle?.driverName,
-          assignedDriverPhone: assignedDriverPhone || existing.assignedDriverPhone || existing.vehicle?.driverPhone,
+          adminNotes: adminNotes !== undefined ? adminNotes : existing.adminNotes,
+          assignedDriverName: assignedDriverName?.trim() || existing.assignedDriverName || targetVehicle.driverName,
+          assignedDriverPhone: assignedDriverPhone?.trim() || existing.assignedDriverPhone || targetVehicle.driverPhone,
           odometerStart: odometerStart !== undefined ? Number(odometerStart) : existing.odometerStart,
         },
         include: { vehicle: true, department: true, user: true },
       });
     });
 
+    const assignedVehicleName = updated.vehicle?.name || targetVehicle.name;
+    const assignedRegNo = updated.vehicle?.registrationNo || targetVehicle.registrationNo;
+
     await logActivity(
       req.user!.id,
       'APPROVE_BOOKING',
       'BOOKING',
       id,
-      `Approved booking ${existing.bookingId} for ${existing.vehicle.name} on ${existing.bookingDate}.`
+      `Approved booking ${existing.bookingId}, assigned vehicle ${assignedVehicleName} (${assignedRegNo}) & driver ${updated.assignedDriverName || 'N/A'} on ${existing.bookingDate}.`
     );
 
     await createNotification(
       existing.userId,
       'Trip Requisition Approved!',
-      `Great news! Your trip request ${existing.bookingId} for ${existing.vehicle.name} on ${existing.bookingDate} has been confirmed. Security Gate Pass generated.`,
+      `Great news! Your trip request ${existing.bookingId} has been approved. Assigned Vehicle: ${assignedVehicleName} (${assignedRegNo}), Driver: ${updated.assignedDriverName || 'Assigned'}. Gate Pass ready.`,
       'SUCCESS'
     );
 
@@ -627,9 +686,11 @@ router.patch('/:id/approve', authenticate, requireRole('ADMIN', 'SUPER_ADMIN'), 
       bookingId: updated.bookingId,
       eventName: updated.eventName,
       tripTitle: updated.eventName,
-      hallName: updated.vehicle.name,
-      vehicleName: updated.vehicle.name,
-      vehicleRegistrationNo: updated.vehicle.registrationNo,
+      hallName: assignedVehicleName,
+      vehicleName: assignedVehicleName,
+      vehicleRegistrationNo: assignedRegNo,
+      assignedDriverName: updated.assignedDriverName || undefined,
+      assignedDriverPhone: updated.assignedDriverPhone || undefined,
       pickupLocation: updated.pickupLocation || undefined,
       dropLocation: updated.dropLocation || undefined,
       departmentName: updated.department?.name,
@@ -648,13 +709,15 @@ router.patch('/:id/approve', authenticate, requireRole('ADMIN', 'SUPER_ADMIN'), 
       purpose: updated.purpose,
       description: updated.description || undefined,
       specialRequirements: updated.specialRequirements || undefined,
+      foodRequired: updated.foodRequired,
+      foodDetails: updated.foodDetails,
       adminNotes: updated.adminNotes || undefined,
     }).catch((err) => console.error('Approval email error:', err));
 
     // Automated Driver WhatsApp & SMS Dispatch upon Approval
     let driverDispatchResult: any = null;
-    const driverPhone = updated.assignedDriverPhone || updated.vehicle?.driverPhone;
-    const driverName = updated.assignedDriverName || updated.vehicle?.driverName || 'Staff Driver';
+    const driverPhone = updated.assignedDriverPhone || targetVehicle.driverPhone;
+    const driverName = updated.assignedDriverName || targetVehicle.driverName || 'Staff Driver';
 
     if (driverPhone) {
       try {
@@ -662,8 +725,8 @@ router.patch('/:id/approve', authenticate, requireRole('ADMIN', 'SUPER_ADMIN'), 
           driverName,
           driverPhone,
           bookingId: updated.bookingId,
-          vehicleName: updated.vehicle.name,
-          vehicleRegistrationNo: updated.vehicle.registrationNo,
+          vehicleName: assignedVehicleName,
+          vehicleRegistrationNo: assignedRegNo,
           tripTitle: updated.eventName,
           startDate: updated.bookingDate,
           endDate: updated.endDate,
@@ -694,7 +757,7 @@ router.patch('/:id/approve', authenticate, requireRole('ADMIN', 'SUPER_ADMIN'), 
       hallId: updated.vehicleId,
       specialRequirements: JSON.parse(updated.specialRequirements || '[]'),
       driverDispatchResult,
-      message: 'Trip reservation approved. Driver trip assignment dispatched via WhatsApp/SMS, and Gate Pass issued.',
+      message: `Approved! ${assignedVehicleName} & driver ${driverName} assigned. Email sent to Faculty, Principal${updated.foodRequired && updated.foodDetails ? ' & Mess Manager' : ''}.`,
     });
   } catch (error: any) {
     if (error.message && error.message.startsWith('CONFLICT:')) {
@@ -725,8 +788,8 @@ router.post(
         return;
       }
 
-      const driverPhone = req.body.driverPhone || booking.assignedDriverPhone || booking.vehicle.driverPhone;
-      const driverName = req.body.driverName || booking.assignedDriverName || booking.vehicle.driverName || 'Staff Driver';
+      const driverPhone = req.body.driverPhone || booking.assignedDriverPhone || booking.vehicle?.driverPhone;
+      const driverName = req.body.driverName || booking.assignedDriverName || booking.vehicle?.driverName || 'Staff Driver';
 
       if (!driverPhone) {
         res.status(400).json({ error: 'No driver phone number registered for this vehicle/booking.' });
@@ -737,8 +800,8 @@ router.post(
         driverName,
         driverPhone,
         bookingId: booking.bookingId,
-        vehicleName: booking.vehicle.name,
-        vehicleRegistrationNo: booking.vehicle.registrationNo,
+        vehicleName: booking.vehicle?.name || 'Assigned Campus Vehicle',
+        vehicleRegistrationNo: booking.vehicle?.registrationNo || 'KA-51',
         tripTitle: booking.eventName,
         startDate: booking.bookingDate,
         endDate: booking.endDate,
@@ -797,11 +860,13 @@ router.patch('/:id/reject', authenticate, requireRole('ADMIN', 'SUPER_ADMIN'), a
       return;
     }
 
+    const finalRejectionReason = (rejectionReason || '').trim() || 'Request rejected by Transport Administration.';
+
     const updated = await prisma.booking.update({
       where: { id },
       data: {
         status: 'REJECTED',
-        rejectionReason: rejectionReason || 'Request rejected by Transport Administration.',
+        rejectionReason: finalRejectionReason,
         adminNotes: adminNotes || existing.adminNotes,
       },
       include: { vehicle: true, department: true, user: true },
@@ -812,21 +877,55 @@ router.patch('/:id/reject', authenticate, requireRole('ADMIN', 'SUPER_ADMIN'), a
       'REJECT_BOOKING',
       'BOOKING',
       id,
-      `Rejected booking ${existing.bookingId}: ${rejectionReason}`
+      `Rejected booking ${existing.bookingId}: ${finalRejectionReason}`
     );
 
     await createNotification(
       existing.userId,
       'Trip Requisition Rejected',
-      `Your trip request ${existing.bookingId} for ${existing.vehicle.name} on ${existing.bookingDate} was not approved. Reason: ${rejectionReason || 'Vehicle unavailable.'}`,
+      `Your trip request ${existing.bookingId} (${existing.eventName}) on ${existing.bookingDate} was not approved. Reason: ${finalRejectionReason}`,
       'ALERT'
     );
+
+    // Send rejection email ONLY to the requester with the exact rejection reason
+    sendBookingNotificationEmail({
+      to: updated.email || updated.user?.email,
+      facultyEmail: updated.user?.email,
+      recipientName: updated.coordinatorName || updated.requestedBy || updated.user?.name,
+      bookingId: updated.bookingId,
+      eventName: updated.eventName,
+      tripTitle: updated.eventName,
+      hallName: updated.vehicle?.name || 'Campus Transport Request',
+      vehicleName: updated.vehicle?.name || undefined,
+      pickupLocation: updated.pickupLocation || undefined,
+      dropLocation: updated.dropLocation || undefined,
+      departmentName: updated.department?.name,
+      bookingDate: updated.bookingDate,
+      endDate: updated.endDate,
+      timeSlot: `${updated.startTime} - ${updated.endTime}`,
+      startTime: updated.startTime,
+      endTime: updated.endTime,
+      bookingType: updated.bookingType,
+      status: 'REJECTED',
+      rejectionReason: finalRejectionReason,
+      coordinatorName: updated.coordinatorName || updated.requestedBy,
+      contactNumber: updated.contactNumber,
+      email: updated.email,
+      passengerCount: updated.passengerCount,
+      participantCount: updated.passengerCount,
+      purpose: updated.purpose,
+      description: updated.description || undefined,
+      specialRequirements: updated.specialRequirements || undefined,
+      foodRequired: updated.foodRequired,
+      foodDetails: updated.foodDetails,
+      adminNotes: updated.adminNotes || undefined,
+    }).catch((err) => console.error('Rejection email error:', err));
 
     res.json({
       ...updated,
       hall: updated.vehicle,
       hallId: updated.vehicleId,
-      message: 'Booking request rejected.',
+      message: 'Booking request rejected and requester notified with reason via email.',
     });
   } catch (error) {
     res.status(500).json({ error: 'Failed to reject booking.' });
@@ -871,7 +970,7 @@ router.patch('/:id/cancel', authenticate, apiMutationRateLimiter, async (req: Au
       'CANCEL_BOOKING',
       'BOOKING',
       id,
-      `Booking ${existing.bookingId} for ${existing.vehicle.name} was cancelled by ${req.user!.name}.`
+      `Booking ${existing.bookingId} (${existing.vehicle?.name || 'Unassigned Vehicle'}) was cancelled by ${req.user!.name}.`
     );
 
     res.json({
@@ -1002,8 +1101,13 @@ router.put('/:id', authenticate, requireRole('ADMIN', 'SUPER_ADMIN'), apiMutatio
     const resolvedStartTime = departureTime || startTime || existing.startTime;
     const resolvedEndTime = returnTime || endTime || existing.endTime;
 
+    if (targetStatus === 'APPROVED' && !targetVehicleId) {
+      res.status(400).json({ error: 'Cannot mark booking as APPROVED without assigning a vehicle.' });
+      return;
+    }
+
     const updated = await prisma.$transaction(async (tx) => {
-      if (targetStatus === 'APPROVED') {
+      if (targetStatus === 'APPROVED' && targetVehicleId) {
         const holidaySetting = await tx.systemSetting.findUnique({ where: { key: 'allowHolidayBookings' } });
         const allowHolidays = holidaySetting?.value === 'true';
 
