@@ -642,3 +642,55 @@ export async function sendBookingNotificationEmail(payload: BookingEmailPayload)
     return true;
   }
 }
+
+export async function sendEmailOtpCode(params: {
+  to: string;
+  recipientLabel: string;
+  otp: string;
+}): Promise<{ delivered: boolean; error?: string }> {
+  const activeTransporter = getTransporter();
+  const fromAddress =
+    process.env.SMTP_FROM ||
+    process.env.SMTP_USER ||
+    '"Sri Sairam Transport Desk" <transport@sairamce.edu.in>';
+
+  const safeLabel = escapeHtml(params.recipientLabel);
+  const safeOtp = escapeHtml(params.otp);
+  const subject = `[OTP: ${params.otp}] Verify Email for ${params.recipientLabel} - Sri Sairam Transport Portal`;
+
+  const html = `
+    <div style="font-family: 'Segoe UI', Arial, sans-serif; max-width: 560px; margin: 0 auto; border: 1px solid #cbd5e1; border-radius: 12px; overflow: hidden; background: #ffffff;">
+      <div style="background: #1e3a8a; color: #ffffff; padding: 18px 24px;">
+        <h2 style="margin: 0; font-size: 16px;">SRI SAIRAM COLLEGE OF ENGINEERING</h2>
+        <p style="margin: 4px 0 0; font-size: 12px; color: #bfdbfe;">Central Transport Office • Notification Email Verification</p>
+      </div>
+      <div style="padding: 24px; color: #1e293b; font-size: 14px; line-height: 1.6;">
+        <p style="margin-top: 0;">Hello,</p>
+        <p>This email address was entered in the Campus Transport Portal for <strong>${safeLabel}</strong>.</p>
+        <p>Enter the following 6-digit verification code in System Settings to verify this inbox:</p>
+        <div style="margin: 20px 0; padding: 16px; background: #f1f5f9; border: 1px dashed #3b82f6; border-radius: 10px; text-align: center;">
+          <span style="font-size: 28px; font-weight: 800; letter-spacing: 6px; color: #1d4ed8; font-family: monospace;">${safeOtp}</span>
+        </div>
+        <p style="font-size: 12px; color: #64748b; margin-bottom: 0;">This OTP is valid for 10 minutes. If you did not request this, you can safely ignore this message.</p>
+      </div>
+    </div>
+  `;
+
+  if (!activeTransporter) {
+    console.log(`[EmailService - Simulated OTP Delivery] To: ${params.to} | Role: ${params.recipientLabel} | OTP: ${params.otp}`);
+    return { delivered: true };
+  }
+
+  try {
+    await activeTransporter.sendMail({
+      from: fromAddress,
+      to: params.to,
+      subject,
+      html,
+    });
+    return { delivered: true };
+  } catch (err: any) {
+    console.error(`[EmailService] OTP send error for ${params.to}:`, err);
+    return { delivered: false, error: err?.message || 'Failed to dispatch OTP email via SMTP.' };
+  }
+}
