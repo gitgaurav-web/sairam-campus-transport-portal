@@ -3,41 +3,36 @@ import { Link } from 'react-router-dom';
 import {
   ArrowRight,
   Car,
-  Bus,
-  CalendarDays,
-  Check,
   ChevronRight,
-  Clock3,
-  MapPin,
   ShieldCheck,
   Users,
   Fuel,
   Compass,
   Navigation,
+  Check,
 } from 'lucide-react';
 import { apiRequest } from '../services/api';
-import { Vehicle, Booking, CampusRoute } from '../types';
+import { useAuth } from '../contexts/AuthContext';
+import { Vehicle, CampusRoute } from '../types';
 import { StatusBadge } from '../components/StatusBadge';
 import { CampusTransitExplorer } from '../components/CampusTransitExplorer';
 
 export const HomePage: React.FC = () => {
+  const { isAdmin } = useAuth();
   const [vehicles, setVehicles] = useState<Vehicle[]>([]);
   const [routes, setRoutes] = useState<CampusRoute[]>([]);
-  const [upcomingTrips, setUpcomingTrips] = useState<Booking[]>([]);
   const [selectedRouteId, setSelectedRouteId] = useState<string>('route-101');
   const [selectedStopName, setSelectedStopName] = useState<string>('');
 
   useEffect(() => {
     const loadHomeData = async () => {
       try {
-        const [vehiclesData, routesData, tripsData] = await Promise.all([
-          apiRequest<Vehicle[]>('/vehicles').catch(() => []),
+        const [vehiclesData, routesData] = await Promise.all([
+          isAdmin ? apiRequest<Vehicle[]>('/vehicles').catch(() => []) : Promise.resolve([]),
           apiRequest<CampusRoute[]>('/routes').catch(() => []),
-          apiRequest<Booking[]>('/bookings/upcoming').catch(() => []),
         ]);
         setVehicles(vehiclesData);
         setRoutes(routesData);
-        setUpcomingTrips(tripsData.slice(0, 5));
         if (routesData.length > 0) {
           setSelectedRouteId(routesData[0].id);
         }
@@ -46,7 +41,7 @@ export const HomePage: React.FC = () => {
       }
     };
     loadHomeData();
-  }, []);
+  }, [isAdmin]);
 
   const handleSelectRouteForMap = (routeId: string, stopName?: string) => {
     setSelectedRouteId(routeId);
@@ -98,13 +93,23 @@ export const HomePage: React.FC = () => {
                 <span>All Bus Routes</span>
                 <ChevronRight className="h-4 w-4" />
               </Link>
-              <Link
-                to="/calendar"
-                className="inline-flex items-center gap-2 px-5 py-3 rounded-xl border border-slate-700 bg-white/10 hover:bg-white/20 text-white font-bold text-xs backdrop-blur-sm transition"
-              >
-                <CalendarDays className="h-4 w-4" />
-                <span>Schedule &amp; Availability</span>
-              </Link>
+              {isAdmin ? (
+                <Link
+                  to="/calendar"
+                  className="inline-flex items-center gap-2 px-5 py-3 rounded-xl border border-slate-700 bg-white/10 hover:bg-white/20 text-white font-bold text-xs backdrop-blur-sm transition"
+                >
+                  <Compass className="h-4 w-4" />
+                  <span>Schedule &amp; Availability</span>
+                </Link>
+              ) : (
+                <Link
+                  to="/book"
+                  className="inline-flex items-center gap-2 px-5 py-3 rounded-xl border border-slate-700 bg-white/10 hover:bg-white/20 text-white font-bold text-xs backdrop-blur-sm transition"
+                >
+                  <Car className="h-4 w-4" />
+                  <span>Request Campus Transport</span>
+                </Link>
+              )}
             </div>
           </div>
 
@@ -140,97 +145,130 @@ export const HomePage: React.FC = () => {
         </div>
       </section>
 
-      {/* Featured Vehicles Grid (Charter & Official Booking) */}
-      <section className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-16 space-y-8">
-        <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4">
-          <div>
-            <span className="text-xs font-bold uppercase tracking-wider text-blue-600 dark:text-amber-400">
-              Institutional Fleet
-            </span>
-            <h2 className="text-3xl font-black text-slate-900 dark:text-white mt-1">
-              Campus Vehicles for Reservation
-            </h2>
-            <p className="text-sm text-slate-500 dark:text-slate-400 mt-1">
-              Select an official vehicle to review seating capacity, driver credentials, and schedule availability.
-            </p>
-          </div>
-          <Link
-            to="/vehicles"
-            className="inline-flex items-center gap-1.5 text-xs font-bold text-blue-600 dark:text-amber-400 hover:underline self-start sm:self-auto"
-          >
-            <span>View All Fleet Categories</span>
-            <ChevronRight className="w-4 h-4" />
-          </Link>
-        </div>
-
-        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
-          {vehicles.slice(0, 3).map((v) => (
-            <div
-              key={v.id}
-              className="rounded-3xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 overflow-hidden shadow-xs hover:shadow-md transition flex flex-col justify-between"
-            >
-              <div>
-                <div className="relative h-48 bg-slate-100 dark:bg-slate-800">
-                  <img
-                    src={v.image || 'https://images.unsplash.com/photo-1549399542-7e3f8b79c341?auto=format&fit=crop&w=800&q=80'}
-                    alt={v.name}
-                    className="w-full h-full object-cover"
-                  />
-                  <div className="absolute top-3 right-3">
-                    <StatusBadge status={v.todayStatus || 'AVAILABLE'} size="sm" />
-                  </div>
-                  <div className="absolute bottom-3 left-3 bg-slate-900/85 backdrop-blur-md text-white text-[11px] font-bold px-2.5 py-1 rounded-lg">
-                    {v.registrationNo}
-                  </div>
-                </div>
-
-                <div className="p-5 space-y-3">
-                  <div>
-                    <span className="text-[10px] font-bold uppercase tracking-wider px-2 py-0.5 rounded-full bg-blue-50 dark:bg-blue-950 text-blue-700 dark:text-blue-300">
-                      {v.vehicleType}
-                    </span>
-                    <h3 className="text-lg font-bold text-slate-900 dark:text-white mt-1">
-                      {v.name}
-                    </h3>
-                  </div>
-
-                  <div className="grid grid-cols-2 gap-2 text-xs text-slate-500 dark:text-slate-400 pt-1 border-t border-slate-100 dark:border-slate-800">
-                    <div className="flex items-center gap-1.5">
-                      <Users className="w-3.5 h-3.5 text-blue-500" />
-                      <span>{v.capacity} Seats</span>
-                    </div>
-                    <div className="flex items-center gap-1.5">
-                      <Fuel className="w-3.5 h-3.5 text-amber-500" />
-                      <span>{v.fuelType}</span>
-                    </div>
-                  </div>
-
-                  <div className="flex flex-wrap gap-1 pt-1">
-                    {v.features?.slice(0, 3).map((f, i) => (
-                      <span
-                        key={i}
-                        className="text-[10px] font-medium px-2 py-0.5 rounded-md bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300"
-                      >
-                        {f}
-                      </span>
-                    ))}
-                  </div>
-                </div>
-              </div>
-
-              <div className="p-5 pt-0">
-                <Link
-                  to={`/book?vehicle=${v.id}`}
-                  className="w-full py-2.5 rounded-xl bg-slate-900 hover:bg-slate-800 dark:bg-white dark:text-slate-950 dark:hover:bg-slate-100 text-white font-bold text-xs shadow-xs transition flex items-center justify-center gap-1.5"
-                >
-                  <span>Book This Vehicle</span>
-                  <ArrowRight className="w-3.5 h-3.5" />
-                </Link>
-              </div>
+      {/* Featured Vehicles Grid (Transport Manager Only) vs Faculty Quick Action Banner */}
+      {isAdmin ? (
+        <section className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-16 space-y-8">
+          <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4">
+            <div>
+              <span className="text-xs font-bold uppercase tracking-wider text-blue-600 dark:text-amber-400">
+                Transport Manager Fleet Overview
+              </span>
+              <h2 className="text-3xl font-black text-slate-900 dark:text-white mt-1">
+                Campus Vehicles &amp; Live Availability
+              </h2>
+              <p className="text-sm text-slate-500 dark:text-slate-400 mt-1">
+                Manager-only fleet visibility: inspect vehicle availability, seating capacity, and assigned drivers.
+              </p>
             </div>
-          ))}
-        </div>
-      </section>
+            <Link
+              to="/vehicles"
+              className="inline-flex items-center gap-1.5 text-xs font-bold text-blue-600 dark:text-amber-400 hover:underline self-start sm:self-auto"
+            >
+              <span>Open Full Fleet Directory</span>
+              <ChevronRight className="w-4 h-4" />
+            </Link>
+          </div>
+
+          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+            {vehicles.slice(0, 3).map((v) => (
+              <div
+                key={v.id}
+                className="rounded-3xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 overflow-hidden shadow-xs hover:shadow-md transition flex flex-col justify-between"
+              >
+                <div>
+                  <div className="relative h-48 bg-slate-100 dark:bg-slate-800">
+                    <img
+                      src={v.image || 'https://images.unsplash.com/photo-1549399542-7e3f8b79c341?auto=format&fit=crop&w=800&q=80'}
+                      alt={v.name}
+                      className="w-full h-full object-cover"
+                    />
+                    <div className="absolute top-3 right-3">
+                      <StatusBadge status={v.todayStatus || 'AVAILABLE'} size="sm" />
+                    </div>
+                    <div className="absolute bottom-3 left-3 bg-slate-900/85 backdrop-blur-md text-white text-[11px] font-bold px-2.5 py-1 rounded-lg">
+                      {v.registrationNo}
+                    </div>
+                  </div>
+
+                  <div className="p-5 space-y-3">
+                    <div>
+                      <span className="text-[10px] font-bold uppercase tracking-wider px-2 py-0.5 rounded-full bg-blue-50 dark:bg-blue-950 text-blue-700 dark:text-blue-300">
+                        {v.vehicleType}
+                      </span>
+                      <h3 className="text-lg font-bold text-slate-900 dark:text-white mt-1">
+                        {v.name}
+                      </h3>
+                    </div>
+
+                    <div className="grid grid-cols-2 gap-2 text-xs text-slate-500 dark:text-slate-400 pt-1 border-t border-slate-100 dark:border-slate-800">
+                      <div className="flex items-center gap-1.5">
+                        <Users className="w-3.5 h-3.5 text-blue-500" />
+                        <span>{v.capacity} Seats</span>
+                      </div>
+                      <div className="flex items-center gap-1.5">
+                        <Fuel className="w-3.5 h-3.5 text-amber-500" />
+                        <span>{v.fuelType}</span>
+                      </div>
+                    </div>
+
+                    <div className="flex flex-wrap gap-1 pt-1">
+                      {v.features?.slice(0, 3).map((f, i) => (
+                        <span
+                          key={i}
+                          className="text-[10px] font-medium px-2 py-0.5 rounded-md bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300"
+                        >
+                          {f}
+                        </span>
+                      ))}
+                    </div>
+                  </div>
+                </div>
+
+                <div className="p-5 pt-0">
+                  <Link
+                    to="/admin/pending"
+                    className="w-full py-2.5 rounded-xl bg-slate-900 hover:bg-slate-800 dark:bg-white dark:text-slate-950 dark:hover:bg-slate-100 text-white font-bold text-xs shadow-xs transition flex items-center justify-center gap-1.5"
+                  >
+                    <span>Manage Allocation Desk</span>
+                    <ArrowRight className="w-3.5 h-3.5" />
+                  </Link>
+                </div>
+              </div>
+            ))}
+          </div>
+        </section>
+      ) : (
+        <section className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-12">
+          <div className="rounded-3xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-8 sm:p-10 shadow-xs flex flex-col md:flex-row md:items-center justify-between gap-6">
+            <div className="space-y-2 max-w-2xl">
+              <span className="text-xs font-bold uppercase tracking-wider text-blue-600 dark:text-amber-400">
+                Departmental &amp; Industrial Visit Requisitions
+              </span>
+              <h2 className="text-2xl sm:text-3xl font-black text-slate-900 dark:text-white">
+                Need Campus Transport for Your Department?
+              </h2>
+              <p className="text-sm text-slate-500 dark:text-slate-400 leading-relaxed">
+                Submit your trip schedule, passenger headcount, and optional Food / Mess requirement. Our Transport Manager checks live bus &amp; driver availability, assigns the vehicle, and sends confirmation to you and the Principal.
+              </p>
+            </div>
+            <div className="flex flex-wrap items-center gap-3 shrink-0">
+              <Link
+                to="/book"
+                className="inline-flex items-center gap-2 px-6 py-3 rounded-xl bg-blue-600 hover:bg-blue-700 dark:bg-amber-500 dark:text-slate-950 dark:hover:bg-amber-400 text-white font-bold text-xs shadow-md transition"
+              >
+                <span>Submit Vehicle Request</span>
+                <ArrowRight className="w-4 h-4" />
+              </Link>
+              <Link
+                to="/user/bookings"
+                className="inline-flex items-center gap-2 px-5 py-3 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-slate-800 dark:text-white font-bold text-xs transition"
+              >
+                <span>Track My Requests</span>
+              </Link>
+            </div>
+          </div>
+        </section>
+      )}
 
       {/* Institutional Protocol Banner */}
       <section className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8">

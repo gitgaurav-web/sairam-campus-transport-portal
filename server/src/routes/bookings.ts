@@ -426,8 +426,8 @@ router.post('/', authenticate, apiMutationRateLimiter, async (req: AuthRequest, 
   }
 });
 
-// GET /api/bookings/upcoming - Public / Campus Display Boards
-router.get('/upcoming', async (_req, res: Response): Promise<void> => {
+// GET /api/bookings/upcoming - Transport Manager Only (Fleet movements & upcoming schedules)
+router.get('/upcoming', authenticate, requireRole('ADMIN', 'SUPER_ADMIN'), async (_req, res: Response): Promise<void> => {
   try {
     const today = getLocalIsoDate();
     const bookings = await prisma.booking.findMany({

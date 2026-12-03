@@ -76,7 +76,7 @@ export function App() {
                     <Route
                       path="/vehicles"
                       element={
-                        <ProtectedRoute>
+                        <ProtectedRoute allowedRoles={['ADMIN', 'SUPER_ADMIN']}>
                           <VehiclesPage />
                         </ProtectedRoute>
                       }
@@ -84,7 +84,7 @@ export function App() {
                     <Route
                       path="/availability"
                       element={
-                        <ProtectedRoute>
+                        <ProtectedRoute allowedRoles={['ADMIN', 'SUPER_ADMIN']}>
                           <AvailabilityPage />
                         </ProtectedRoute>
                       }
@@ -92,7 +92,7 @@ export function App() {
                     <Route
                       path="/calendar"
                       element={
-                        <ProtectedRoute>
+                        <ProtectedRoute allowedRoles={['ADMIN', 'SUPER_ADMIN']}>
                           <CalendarPage />
                         </ProtectedRoute>
                       }

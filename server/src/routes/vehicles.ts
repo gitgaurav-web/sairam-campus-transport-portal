@@ -1,14 +1,14 @@
 import { Router, Request, Response } from 'express';
 import { prisma } from '../prisma';
-import { authenticate, optionalAuth, requireRole, AuthRequest } from '../middleware/auth';
+import { authenticate, requireRole, AuthRequest } from '../middleware/auth';
 import { logActivity } from '../utils/helpers';
 import { apiMutationRateLimiter } from '../middleware/rateLimiter';
 import { getLocalIsoDate } from '../utils/dateValidation';
 
 const router = Router();
 
-// Public / Semi-Authenticated: Get all active vehicles with live availability & upcoming schedule
-router.get('/', optionalAuth, async (req: AuthRequest, res: Response): Promise<void> => {
+// Transport Manager Only: Get all vehicles with live availability & upcoming schedule
+router.get('/', authenticate, requireRole('ADMIN', 'SUPER_ADMIN'), async (req: AuthRequest, res: Response): Promise<void> => {
   try {
     const today = getLocalIsoDate();
     const isAuthenticated = !!req.user;
@@ -110,8 +110,8 @@ router.get('/', optionalAuth, async (req: AuthRequest, res: Response): Promise<v
   }
 });
 
-// Vehicle by ID with upcoming bookings and next available date
-router.get('/:id', optionalAuth, async (req: AuthRequest, res: Response): Promise<void> => {
+// Transport Manager Only: Vehicle by ID with upcoming bookings and next available date
+router.get('/:id', authenticate, requireRole('ADMIN', 'SUPER_ADMIN'), async (req: AuthRequest, res: Response): Promise<void> => {
   try {
     const id = req.params.id as string;
     const vehicle = await prisma.vehicle.findUnique({

@@ -26,6 +26,7 @@ import {
 } from 'lucide-react';
 import { CampusRoute, RouteStop, Vehicle } from '../types';
 import { DEFAULT_CAMPUS_ROUTES } from '../data/defaultRoutes';
+import { useAuth } from '../contexts/AuthContext';
 
 interface CampusTransitExplorerProps {
   routes?: CampusRoute[];
@@ -56,6 +57,7 @@ export const CampusTransitExplorer: React.FC<CampusTransitExplorerProps> = ({
   initialStopName,
 }) => {
   const navigate = useNavigate();
+  const { isAdmin } = useAuth();
 
   // Active pool of routes: prop routes if populated, otherwise default fallback
   const allRoutes = useMemo(() => {
@@ -910,35 +912,42 @@ export const CampusTransitExplorer: React.FC<CampusTransitExplorerProps> = ({
                   </div>
                 </div>
 
-                {/* Available Fleet Units */}
-                <div className="space-y-2">
-                  <span className="text-[10px] uppercase font-bold text-slate-400 block">
-                    Available Campus Fleet:
-                  </span>
+                {/* Available Fleet Units (Visible ONLY to Transport Manager) */}
+                {isAdmin ? (
                   <div className="space-y-2">
-                    {availableFleetVehicles.slice(0, 3).map((v) => (
-                      <div
-                        key={v.id}
-                        className="p-2.5 rounded-xl bg-slate-950/60 border border-slate-800 flex items-center justify-between text-xs"
-                      >
-                        <div>
-                          <div className="flex items-center gap-1.5">
-                            <span className="font-bold text-white">{v.name}</span>
-                            <span className="text-[10px] px-1.5 py-0.5 rounded-md bg-slate-800 text-slate-300">
-                              {v.vehicleType}
+                    <span className="text-[10px] uppercase font-bold text-slate-400 block">
+                      Available Campus Fleet (Manager View):
+                    </span>
+                    <div className="space-y-2">
+                      {availableFleetVehicles.slice(0, 3).map((v) => (
+                        <div
+                          key={v.id}
+                          className="p-2.5 rounded-xl bg-slate-950/60 border border-slate-800 flex items-center justify-between text-xs"
+                        >
+                          <div>
+                            <div className="flex items-center gap-1.5">
+                              <span className="font-bold text-white">{v.name}</span>
+                              <span className="text-[10px] px-1.5 py-0.5 rounded-md bg-slate-800 text-slate-300">
+                                {v.vehicleType}
+                              </span>
+                            </div>
+                            <span className="text-[10px] text-slate-400">
+                              {v.capacity} Seats · {v.registrationNo}
                             </span>
                           </div>
-                          <span className="text-[10px] text-slate-400">
-                            {v.capacity} Seats · {v.registrationNo}
+                          <span className="text-[10px] font-bold px-2 py-0.5 rounded-md bg-emerald-500/20 text-emerald-300">
+                            Available Today
                           </span>
                         </div>
-                        <span className="text-[10px] font-bold px-2 py-0.5 rounded-md bg-emerald-500/20 text-emerald-300">
-                          Available Today
-                        </span>
-                      </div>
-                    ))}
+                      ))}
+                    </div>
                   </div>
-                </div>
+                ) : (
+                  <div className="p-3 rounded-xl bg-slate-950/60 border border-slate-800 text-[11px] text-slate-300 leading-relaxed">
+                    <strong className="text-amber-400 block mb-0.5">Centralized Fleet Allocation:</strong>
+                    Live bus &amp; vehicle availability is managed by the Transport Manager. Submit your trip details and the Transport Manager will assign the best available vehicle &amp; driver.
+                  </div>
+                )}
               </form>
             )}
           </div>

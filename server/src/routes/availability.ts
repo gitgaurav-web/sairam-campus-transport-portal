@@ -1,6 +1,6 @@
 import { Router, Response } from 'express';
 import { prisma } from '../prisma';
-import { optionalAuth, AuthRequest } from '../middleware/auth';
+import { authenticate, requireRole, AuthRequest } from '../middleware/auth';
 import { isValidStrictIsoDate, getLocalIsoDate } from '../utils/dateValidation';
 
 function calculateFreeTimeWindows(
@@ -47,7 +47,8 @@ function calculateFreeTimeWindows(
 
 const router = Router();
 
-router.get('/', optionalAuth, async (req: AuthRequest, res: Response): Promise<void> => {
+// Transport Manager Only: Live fleet schedule and vehicle availability
+router.get('/', authenticate, requireRole('ADMIN', 'SUPER_ADMIN'), async (req: AuthRequest, res: Response): Promise<void> => {
   try {
     const rawTargetId = req.query.vehicleId || req.query.hallId;
     const rawStart = req.query.startDate;

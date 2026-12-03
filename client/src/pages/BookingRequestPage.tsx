@@ -28,7 +28,7 @@ import confetti from 'canvas-confetti';
 import { apiRequest } from '../services/api';
 import { useAuth } from '../contexts/AuthContext';
 import { useSettings } from '../contexts/SettingsContext';
-import { Vehicle, Department, AvailabilityDayInfo } from '../types';
+import { Department } from '../types';
 
 export const BookingRequestPage: React.FC = () => {
   const [searchParams] = useSearchParams();
@@ -36,7 +36,6 @@ export const BookingRequestPage: React.FC = () => {
   const { user } = useAuth();
   const { settings } = useSettings();
 
-  const [vehicles, setVehicles] = useState<Vehicle[]>([]);
   const [departments, setDepartments] = useState<Department[]>([]);
   const [loading, setLoading] = useState(false);
   const [submitting, setSubmitting] = useState(false);
@@ -93,10 +92,6 @@ export const BookingRequestPage: React.FC = () => {
       }
     }
   };
-
-  // Live availability data mapped by date -> vehicleId -> AvailabilityDayInfo
-  const [liveAvailability, setLiveAvailability] = useState<Record<string, Record<string, AvailabilityDayInfo>>>({});
-  const [checkingAvailability, setCheckingAvailability] = useState(false);
 
   const todayIso = new Intl.DateTimeFormat('en-CA', {
     timeZone: 'Asia/Kolkata',
@@ -165,11 +160,7 @@ export const BookingRequestPage: React.FC = () => {
   const loadFormData = async () => {
     try {
       setLoading(true);
-      const [vehiclesData, deptsData] = await Promise.all([
-        apiRequest<Vehicle[]>('/vehicles'),
-        apiRequest<Department[]>('/users/departments'),
-      ]);
-      setVehicles(vehiclesData);
+      const deptsData = await apiRequest<Department[]>('/users/departments');
       setDepartments(deptsData);
 
       const targetTypeParam = searchParams.get('type');
@@ -213,27 +204,6 @@ export const BookingRequestPage: React.FC = () => {
   useEffect(() => {
     loadFormData();
   }, []);
-
-  // Real-time Vehicle Availability & Conflict Check on Date/Time Change
-  useEffect(() => {
-    const checkLiveFleetAvailability = async () => {
-      if (!startDate) return;
-      try {
-        setCheckingAvailability(true);
-        const endQuery = isMultiDay && endDate ? endDate : startDate;
-        const res = await apiRequest<{ availability: Record<string, Record<string, AvailabilityDayInfo>> }>(
-          `/availability?startDate=${startDate}&endDate=${endQuery}`
-        );
-        setLiveAvailability(res.availability || {});
-      } catch (err) {
-        console.warn('Real-time availability check error:', err);
-      } finally {
-        setCheckingAvailability(false);
-      }
-    };
-
-    checkLiveFleetAvailability();
-  }, [startDate, endDate, isMultiDay, departureTime, returnTime]);
 
   const handleFileUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
@@ -402,31 +372,6 @@ export const BookingRequestPage: React.FC = () => {
       return `${clean}, ${itemText}`;
     });
   };
-
-  // Compute live vehicle statistics for current route & schedule
-  const fleetAvailabilityList = vehicles.map((v) => {
-    const dayData = liveAvailability[startDate]?.[v.id];
-    const isBooked = dayData?.status === 'BOOKED' || dayData?.hasApproved;
-    const isPending = dayData?.status === 'PENDING' || dayData?.hasPending;
-    const isMaintenance = dayData?.status === 'MAINTENANCE';
-
-    let availabilityState: 'AVAILABLE' | 'BOOKED' | 'PENDING' | 'MAINTENANCE' = 'AVAILABLE';
-    if (isBooked) {
-      availabilityState = 'BOOKED';
-    } else if (isPending) {
-      availabilityState = 'PENDING';
-    } else if (isMaintenance) {
-      availabilityState = 'MAINTENANCE';
-    }
-
-    return {
-      vehicle: v,
-      state: availabilityState,
-    };
-  });
-
-  const availableCount = fleetAvailabilityList.filter((item) => item.state === 'AVAILABLE').length;
-  const bookedCount = fleetAvailabilityList.filter((item) => item.state === 'BOOKED').length;
 
   if (successBookingId) {
     return (
@@ -950,9 +895,9 @@ export const BookingRequestPage: React.FC = () => {
             </div>
 
             <div className="flex items-center gap-2 shrink-0">
-              <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-xl bg-emerald-50 dark:bg-emerald-950/40 text-emerald-700 dark:text-emerald-300 text-xs font-bold border border-emerald-200 dark:border-emerald-800">
-                <span className="w-2 h-2 rounded-full bg-emerald-500 animate-pulse" />
-                <span>{checkingAvailability ? 'Checking fleet...' : `${availableCount} Fleet Units Free on ${startDate}`}</span>
+              <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-xl bg-blue-50 dark:bg-blue-950/40 text-blue-700 dark:text-blue-300 text-xs font-bold border border-blue-200 dark:border-blue-800">
+                <ShieldCheck className="w-3.5 h-3.5" />
+                <span>Assigned by Transport Manager</span>
               </span>
             </div>
           </div>
@@ -1003,7 +948,7 @@ export const BookingRequestPage: React.FC = () => {
             </div>
           </div>
 
-          {/* Read-only Live Fleet Overview Strip */}
+          {/* Route Corridor Summary Strip */}
           <div className="p-3.5 rounded-2xl bg-slate-900 text-white flex flex-col sm:flex-row sm:items-center justify-between gap-3 text-xs">
             <div className="flex items-center gap-2">
               <Compass className="w-4 h-4 text-amber-400 shrink-0" />
@@ -1017,15 +962,10 @@ export const BookingRequestPage: React.FC = () => {
               </div>
             </div>
 
-            <div className="flex items-center gap-3 shrink-0">
-              <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-emerald-500/20 text-emerald-300 font-bold border border-emerald-500/30">
-                <span>{availableCount} Free</span>
+            <div className="flex items-center gap-2 shrink-0">
+              <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-slate-800 text-amber-300 font-bold border border-slate-700">
+                <span>Manager Checks Availability</span>
               </span>
-              {bookedCount > 0 && (
-                <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-rose-500/20 text-rose-300 font-bold border border-rose-500/30">
-                  <span>{bookedCount} Booked</span>
-                </span>
-              )}
             </div>
           </div>
         </div>

@@ -160,8 +160,12 @@ export const Navbar: React.FC = () => {
   const navLinks = [
     { label: 'Home', path: '/', icon: Home },
     { label: 'Bus Routes', path: '/routes', icon: Compass },
-    { label: 'Fleet', path: '/vehicles', icon: Bus },
-    { label: 'Schedule', path: '/calendar', icon: Calendar },
+    ...(isAdmin
+      ? [
+          { label: 'Fleet', path: '/vehicles', icon: Bus },
+          { label: 'Schedule', path: '/calendar', icon: Calendar },
+        ]
+      : []),
     { label: 'Guidelines', path: '/how-it-works', icon: FileText },
   ];
 
