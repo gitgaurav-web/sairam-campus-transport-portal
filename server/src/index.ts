@@ -112,6 +112,7 @@ app.get('/api/health', (_req, res) => {
   res.json({
     status: 'online',
     portal: 'Sri Sairam College of Engineering - Central Transport & Vehicle Reservation Portal',
+    demoLoginEnabled: process.env.NODE_ENV !== 'production' || process.env.ALLOW_DEMO_LOGIN === 'true',
     timestamp: new Date().toISOString(),
     version: '2.0.0-PROD',
   });

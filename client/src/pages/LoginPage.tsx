@@ -2,6 +2,7 @@ import React, { useState, useEffect } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import { useAuth } from '../contexts/AuthContext';
 import { useSettings } from '../contexts/SettingsContext';
+import { apiRequest } from '../services/api';
 import {
   Lock,
   Mail,
@@ -36,6 +37,19 @@ export const LoginPage: React.FC = () => {
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [showPersonaPicker, setShowPersonaPicker] = useState(true);
+  const [demoLoginEnabled, setDemoLoginEnabled] = useState(true);
+
+  useEffect(() => {
+    apiRequest<{ demoLoginEnabled?: boolean }>('/health')
+      .then((res) => {
+        if (typeof res?.demoLoginEnabled === 'boolean') {
+          setDemoLoginEnabled(res.demoLoginEnabled);
+        }
+      })
+      .catch(() => {
+        // Keep current fallback in dev
+      });
+  }, []);
 
   const googleClientId =
     ((import.meta as any).env?.VITE_GOOGLE_CLIENT_ID as string) ||
@@ -367,49 +381,51 @@ export const LoginPage: React.FC = () => {
           </div>
         </div>
 
-        {/* 1-Click Institutional Demo Personas (Collapsible Drawer for Testing/Evaluation) */}
-        <div className="rounded-2xl border border-slate-800/80 bg-[#0B132B]/60 backdrop-blur-md p-4 space-y-3 ring-1 ring-white/5">
-          <button
-            type="button"
-            onClick={() => setShowPersonaPicker(!showPersonaPicker)}
-            className="w-full flex items-center justify-between text-xs font-bold text-slate-300 hover:text-white transition cursor-pointer"
-          >
-            <div className="flex items-center gap-2">
-              <Sparkles className="w-3.5 h-3.5 text-amber-400" />
-              <span>Quick 1-Click Institutional Demo Personas</span>
-            </div>
-            {showPersonaPicker ? <ChevronUp className="w-3.5 h-3.5 text-slate-400" /> : <ChevronDown className="w-3.5 h-3.5 text-slate-400" />}
-          </button>
+        {/* 1-Click Institutional Demo Personas (Shown only when server permits demo mode) */}
+        {demoLoginEnabled && (
+          <div className="rounded-2xl border border-slate-800/80 bg-[#0B132B]/60 backdrop-blur-md p-4 space-y-3 ring-1 ring-white/5">
+            <button
+              type="button"
+              onClick={() => setShowPersonaPicker(!showPersonaPicker)}
+              className="w-full flex items-center justify-between text-xs font-bold text-slate-300 hover:text-white transition cursor-pointer"
+            >
+              <div className="flex items-center gap-2">
+                <Sparkles className="w-3.5 h-3.5 text-amber-400" />
+                <span>Quick 1-Click Institutional Demo Personas</span>
+              </div>
+              {showPersonaPicker ? <ChevronUp className="w-3.5 h-3.5 text-slate-400" /> : <ChevronDown className="w-3.5 h-3.5 text-slate-400" />}
+            </button>
 
-          {showPersonaPicker && (
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 pt-1 animate-fadeIn">
-              {sairamPersonas.map((persona) => (
-                <button
-                  key={persona.email}
-                  type="button"
-                  onClick={() => handleSelectPersona(persona)}
-                  disabled={loading}
-                  className="p-2.5 rounded-xl border border-slate-800/90 hover:border-blue-500/80 bg-[#131E32]/70 hover:bg-[#18263E] text-left transition group cursor-pointer"
-                >
-                  <div className="flex items-center justify-between">
-                    <span className="text-sm">{persona.icon}</span>
-                    <span className={`text-[9px] font-bold px-1.5 py-0.5 rounded-full border ${persona.badgeColor}`}>
-                      {persona.roleBadge}
-                    </span>
-                  </div>
-                  <p className="text-xs font-bold text-white mt-1 group-hover:text-blue-400 transition truncate">
-                    {persona.name}
-                  </p>
-                  <p className="text-[10px] text-slate-400 truncate">{persona.email}</p>
-                  <div className="flex items-center justify-between text-[9px] text-slate-400 pt-1 mt-1 border-t border-slate-800/60">
-                    <span className="text-slate-400 truncate">{persona.desc}</span>
-                    <span className="text-amber-400 font-mono font-bold shrink-0 ml-1">🔑 {persona.pass}</span>
-                  </div>
-                </button>
-              ))}
-            </div>
-          )}
-        </div>
+            {showPersonaPicker && (
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 pt-1 animate-fadeIn">
+                {sairamPersonas.map((persona) => (
+                  <button
+                    key={persona.email}
+                    type="button"
+                    onClick={() => handleSelectPersona(persona)}
+                    disabled={loading}
+                    className="p-2.5 rounded-xl border border-slate-800/90 hover:border-blue-500/80 bg-[#131E32]/70 hover:bg-[#18263E] text-left transition group cursor-pointer"
+                  >
+                    <div className="flex items-center justify-between">
+                      <span className="text-sm">{persona.icon}</span>
+                      <span className={`text-[9px] font-bold px-1.5 py-0.5 rounded-full border ${persona.badgeColor}`}>
+                        {persona.roleBadge}
+                      </span>
+                    </div>
+                    <p className="text-xs font-bold text-white mt-1 group-hover:text-blue-400 transition truncate">
+                      {persona.name}
+                    </p>
+                    <p className="text-[10px] text-slate-400 truncate">{persona.email}</p>
+                    <div className="flex items-center justify-between text-[9px] text-slate-400 pt-1 mt-1 border-t border-slate-800/60">
+                      <span className="text-slate-400 truncate">{persona.desc}</span>
+                      <span className="text-amber-400 font-mono font-bold shrink-0 ml-1">🔑 {persona.pass}</span>
+                    </div>
+                  </button>
+                ))}
+              </div>
+            )}
+          </div>
+        )}
 
         {/* Footer Note */}
         <p className="text-center text-[10px] text-slate-500">

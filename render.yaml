@@ -4,8 +4,9 @@ services:
     env: node
     plan: free
     region: oregon
-    buildCommand: npm run build
-    startCommand: cd server && npx prisma db push && node dist/index.js
+    buildCommand: npm install --include=dev && cd server && npx prisma generate && cd .. && npm run build
+    startCommand: cd server && npx prisma db push --accept-data-loss && node dist/index.js
+    healthCheckPath: /api/health
     envVars:
       - key: NODE_ENV
         value: production
@@ -17,3 +18,13 @@ services:
         generateValue: true
       - key: CLIENT_URL
         value: https://sairam-campus-transport-portal.onrender.com
+      - key: SMTP_HOST
+        value: smtp.gmail.com
+      - key: SMTP_PORT
+        value: 587
+      - key: SMTP_USER
+        sync: false
+      - key: SMTP_PASS
+        sync: false
+      - key: SMTP_FROM
+        sync: false

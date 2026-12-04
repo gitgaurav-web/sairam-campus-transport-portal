@@ -1,5 +1,6 @@
 import { PrismaClient } from '@prisma/client';
 import bcrypt from 'bcryptjs';
+import { syncDefaultDriversFromVehicles } from '../routes/drivers';
 
 const prisma = new PrismaClient();
 
@@ -76,7 +77,7 @@ export async function ensureDatabaseInitialized(): Promise<void> {
       create: {
         name: 'Campus Transport Manager',
         email: 'estate.admin@sairamce.edu.in',
-        passwordHash: superPasswordHash,
+        passwordHash: adminPasswordHash,
         phone: '9840112233',
         departmentId: departments['TRANSPORT']?.id || departments['ADMIN']?.id,
         role: 'SUPER_ADMIN',
@@ -268,7 +269,9 @@ export async function ensureDatabaseInitialized(): Promise<void> {
       });
     }
 
-    console.log('[DATABASE] Sri Sairam College fleet, accounts, and settings auto-initialized successfully.');
+    await syncDefaultDriversFromVehicles();
+
+    console.log('[DATABASE] Sri Sairam College fleet, drivers, accounts, and settings auto-initialized successfully.');
   } catch (error) {
     console.error('[DATABASE INIT ERROR]:', error);
   }
