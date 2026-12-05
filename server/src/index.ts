@@ -113,6 +113,11 @@ app.get('/api/health', (_req, res) => {
     status: 'online',
     portal: 'Sri Sairam College of Engineering - Central Transport & Vehicle Reservation Portal',
     demoLoginEnabled: process.env.NODE_ENV !== 'production' || process.env.ALLOW_DEMO_LOGIN === 'true',
+    smtpConfigured: Boolean(
+      process.env.SMTP_HOST?.trim() &&
+      process.env.SMTP_USER?.trim() &&
+      process.env.SMTP_PASS?.trim()
+    ),
     timestamp: new Date().toISOString(),
     version: '2.0.0-PROD',
   });

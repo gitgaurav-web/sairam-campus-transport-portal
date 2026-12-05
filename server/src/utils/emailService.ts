@@ -9,16 +9,22 @@ let transporter: Transporter | null = null;
 function getTransporter(): Transporter | null {
   if (transporter) return transporter;
 
-  const host = process.env.SMTP_HOST;
+  const host = process.env.SMTP_HOST?.trim();
   const port = parseInt(process.env.SMTP_PORT || '587', 10);
-  const user = process.env.SMTP_USER;
-  const pass = process.env.SMTP_PASS;
+  const user = process.env.SMTP_USER?.trim();
+  let pass = process.env.SMTP_PASS?.trim();
+  if (host && host.includes('gmail.com') && pass) {
+    pass = pass.replace(/\s+/g, '');
+  }
 
   if (host && user && pass) {
     transporter = nodemailer.createTransport({
       host,
       port,
       secure: process.env.SMTP_SECURE === 'true' || port === 465,
+      connectionTimeout: 10000,
+      greetingTimeout: 10000,
+      socketTimeout: 15000,
       auth: {
         user,
         pass,
@@ -677,6 +683,13 @@ export async function sendEmailOtpCode(params: {
   `;
 
   if (!activeTransporter) {
+    if (process.env.NODE_ENV === 'production') {
+      console.error(`[EmailService] SMTP not configured in production; cannot deliver OTP to ${params.to}`);
+      return {
+        delivered: false,
+        error: 'Email server (SMTP) is not configured on this deployment. Add SMTP_HOST, SMTP_USER, and SMTP_PASS in Render Environment Settings.',
+      };
+    }
     console.log(`[EmailService - Simulated OTP Delivery] To: ${params.to} | Role: ${params.recipientLabel} | OTP: ${params.otp}`);
     return { delivered: true };
   }
