@@ -16,6 +16,7 @@ import { apiRequest } from '../services/api';
 import { useAuth } from '../contexts/AuthContext';
 import { useSettings, parseBookingTerms } from '../contexts/SettingsContext';
 import { Department } from '../types';
+import { validatePortalEmail } from '../utils/emailValidation';
 
 export const BookingRequestPage: React.FC = () => {
   const [searchParams] = useSearchParams();
@@ -264,8 +265,9 @@ export const BookingRequestPage: React.FC = () => {
     if (!cleanPhone || cleanPhone.length < 10) {
       validationErrors.coordinatorPhone = 'Please enter a valid 10-digit coordinator mobile phone number.';
     }
-    if (!email.trim() || !email.includes('@')) {
-      validationErrors.email = 'Valid institutional notification email is required.';
+    const emailCheck = validatePortalEmail(email, true);
+    if (emailCheck.state === 'invalid') {
+      validationErrors.email = emailCheck.hint;
     }
     if (!acceptedTerms) {
       validationErrors.acceptedTerms = 'You must accept the institutional transport regulations to submit.';
@@ -920,9 +922,21 @@ export const BookingRequestPage: React.FC = () => {
                   setEmail(e.target.value);
                   clearFieldError('email');
                 }}
-                placeholder="coordinator@sairam.edu.in"
+                placeholder="coordinator@sairamce.edu.in"
                 className={getInputClass('email', 'px-4')}
               />
+              {!fieldErrors.email && email.trim() && (() => {
+                const liveEmailCheck = validatePortalEmail(email, true);
+                return liveEmailCheck.state === 'valid' ? (
+                  <p className="text-[11px] font-semibold text-emerald-600 dark:text-emerald-400 mt-1">
+                    ✓ {liveEmailCheck.hint}
+                  </p>
+                ) : liveEmailCheck.state === 'invalid' ? (
+                  <p className="text-[11px] font-semibold text-rose-600 dark:text-rose-400 mt-1">
+                    ✕ {liveEmailCheck.hint}
+                  </p>
+                ) : null;
+              })()}
               {fieldErrors.email && (
                 <p className="text-[11px] font-semibold text-rose-600 dark:text-rose-400 mt-1 flex items-center gap-1.5">
                   <AlertCircle className="w-3.5 h-3.5 shrink-0" />

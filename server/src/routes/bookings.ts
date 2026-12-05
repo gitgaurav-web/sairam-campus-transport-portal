@@ -9,6 +9,7 @@ import { sendBookingNotificationEmail } from '../utils/emailService';
 import { sendDriverTripAssignmentSmsWhatsApp } from '../utils/smsWhatsAppService';
 import { apiMutationRateLimiter } from '../middleware/rateLimiter';
 import { checkDriverConflict } from '../utils/driverConflict';
+import { validateAllowedEmail } from '../utils/emailDomainPolicy';
 
 const router = Router();
 
@@ -169,6 +170,16 @@ router.post('/', authenticate, apiMutationRateLimiter, async (req: AuthRequest, 
       res.status(400).json({
         error: 'Please fill in all required trip fields highlighted in red below.',
         fieldErrors: missingFields,
+      });
+      return;
+    }
+
+    const domainSetting = await prisma.systemSetting.findUnique({ where: { key: 'allowedEmailDomain' } });
+    const emailDomainCheck = validateAllowedEmail(resolvedEmail, domainSetting?.value);
+    if (!emailDomainCheck.valid) {
+      res.status(400).json({
+        error: emailDomainCheck.error,
+        fieldErrors: { email: emailDomainCheck.error || 'Invalid notification email domain.' },
       });
       return;
     }

@@ -28,6 +28,7 @@ import {
 } from '../../contexts/SettingsContext';
 import { useAuth } from '../../contexts/AuthContext';
 import { DataArchivalManager } from '../../components/admin/DataArchivalManager';
+import { validatePortalEmail, DEFAULT_ALLOWED_EMAIL_DOMAINS } from '../../utils/emailValidation';
 
 export const AdminSettingsPage: React.FC = () => {
   const { refreshSettings } = useSettings();
@@ -50,16 +51,6 @@ export const AdminSettingsPage: React.FC = () => {
   const [editingGuidelineValue, setEditingGuidelineValue] = useState('');
   const [showEmailPreview, setShowEmailPreview] = useState(true);
 
-  // Notification Email OTP Verification States
-  const [savedEmailsOnLoad, setSavedEmailsOnLoad] = useState<Record<string, string>>({});
-  const [verifiedEmailMap, setVerifiedEmailMap] = useState<Record<string, string>>({});
-  const [otpSendingKey, setOtpSendingKey] = useState<string | null>(null);
-  const [otpVerifyingKey, setOtpVerifyingKey] = useState<string | null>(null);
-  const [otpTargetEmailByKey, setOtpTargetEmailByKey] = useState<Record<string, string>>({});
-  const [otpCodeByKey, setOtpCodeByKey] = useState<Record<string, string>>({});
-  const [otpErrorByKey, setOtpErrorByKey] = useState<Record<string, string>>({});
-  const [otpSuccessByKey, setOtpSuccessByKey] = useState<Record<string, string>>({});
-
   useEffect(() => {
     loadSettings();
   }, []);
@@ -69,17 +60,6 @@ export const AdminSettingsPage: React.FC = () => {
       setLoading(true);
       const data = await apiRequest<Record<string, string>>('/settings');
       setSettings(data);
-      setSavedEmailsOnLoad({
-        transportManagerEmail: (data.transportManagerEmail || 'estate.admin@sairamce.edu.in').trim().toLowerCase(),
-        principalNotificationEmail: (data.principalNotificationEmail || 'principal@sairamce.edu.in').trim().toLowerCase(),
-        messManagerNotificationEmail: (data.messManagerNotificationEmail || 'mess@sairamce.edu.in').trim().toLowerCase(),
-      });
-      try {
-        const parsed = data.verifiedNotificationEmails ? JSON.parse(data.verifiedNotificationEmails) : {};
-        setVerifiedEmailMap(parsed && typeof parsed === 'object' ? parsed : {});
-      } catch {
-        setVerifiedEmailMap({});
-      }
     } catch (err) {
       console.error(err);
     } finally {
@@ -87,154 +67,15 @@ export const AdminSettingsPage: React.FC = () => {
     }
   };
 
-  const TYPO_DOMAINS: Record<string, string> = {
-    'gmial.com': 'gmail.com',
-    'gmai.com': 'gmail.com',
-    'gmaill.com': 'gmail.com',
-    'gmail.con': 'gmail.com',
-    'gmail.co': 'gmail.com',
-    'yaho.com': 'yahoo.com',
-    'sairamce.ed': 'sairamce.edu.in',
-    'sairamce.edu.im': 'sairamce.edu.in',
-    'sairam.edu.im': 'sairamce.edu.in',
-    'sairamce.edu': 'sairamce.edu.in',
+  const getAllowedDomainList = () => {
+    const primary = (settings.allowedEmailDomain || '').trim().toLowerCase().replace(/^@/, '') || 'sairamce.edu.in';
+    return Array.from(new Set([primary, ...DEFAULT_ALLOWED_EMAIL_DOMAINS]));
   };
 
-  const isValidEmailFormat = (value: string): boolean => {
-    const trimmed = value.trim().toLowerCase();
-    if (!trimmed) return false;
-    return /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(trimmed);
-  };
-
-  const getEmailInputState = (key: string, value: string | undefined, fallback: string, required = false) => {
+  const getEmailValidation = (value: string | undefined, fallback: string, required = false) => {
     const raw = value !== undefined ? value : fallback;
-    const clean = raw.trim().toLowerCase();
-
-    if (!clean) {
-      return {
-        raw,
-        clean,
-        state: required ? ('invalid' as const) : ('neutral' as const),
-        hint: required ? 'Email address is required' : '',
-        needsOtp: false,
-        isVerified: false,
-      };
-    }
-
-    if (!isValidEmailFormat(clean)) {
-      return {
-        raw,
-        clean,
-        state: 'invalid' as const,
-        hint: 'Enter a valid email (e.g. name@domain.com)',
-        needsOtp: false,
-        isVerified: false,
-      };
-    }
-
-    const domain = clean.split('@')[1];
-    if (TYPO_DOMAINS[domain]) {
-      return {
-        raw,
-        clean,
-        state: 'invalid' as const,
-        hint: `Did you mean "@${TYPO_DOMAINS[domain]}"?`,
-        needsOtp: false,
-        isVerified: false,
-      };
-    }
-
-    const isVerified = verifiedEmailMap[key]?.trim().toLowerCase() === clean;
-    if (isVerified) {
-      return {
-        raw,
-        clean,
-        state: 'valid' as const,
-        hint: 'Verified inbox (OTP checked)',
-        needsOtp: false,
-        isVerified: true,
-      };
-    }
-
-    const matchesInitial = (savedEmailsOnLoad[key] ?? fallback).trim().toLowerCase() === clean;
-    if (matchesInitial) {
-      return {
-        raw,
-        clean,
-        state: 'pending' as const,
-        hint: 'Default/saved email (Click "Send OTP" to verify inbox)',
-        needsOtp: true,
-        isVerified: false,
-      };
-    }
-
-    return {
-      raw,
-      clean,
-      state: 'invalid' as const,
-      hint: 'Unverified email — Click "Send OTP" to verify inbox',
-      needsOtp: true,
-      isVerified: false,
-    };
-  };
-
-  const handleSendEmailOtp = async (key: string, email: string) => {
-    setOtpErrorByKey((prev) => ({ ...prev, [key]: '' }));
-    setOtpSuccessByKey((prev) => ({ ...prev, [key]: '' }));
-    try {
-      setOtpSendingKey(key);
-      const res = await apiRequest<{ message: string; email: string }>('/settings/email-otp/send', {
-        method: 'POST',
-        body: JSON.stringify({ key, email }),
-      });
-      setOtpTargetEmailByKey((prev) => ({ ...prev, [key]: res.email }));
-      setOtpCodeByKey((prev) => ({ ...prev, [key]: '' }));
-      setOtpSuccessByKey((prev) => ({ ...prev, [key]: res.message }));
-    } catch (err: any) {
-      setOtpErrorByKey((prev) => ({ ...prev, [key]: err.message || 'Could not send OTP.' }));
-    } finally {
-      setOtpSendingKey(null);
-    }
-  };
-
-  const handleVerifyEmailOtp = async (key: string, email: string) => {
-    const code = (otpCodeByKey[key] || '').trim();
-    if (!/^\d{6}$/.test(code)) {
-      setOtpErrorByKey((prev) => ({ ...prev, [key]: 'Enter exact 6-digit numeric OTP from inbox.' }));
-      return;
-    }
-    setOtpErrorByKey((prev) => ({ ...prev, [key]: '' }));
-    setOtpSuccessByKey((prev) => ({ ...prev, [key]: '' }));
-    try {
-      setOtpVerifyingKey(key);
-      const res = await apiRequest<{ message: string; email: string; verifiedNotificationEmails: string }>(
-        '/settings/email-otp/verify',
-        {
-          method: 'POST',
-          body: JSON.stringify({ key, email, otp: code }),
-        }
-      );
-      const parsedMap = JSON.parse(res.verifiedNotificationEmails || '{}');
-      setVerifiedEmailMap(parsedMap);
-      setSettings((prev) => ({
-        ...prev,
-        [key]: res.email,
-        verifiedNotificationEmails: res.verifiedNotificationEmails,
-      }));
-      setSavedEmailsOnLoad((prev) => ({ ...prev, [key]: res.email }));
-      setOtpTargetEmailByKey((prev) => {
-        const next = { ...prev };
-        delete next[key];
-        return next;
-      });
-      setOtpCodeByKey((prev) => ({ ...prev, [key]: '' }));
-      setOtpSuccessByKey((prev) => ({ ...prev, [key]: '✓ Inbox verified via OTP and saved!' }));
-      await refreshSettings();
-    } catch (err: any) {
-      setOtpErrorByKey((prev) => ({ ...prev, [key]: err.message || 'OTP verification failed.' }));
-    } finally {
-      setOtpVerifyingKey(null);
-    }
+    const result = validatePortalEmail(raw, required, getAllowedDomainList());
+    return { raw, ...result };
   };
 
   const handleSave = async (e: React.FormEvent) => {
@@ -245,7 +86,7 @@ export const AdminSettingsPage: React.FC = () => {
       { key: 'messManagerNotificationEmail', fallback: 'mess@sairamce.edu.in', label: 'Mess / Catering Manager Email', required: false },
     ];
     for (const item of emailFieldsToCheck) {
-      const check = getEmailInputState(item.key, settings[item.key], item.fallback, item.required);
+      const check = getEmailValidation(settings[item.key], item.fallback, item.required);
       if (check.state === 'invalid') {
         alert(`${item.label}: ${check.hint}`);
         return;
@@ -677,21 +518,13 @@ export const AdminSettingsPage: React.FC = () => {
                 ];
 
                 const renderEmailInput = (field: typeof primaryEmails[number]) => {
-                  const validation = getEmailInputState(field.key, settings[field.key], field.fallback, field.required);
-                  const hasOtpError = Boolean(otpErrorByKey[field.key]);
+                  const validation = getEmailValidation(settings[field.key], field.fallback, field.required);
                   const borderClass =
-                    validation.state === 'valid' && !hasOtpError
+                    validation.state === 'valid'
                       ? 'border-2 border-emerald-500 ring-2 ring-emerald-500/20 bg-white dark:bg-slate-800 focus:outline-none'
-                      : validation.state === 'invalid' || hasOtpError
+                      : validation.state === 'invalid'
                       ? 'border-2 border-rose-500 ring-2 ring-rose-500/20 bg-rose-50/40 dark:bg-rose-950/30 focus:outline-none'
-                      : validation.state === 'pending'
-                      ? 'border-2 border-amber-400 dark:border-amber-600 bg-white dark:bg-slate-800 focus:outline-none'
                       : 'border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 focus:outline-none focus:ring-2 focus:ring-blue-500/30';
-
-                  const otpAwaitingForThisEmail =
-                    otpTargetEmailByKey[field.key] &&
-                    otpTargetEmailByKey[field.key] === validation.clean &&
-                    !validation.isVerified;
 
                   return (
                     <div key={field.key} className="space-y-1.5">
@@ -702,76 +535,19 @@ export const AdminSettingsPage: React.FC = () => {
                         type="email"
                         placeholder={field.placeholder}
                         value={validation.raw}
-                        onChange={(e) => {
-                          handleChange(field.key, e.target.value);
-                          setOtpErrorByKey((prev) => ({ ...prev, [field.key]: '' }));
-                          setOtpSuccessByKey((prev) => ({ ...prev, [field.key]: '' }));
-                        }}
+                        onChange={(e) => handleChange(field.key, e.target.value)}
                         className={`w-full px-3 py-2 rounded-xl text-xs transition ${borderClass}`}
                       />
 
-                      <div className="flex items-center justify-between gap-2 min-h-[24px]">
-                        <div className="min-w-0 flex-1">
-                          {hasOtpError ? (
-                            <p className="text-[10.5px] font-semibold text-rose-600 dark:text-rose-400 leading-tight">
-                              ✕ {otpErrorByKey[field.key]}
-                            </p>
-                          ) : otpSuccessByKey[field.key] ? (
-                            <p className="text-[10.5px] font-semibold text-emerald-600 dark:text-emerald-400 leading-tight">
-                              {otpSuccessByKey[field.key]}
-                            </p>
-                          ) : validation.state === 'valid' ? (
-                            <p className="text-[10.5px] font-semibold text-emerald-600 dark:text-emerald-400 leading-tight">
-                              ✓ {validation.hint}
-                            </p>
-                          ) : validation.state === 'invalid' ? (
-                            <p className="text-[10.5px] font-semibold text-rose-600 dark:text-rose-400 leading-tight">
-                              ✕ {validation.hint}
-                            </p>
-                          ) : validation.state === 'pending' ? (
-                            <p className="text-[10.5px] font-semibold text-amber-600 dark:text-amber-400 leading-tight">
-                              ! {validation.hint}
-                            </p>
-                          ) : null}
-                        </div>
-
-                        {validation.needsOtp && (
-                          <button
-                            type="button"
-                            onClick={() => handleSendEmailOtp(field.key, validation.clean)}
-                            disabled={otpSendingKey === field.key}
-                            className="shrink-0 px-2.5 py-1 rounded-lg bg-blue-600 hover:bg-blue-700 text-white text-[10.5px] font-bold transition disabled:opacity-50 cursor-pointer"
-                          >
-                            {otpSendingKey === field.key ? 'Sending...' : otpAwaitingForThisEmail ? 'Resend OTP' : 'Send OTP'}
-                          </button>
-                        )}
-                      </div>
-
-                      {otpAwaitingForThisEmail && (
-                        <div className="flex items-center gap-1.5 pt-0.5">
-                          <input
-                            type="text"
-                            maxLength={6}
-                            inputMode="numeric"
-                            value={otpCodeByKey[field.key] || ''}
-                            onChange={(e) =>
-                              setOtpCodeByKey((prev) => ({
-                                ...prev,
-                                [field.key]: e.target.value.replace(/\D/g, '').slice(0, 6),
-                              }))
-                            }
-                            placeholder="Enter 6-digit OTP"
-                            className="w-full px-3 py-1.5 rounded-xl border border-blue-400 bg-white dark:bg-slate-800 text-xs font-mono tracking-widest"
-                          />
-                          <button
-                            type="button"
-                            onClick={() => handleVerifyEmailOtp(field.key, validation.clean)}
-                            disabled={otpVerifyingKey === field.key}
-                            className="shrink-0 px-3 py-1.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-[11px] font-bold transition disabled:opacity-50 cursor-pointer"
-                          >
-                            {otpVerifyingKey === field.key ? 'Checking...' : 'Verify'}
-                          </button>
-                        </div>
+                      {validation.state === 'valid' && (
+                        <p className="text-[10.5px] font-semibold text-emerald-600 dark:text-emerald-400 leading-tight">
+                          ✓ {validation.hint}
+                        </p>
+                      )}
+                      {validation.state === 'invalid' && (
+                        <p className="text-[10.5px] font-semibold text-rose-600 dark:text-rose-400 leading-tight">
+                          ✕ {validation.hint}
+                        </p>
                       )}
 
                       <p className="text-[11px] text-slate-400">

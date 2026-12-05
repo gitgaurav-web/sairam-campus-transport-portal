@@ -24,6 +24,7 @@ import uploadRoutes, { handleAuthorizedFileDownload } from './routes/upload';
 import { getJwtSecret } from './utils/jwt';
 import { globalApiRateLimiter } from './middleware/rateLimiter';
 import { ensureDatabaseInitialized } from './utils/initDb';
+import { getAllowedEmailDomains } from './utils/emailDomainPolicy';
 
 // Validate JWT configuration
 getJwtSecret();
@@ -113,6 +114,7 @@ app.get('/api/health', (_req, res) => {
     status: 'online',
     portal: 'Sri Sairam College of Engineering - Central Transport & Vehicle Reservation Portal',
     demoLoginEnabled: process.env.NODE_ENV !== 'production' || process.env.ALLOW_DEMO_LOGIN === 'true',
+    allowedEmailDomains: getAllowedEmailDomains(),
     smtpConfigured: Boolean(
       process.env.SMTP_HOST?.trim() &&
       process.env.SMTP_USER?.trim() &&

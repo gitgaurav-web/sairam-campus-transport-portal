@@ -6,6 +6,7 @@ import { authenticate, AuthRequest } from '../middleware/auth';
 import { logActivity } from '../utils/helpers';
 import { getJwtSecret } from '../utils/jwt';
 import { authRateLimiter } from '../middleware/rateLimiter';
+import { validateAllowedEmail } from '../utils/emailDomainPolicy';
 
 const router = Router();
 
@@ -42,12 +43,12 @@ router.post('/register', authRateLimiter, async (req: Request, res: Response): P
       return;
     }
 
-    // Domain verification (Always strictly enforced for Sairam institution)
+    // Domain verification (Strictly @sairamce.edu.in + testing @gmail.com; Yahoo/Temp/others blocked)
     const domainSetting = await prisma.systemSetting.findUnique({ where: { key: 'allowedEmailDomain' } });
-    const allowedDomain = domainSetting?.value?.trim().toLowerCase().replace(/^@/, '') || 'sairamce.edu.in';
-    if (!cleanEmail.endsWith(`@${allowedDomain}`)) {
+    const domainCheck = validateAllowedEmail(cleanEmail, domainSetting?.value);
+    if (!domainCheck.valid) {
       res.status(400).json({
-        error: `Registration is restricted to institutional accounts ending with @${allowedDomain}.`,
+        error: domainCheck.error,
       });
       return;
     }
@@ -136,13 +137,12 @@ router.post('/login', authRateLimiter, async (req: Request, res: Response): Prom
 
     const cleanEmail = email.trim().toLowerCase();
 
-    // Strict Institutional Domain Verification (Strictly @sairamce.edu.in only)
+    // Strict Domain Verification (Strictly @sairamce.edu.in + testing @gmail.com; Yahoo/Temp/others blocked)
     const domainSetting = await prisma.systemSetting.findUnique({ where: { key: 'allowedEmailDomain' } });
-    const allowedDomain = (domainSetting?.value || 'sairamce.edu.in').trim().toLowerCase().replace(/^@/, '');
-    const isDevDemoAccount = process.env.NODE_ENV !== 'production' && ['admin@college.edu', 'faculty@college.edu'].includes(cleanEmail);
-    if (!cleanEmail.endsWith(`@${allowedDomain}`) && !isDevDemoAccount) {
+    const domainCheck = validateAllowedEmail(cleanEmail, domainSetting?.value);
+    if (!domainCheck.valid) {
       res.status(403).json({
-        error: `Access Denied: Only official @${allowedDomain} institutional email accounts are authorized to access this portal.`,
+        error: `Access Denied: ${domainCheck.error}`,
       });
       return;
     }
@@ -320,13 +320,13 @@ router.post('/google', authRateLimiter, async (req: Request, res: Response): Pro
     const cleanEmail = verifiedGoogleUser.email;
     const verifiedName = verifiedGoogleUser.name;
 
-    // Check institutional domain policy against verified email
+    // Check domain policy against verified email (@sairamce.edu.in + testing @gmail.com only)
     const domainSetting = await prisma.systemSetting.findUnique({ where: { key: 'allowedEmailDomain' } });
-    const allowedDomain = (domainSetting?.value || 'sairamce.edu.in').trim().toLowerCase().replace(/^@/, '');
+    const domainCheck = validateAllowedEmail(cleanEmail, domainSetting?.value);
 
-    if (!cleanEmail.endsWith(`@${allowedDomain}`)) {
+    if (!domainCheck.valid) {
       res.status(403).json({
-        error: `Access Restricted: Only official @${allowedDomain} institutional Google accounts are permitted.`,
+        error: `Access Restricted: ${domainCheck.error}`,
       });
       return;
     }

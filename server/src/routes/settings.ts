@@ -2,15 +2,14 @@ import { Router, Request, Response } from 'express';
 import { prisma } from '../prisma';
 import { authenticate, requireRole, AuthRequest } from '../middleware/auth';
 import { logActivity } from '../utils/helpers';
-import { apiMutationRateLimiter, authRateLimiter } from '../middleware/rateLimiter';
-import { sendEmailOtpCode } from '../utils/emailService';
-import {
-  RECIPIENT_EMAIL_KEYS,
-  validateEmailWithDomainCheck,
-  createEmailOtpChallenge,
-  clearEmailOtpChallenge,
-  verifyEmailOtpChallenge,
-} from '../utils/emailVerification';
+import { apiMutationRateLimiter } from '../middleware/rateLimiter';
+import { validateAllowedEmail } from '../utils/emailDomainPolicy';
+
+const RECIPIENT_EMAIL_LABELS: Record<string, string> = {
+  transportManagerEmail: 'Transport Manager Alert Email',
+  principalNotificationEmail: 'Principal Approval Copy Email',
+  messManagerNotificationEmail: 'Mess / Catering Manager Email',
+};
 
 const router = Router();
 
@@ -126,140 +125,11 @@ router.get('/', async (_req: Request, res: Response): Promise<void> => {
       }
     }
 
-    const verifiedRow = list.find((item) => item.key === 'verifiedNotificationEmails');
-    settingsMap.verifiedNotificationEmails = verifiedRow?.value || '{}';
-
     res.json(settingsMap);
   } catch (error) {
     res.status(500).json({ error: 'Failed to retrieve settings.' });
   }
 });
-
-// POST /api/settings/email-otp/send - Validate domain/MX & send 6-digit OTP to recipient inbox
-router.post(
-  '/email-otp/send',
-  authenticate,
-  requireRole('ADMIN', 'SUPER_ADMIN'),
-  authRateLimiter,
-  async (req: AuthRequest, res: Response): Promise<void> => {
-    try {
-      const key = String(req.body?.key || '').trim();
-      const rawEmail = String(req.body?.email || '').trim();
-
-      const recipientLabel = RECIPIENT_EMAIL_KEYS[key];
-      if (!recipientLabel) {
-        res.status(400).json({ error: 'Invalid recipient email field key.' });
-        return;
-      }
-
-      const domainCheck = await validateEmailWithDomainCheck(rawEmail);
-      if (!domainCheck.valid) {
-        res.status(400).json({ error: domainCheck.error });
-        return;
-      }
-
-      const otp = createEmailOtpChallenge(key, domainCheck.normalizedEmail);
-      const result = await sendEmailOtpCode({
-        to: domainCheck.normalizedEmail,
-        recipientLabel,
-        otp,
-      });
-
-      if (!result.delivered) {
-        clearEmailOtpChallenge(key, domainCheck.normalizedEmail);
-        res.status(502).json({
-          error: result.error || `Failed to send verification OTP to ${domainCheck.normalizedEmail}.`,
-        });
-        return;
-      }
-
-      res.json({
-        message: `6-digit verification OTP sent to ${domainCheck.normalizedEmail}. Check the inbox (expires in 10 mins).`,
-        email: domainCheck.normalizedEmail,
-      });
-    } catch (error: any) {
-      console.error('[EMAIL OTP SEND ERROR]:', error);
-      res.status(500).json({ error: 'Failed to dispatch verification OTP.' });
-    }
-  }
-);
-
-// POST /api/settings/email-otp/verify - Verify 6-digit OTP and mark email inbox verified in DB
-router.post(
-  '/email-otp/verify',
-  authenticate,
-  requireRole('ADMIN', 'SUPER_ADMIN'),
-  apiMutationRateLimiter,
-  async (req: AuthRequest, res: Response): Promise<void> => {
-    try {
-      const key = String(req.body?.key || '').trim();
-      const cleanEmail = String(req.body?.email || '').trim().toLowerCase();
-      const otp = String(req.body?.otp || '').trim();
-
-      const recipientLabel = RECIPIENT_EMAIL_KEYS[key];
-      if (!recipientLabel) {
-        res.status(400).json({ error: 'Invalid recipient email field key.' });
-        return;
-      }
-
-      if (!/^\d{6}$/.test(otp)) {
-        res.status(400).json({ error: 'Please enter the exact 6-digit numeric OTP sent to the email inbox.' });
-        return;
-      }
-
-      const check = verifyEmailOtpChallenge(key, cleanEmail, otp);
-      if (!check.verified) {
-        res.status(400).json({ error: check.error });
-        return;
-      }
-
-      const existingRow = await prisma.systemSetting.findUnique({
-        where: { key: 'verifiedNotificationEmails' },
-      });
-      let verifiedMap: Record<string, string> = {};
-      if (existingRow?.value) {
-        try {
-          verifiedMap = JSON.parse(existingRow.value) || {};
-        } catch {
-          verifiedMap = {};
-        }
-      }
-      verifiedMap[key] = cleanEmail;
-      const serializedMap = JSON.stringify(verifiedMap);
-
-      await prisma.$transaction([
-        prisma.systemSetting.upsert({
-          where: { key: 'verifiedNotificationEmails' },
-          update: { value: serializedMap },
-          create: { key: 'verifiedNotificationEmails', value: serializedMap },
-        }),
-        prisma.systemSetting.upsert({
-          where: { key },
-          update: { value: cleanEmail },
-          create: { key, value: cleanEmail },
-        }),
-      ]);
-
-      await logActivity(
-        req.user!.id,
-        'VERIFY_NOTIFICATION_EMAIL',
-        'SYSTEM_SETTING',
-        null,
-        `Verified OTP for ${recipientLabel}: ${cleanEmail}`
-      );
-
-      res.json({
-        message: `${recipientLabel} (${cleanEmail}) verified and saved!`,
-        key,
-        email: cleanEmail,
-        verifiedNotificationEmails: serializedMap,
-      });
-    } catch (error) {
-      console.error('[EMAIL OTP VERIFY ERROR]:', error);
-      res.status(500).json({ error: 'Failed to verify OTP code.' });
-    }
-  }
-);
 
 // PUT /api/settings - update settings (Admin only with strict allowlisting and validation)
 router.put('/', authenticate, requireRole('ADMIN', 'SUPER_ADMIN'), apiMutationRateLimiter, async (req: AuthRequest, res: Response): Promise<void> => {
@@ -441,26 +311,11 @@ router.put('/', authenticate, requireRole('ADMIN', 'SUPER_ADMIN'), apiMutationRa
       }
     }
 
-    // 4.1 Validate Notification Recipient Emails (Syntax + Typo/MX Check + OTP Verification when changed)
-    const recipientDefaultFallbacks: Record<string, string> = {
-      transportManagerEmail: 'estate.admin@sairamce.edu.in',
-      principalNotificationEmail: 'principal@sairamce.edu.in',
-      messManagerNotificationEmail: 'mess@sairamce.edu.in',
-    };
-    const touchedRecipientKeys = Object.keys(RECIPIENT_EMAIL_KEYS).filter((k) => updates[k] !== undefined);
+    // 4.1 Validate Notification Recipient Emails (Strictly @sairamce.edu.in + testing @gmail.com only; no OTP needed)
+    const touchedRecipientKeys = Object.keys(RECIPIENT_EMAIL_LABELS).filter((k) => updates[k] !== undefined);
     if (touchedRecipientKeys.length > 0) {
-      const dbRows = await prisma.systemSetting.findMany({
-        where: { key: { in: [...Object.keys(RECIPIENT_EMAIL_KEYS), 'verifiedNotificationEmails'] } },
-      });
-      const dbMap = Object.fromEntries(dbRows.map((r) => [r.key, r.value]));
-      let verifiedMap: Record<string, string> = {};
-      if (dbMap.verifiedNotificationEmails) {
-        try {
-          verifiedMap = JSON.parse(dbMap.verifiedNotificationEmails) || {};
-        } catch {
-          verifiedMap = {};
-        }
-      }
+      const domainSetting = await prisma.systemSetting.findUnique({ where: { key: 'allowedEmailDomain' } });
+      const configuredPrimary = updates.allowedEmailDomain ?? domainSetting?.value;
 
       for (const rKey of touchedRecipientKeys) {
         const rawEmail = String(updates[rKey]).trim().toLowerCase();
@@ -470,21 +325,13 @@ router.put('/', authenticate, requireRole('ADMIN', 'SUPER_ADMIN'), apiMutationRa
             updates[rKey] = '';
             continue;
           }
-          res.status(400).json({ error: `${RECIPIENT_EMAIL_KEYS[rKey]} is required.` });
+          res.status(400).json({ error: `${RECIPIENT_EMAIL_LABELS[rKey]} is required.` });
           return;
         }
 
-        const domainCheck = await validateEmailWithDomainCheck(rawEmail);
+        const domainCheck = validateAllowedEmail(rawEmail, configuredPrimary);
         if (!domainCheck.valid) {
-          res.status(400).json({ error: `${RECIPIENT_EMAIL_KEYS[rKey]}: ${domainCheck.error}` });
-          return;
-        }
-
-        const currentStored = (dbMap[rKey] || recipientDefaultFallbacks[rKey] || '').trim().toLowerCase();
-        if (domainCheck.normalizedEmail !== currentStored && verifiedMap[rKey] !== domainCheck.normalizedEmail) {
-          res.status(400).json({
-            error: `Please verify "${domainCheck.normalizedEmail}" with a 6-digit OTP before saving ${RECIPIENT_EMAIL_KEYS[rKey]}.`,
-          });
+          res.status(400).json({ error: `${RECIPIENT_EMAIL_LABELS[rKey]}: ${domainCheck.error}` });
           return;
         }
 

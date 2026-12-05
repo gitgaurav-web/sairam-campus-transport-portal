@@ -3,6 +3,7 @@ import { useNavigate, useSearchParams } from 'react-router-dom';
 import { useAuth } from '../contexts/AuthContext';
 import { useSettings } from '../contexts/SettingsContext';
 import { apiRequest } from '../services/api';
+import { validatePortalEmail, DEFAULT_ALLOWED_EMAIL_DOMAINS } from '../utils/emailValidation';
 import {
   Lock,
   Mail,
@@ -38,12 +39,16 @@ export const LoginPage: React.FC = () => {
   const [error, setError] = useState<string | null>(null);
   const [showPersonaPicker, setShowPersonaPicker] = useState(true);
   const [demoLoginEnabled, setDemoLoginEnabled] = useState(true);
+  const [allowedDomains, setAllowedDomains] = useState<string[]>([...DEFAULT_ALLOWED_EMAIL_DOMAINS]);
 
   useEffect(() => {
-    apiRequest<{ demoLoginEnabled?: boolean }>('/health')
+    apiRequest<{ demoLoginEnabled?: boolean; allowedEmailDomains?: string[] }>('/health')
       .then((res) => {
         if (typeof res?.demoLoginEnabled === 'boolean') {
           setDemoLoginEnabled(res.demoLoginEnabled);
+        }
+        if (Array.isArray(res?.allowedEmailDomains) && res.allowedEmailDomains.length > 0) {
+          setAllowedDomains(res.allowedEmailDomains);
         }
       })
       .catch(() => {
@@ -205,6 +210,11 @@ export const LoginPage: React.FC = () => {
   const handlePasswordLogin = async (e: React.FormEvent) => {
     e.preventDefault();
     setError(null);
+    const emailCheck = validatePortalEmail(email, true, allowedDomains);
+    if (emailCheck.state === 'invalid') {
+      setError(emailCheck.hint);
+      return;
+    }
     setLoading(true);
     try {
       await login(email, password);
@@ -286,19 +296,41 @@ export const LoginPage: React.FC = () => {
             {/* Field: Institutional Email */}
             <div className="space-y-1.5">
               <label className="block text-xs font-semibold text-slate-300">
-                Institutional Email (@sairamce.edu.in)
+                Email Address ({allowedDomains.map((d) => `@${d}`).join(' / ')})
               </label>
-              <div className="relative group">
-                <Mail className="w-4 h-4 text-slate-400 absolute left-3.5 top-3.5 transition group-focus-within:text-blue-400" />
-                <input
-                  type="email"
-                  value={email}
-                  onChange={(e) => setEmail(e.target.value)}
-                  placeholder="faculty.dept@sairamce.edu.in"
-                  required
-                  className="w-full pl-10 pr-4 py-2.5 rounded-xl border border-slate-700/80 bg-[#131E32] text-white text-xs font-medium placeholder:text-slate-500 focus:outline-hidden focus:border-blue-500 focus:ring-2 focus:ring-blue-500/20 transition"
-                />
-              </div>
+              {(() => {
+                const emailValidation = email.trim()
+                  ? validatePortalEmail(email, true, allowedDomains)
+                  : null;
+                const borderRing =
+                  emailValidation?.state === 'valid'
+                    ? 'border-emerald-500 ring-2 ring-emerald-500/20'
+                    : emailValidation?.state === 'invalid'
+                    ? 'border-rose-500 ring-2 ring-rose-500/20'
+                    : 'border-slate-700/80 focus:border-blue-500 focus:ring-2 focus:ring-blue-500/20';
+
+                return (
+                  <>
+                    <div className="relative group">
+                      <Mail className="w-4 h-4 text-slate-400 absolute left-3.5 top-3.5 transition group-focus-within:text-blue-400" />
+                      <input
+                        type="email"
+                        value={email}
+                        onChange={(e) => setEmail(e.target.value)}
+                        placeholder="faculty.dept@sairamce.edu.in"
+                        required
+                        className={`w-full pl-10 pr-4 py-2.5 rounded-xl border bg-[#131E32] text-white text-xs font-medium placeholder:text-slate-500 focus:outline-hidden transition ${borderRing}`}
+                      />
+                    </div>
+                    {emailValidation?.state === 'valid' && (
+                      <p className="text-[11px] font-semibold text-emerald-400">✓ {emailValidation.hint}</p>
+                    )}
+                    {emailValidation?.state === 'invalid' && (
+                      <p className="text-[11px] font-semibold text-rose-400">✕ {emailValidation.hint}</p>
+                    )}
+                  </>
+                );
+              })()}
             </div>
 
             {/* Field: Password */}
@@ -377,7 +409,9 @@ export const LoginPage: React.FC = () => {
           {/* Institutional Verification Active Notice */}
           <div className="flex items-center justify-center gap-1.5 pt-2 text-[11px] font-medium text-emerald-400">
             <ShieldCheck className="w-4 h-4 text-emerald-400 shrink-0" />
-            <span>Strict @sairamce.edu.in Institutional Verification Active</span>
+            <span>
+              Allowed Domains: {allowedDomains.map((d) => `@${d}`).join(' & ')} (Yahoo / Temp Blocked)
+            </span>
           </div>
         </div>
 

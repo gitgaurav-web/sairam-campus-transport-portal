@@ -4,6 +4,7 @@ import { authenticate, requireRole, AuthRequest } from '../middleware/auth';
 import bcrypt from 'bcryptjs';
 import { logActivity } from '../utils/helpers';
 import { apiMutationRateLimiter } from '../middleware/rateLimiter';
+import { validateAllowedEmail } from '../utils/emailDomainPolicy';
 
 const router = Router();
 
@@ -258,17 +259,11 @@ router.post('/', authenticate, requireRole('SUPER_ADMIN'), apiMutationRateLimite
     }
 
     const cleanEmail = email.trim().toLowerCase();
-    const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
-    if (!emailRegex.test(cleanEmail)) {
-      res.status(400).json({ error: 'Please provide a valid email address.' });
-      return;
-    }
-
     const domainSetting = await prisma.systemSetting.findUnique({ where: { key: 'allowedEmailDomain' } });
-    const allowedDomain = domainSetting?.value?.trim().toLowerCase().replace(/^@/, '') || 'sairamce.edu.in';
-    if (!cleanEmail.endsWith(`@${allowedDomain}`)) {
+    const domainCheck = validateAllowedEmail(cleanEmail, domainSetting?.value);
+    if (!domainCheck.valid) {
       res.status(400).json({
-        error: `Access Restricted: Only official institutional accounts ending with @${allowedDomain} are permitted.`,
+        error: domainCheck.error,
       });
       return;
     }
