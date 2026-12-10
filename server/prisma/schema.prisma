@@ -15,7 +15,7 @@ model User {
   phone          String?
   departmentId   String?
   department     Department?    @relation(fields: [departmentId], references: [id])
-  role           String         @default("USER") // USER, FACULTY, ADMIN, SUPER_ADMIN
+  role           String         @default("USER") // USER, FACULTY, ADMIN, PRINCIPAL, SUPER_ADMIN
   status         String         @default("ACTIVE") // ACTIVE, INACTIVE
   createdAt      DateTime       @default(now())
   updatedAt      DateTime       @updatedAt
@@ -87,9 +87,13 @@ model Booking {
   mementoCount         Int?        @default(0)
   estimatedKilometers  Int?        @default(0)
 
-  // Food / Mess Catering (Optional - triggers Mess Manager copy on approval)
+  // Food / Mess Catering (Optional - triggers Food/Mess SMS + copy on Principal approval)
   foodRequired         Boolean     @default(false)
   foodDetails          String?
+
+  // Store / Logistics Requisition (Optional - triggers Store email copy on Principal approval)
+  storeRequired        Boolean     @default(false)
+  storeDetails         String?
   
   // Schedule
   bookingDate         String      // YYYY-MM-DD (Start Date)
@@ -104,8 +108,8 @@ model Booking {
   attachmentUrl       String?     // PDF of HOD Approval / Sanction Letter
   additionalNotes     String?
   
-  // Administrative Workflow
-  status              String      @default("PENDING") // PENDING, APPROVED, REJECTED, CANCELLED
+  // Administrative Workflow (PENDING -> PENDING_PRINCIPAL -> APPROVED / REJECTED)
+  status              String      @default("PENDING") // PENDING, PENDING_PRINCIPAL, APPROVED, REJECTED, CANCELLED
   assignedDriverId    String?
   assignedDriver      Driver?     @relation(fields: [assignedDriverId], references: [id])
   assignedDriverName  String?
@@ -113,6 +117,8 @@ model Booking {
   driverNotifiedAt    DateTime?
   driverNotifyMethod  String?     // WHATSAPP, SMS, BOTH
   adminNotes          String?
+  allocatedById       String?
+  allocatedAt         DateTime?
   approvedById        String?
   approvedAt          DateTime?
   rejectionReason     String?

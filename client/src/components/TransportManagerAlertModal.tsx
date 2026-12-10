@@ -83,7 +83,8 @@ export const TransportManagerAlertModal: React.FC = () => {
           day: '2-digit',
         }).format(new Date());
 
-        const data = await apiRequest<Booking[]>('/bookings?status=PENDING');
+        const statusFilter = user?.role === 'PRINCIPAL' ? 'PENDING_PRINCIPAL' : 'PENDING';
+        const data = await apiRequest<Booking[]>(`/bookings?status=${statusFilter}`);
         if (cancelled || !Array.isArray(data)) return;
 
         // Only alert for active/upcoming pending requests (not expired past dates)
@@ -124,10 +125,11 @@ export const TransportManagerAlertModal: React.FC = () => {
     };
   }, [user, isAdmin, location.pathname]);
 
-  if (!user || !isAdmin || !isOpen || pendingAlerts.length === 0) {
+  if (!user || (!isAdmin && user.role !== 'PRINCIPAL') || !isOpen || pendingAlerts.length === 0) {
     return null;
   }
 
+  const isPrincipalUser = user.role === 'PRINCIPAL';
   const latest = pendingAlerts[0];
 
   const handleDismiss = () => {
@@ -156,10 +158,10 @@ export const TransportManagerAlertModal: React.FC = () => {
             </div>
             <div>
               <span className="text-[10px] font-black uppercase tracking-widest text-amber-100 block">
-                Transport Manager Action Required
+                {isPrincipalUser ? 'Principal Final Approval Required' : 'Transport Manager Action Required'}
               </span>
               <h3 className="text-base font-extrabold leading-tight">
-                {pendingAlerts.length} New Transport {pendingAlerts.length === 1 ? 'Request' : 'Requests'} Pending
+                {pendingAlerts.length} {isPrincipalUser ? 'Allocated' : 'New'} Transport {pendingAlerts.length === 1 ? 'Request' : 'Requests'} {isPrincipalUser ? 'Awaiting Principal' : 'Pending'}
               </h3>
             </div>
           </div>
@@ -177,7 +179,9 @@ export const TransportManagerAlertModal: React.FC = () => {
         {/* Body */}
         <div className="p-6 space-y-4">
           <p className="text-xs text-slate-600 dark:text-slate-300 leading-relaxed">
-            A faculty requisition is waiting for you to check available vehicles &amp; drivers, allocate a fleet unit, and approve or reject.
+            {isPrincipalUser
+              ? 'Transport Manager has assigned a vehicle & driver to this trip. Review details and grant final Approval or Reject.'
+              : 'A faculty requisition is waiting for you to check available vehicles & drivers, allocate a fleet unit, and forward to the Principal.'}
           </p>
 
           <div className="p-4 rounded-2xl bg-slate-50 dark:bg-slate-800/70 border border-slate-200 dark:border-slate-700 space-y-2.5 text-xs">

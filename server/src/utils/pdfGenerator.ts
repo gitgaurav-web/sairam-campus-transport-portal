@@ -37,6 +37,8 @@ export interface BookingPdfData {
   specialRequirements?: string | string[];
   foodRequired?: boolean;
   foodDetails?: string | null;
+  storeRequired?: boolean;
+  storeDetails?: string | null;
   adminNotes?: string;
   rejectionReason?: string;
 }
@@ -606,6 +608,38 @@ export async function generateBookingPdfBuffer(data: BookingPdfData): Promise<Bu
           .text(fullFood, margin + 18, currentY + 14, { width: foodBoxW, lineGap: 1.2 });
 
         currentY += foodCardH + 6;
+      }
+
+      // ==========================================
+      // 8C. STORE / LOGISTICS REQUISITION (IF REQUESTED)
+      // ==========================================
+      if (data.storeRequired && data.storeDetails && data.storeDetails.trim()) {
+        const fullStore = data.storeDetails.trim();
+        const storeBoxW = contentWidth - 36;
+        doc.font('Helvetica').fontSize(7.5);
+        const storeTextH = doc.heightOfString(fullStore, { width: storeBoxW, lineGap: 1.2 });
+        const storeCardH = Math.max(28, storeTextH + 18);
+
+        doc
+          .roundedRect(margin + 10, currentY, contentWidth - 20, storeCardH, 5)
+          .fillColor('#f5f3ff')
+          .strokeColor('#ddd6fe')
+          .lineWidth(0.8)
+          .fillAndStroke();
+
+        doc
+          .font('Helvetica-Bold')
+          .fontSize(6.5)
+          .fillColor('#6d28d9')
+          .text('STORE / LOGISTICS REQUISITION (STORE MANAGER COPY):', margin + 18, currentY + 5);
+
+        doc
+          .font('Helvetica')
+          .fontSize(7.5)
+          .fillColor('#4c1d95')
+          .text(fullStore, margin + 18, currentY + 14, { width: storeBoxW, lineGap: 1.2 });
+
+        currentY += storeCardH + 6;
       }
 
       // ==========================================

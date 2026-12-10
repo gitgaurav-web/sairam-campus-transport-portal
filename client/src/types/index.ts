@@ -2,7 +2,7 @@ export interface User {
   id: string;
   name: string;
   email: string;
-  role: 'USER' | 'FACULTY' | 'ADMIN' | 'SUPER_ADMIN';
+  role: 'USER' | 'FACULTY' | 'ADMIN' | 'SUPER_ADMIN' | 'PRINCIPAL';
   phone?: string;
   department?: Department | string | null;
   departmentId?: string | null;
@@ -134,12 +134,14 @@ export interface Booking {
   // Requisitions & Attachments
   foodRequired?: boolean;
   foodDetails?: string | null;
+  storeRequired?: boolean;
+  storeDetails?: string | null;
   specialRequirements: string[];
   attachmentUrl?: string;
   additionalNotes?: string;
 
   // Workflow & Dispatch
-  status: 'PENDING' | 'APPROVED' | 'REJECTED' | 'CANCELLED';
+  status: 'PENDING' | 'PENDING_PRINCIPAL' | 'APPROVED' | 'REJECTED' | 'CANCELLED';
   assignedDriverId?: string | null;
   assignedDriverName?: string;
   assignedDriverPhone?: string;

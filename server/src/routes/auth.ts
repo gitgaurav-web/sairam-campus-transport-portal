@@ -427,6 +427,7 @@ router.post('/demo-login', authRateLimiter, async (req: Request, res: Response):
       'iqac@sairamce.edu.in',
       'coo@sairamce.edu.in',
       'estate.admin@sairamce.edu.in',
+      'principal@sairamce.edu.in',
       'hod.cse@sairamce.edu.in',
       'hod.hs@sairamce.edu.in',
       'amsalakshmim.cse@sairamce.edu.in',

@@ -122,7 +122,7 @@ router.get('/', authenticate, requireRole('ADMIN', 'SUPER_ADMIN'), async (req: A
     const bookings = await prisma.booking.findMany({
       where: {
         ...(vehicleId ? { vehicleId } : {}),
-        status: { in: ['APPROVED', 'PENDING'] },
+        status: { in: ['APPROVED', 'PENDING_PRINCIPAL', 'PENDING'] },
         bookingDate: { lte: rangeEnd },
         OR: [
           { endDate: { gte: rangeStart } },

@@ -24,20 +24,20 @@ export const HowItWorksPage: React.FC = () => {
     },
     {
       num: '02',
-      title: 'Optional Food / Mess Arrangement',
-      desc: 'If meals or refreshments are needed (e.g. for Industrial Visits), add manual food details. Only requisitions with food details trigger a Mess Manager catering copy.',
+      title: 'Optional Food / Mess & Store Options',
+      desc: 'Add optional Food / Mess catering instructions (for Industrial Visits, etc.) or Campus Store / Logistics requirements. Unchecked departments receive zero spam.',
       color: 'from-indigo-600 to-purple-600',
     },
     {
       num: '03',
-      title: 'Transport Manager Fleet Allocation',
-      desc: 'Your pending request alerts the Transport Manager via instant pop-up & email. The Manager checks live bus/car & driver availability and assigns the ideal vehicle.',
+      title: 'Stage 1: Transport Manager Allocation',
+      desc: 'New requests go ONLY to the Transport Manager via instant pop-up & email. The Manager checks live bus/car & driver availability, assigns the unit, and forwards to Principal.',
       color: 'from-purple-600 to-pink-600',
     },
     {
       num: '04',
-      title: 'Principal & Mess Copies + QR Gate Pass',
-      desc: 'Upon approval, confirmation & Gate Pass PDF go to you and the Principal (plus Mess Manager if food requested), and driver receives a WhatsApp/SMS duty slip.',
+      title: 'Stage 2: Principal Approval & Multi-Copy Dispatch',
+      desc: 'Principal approves or rejects in the portal. On approval, Gate Pass PDFs go to You, Transport Manager, Principal, IQAC (+ Store if ticked), and SMS goes to Food Manager (if food ticked) & Driver.',
       color: 'from-emerald-600 to-teal-600',
     },
   ];

@@ -26,7 +26,7 @@ import { apiRequest } from '../services/api';
 import { NotificationItem } from '../types';
 
 export const Navbar: React.FC = () => {
-  const { user, logout, isAdmin } = useAuth();
+  const { user, logout, isAdmin, isPrincipal } = useAuth();
   const { theme, toggleTheme } = useTheme();
   const { settings } = useSettings();
   const navigate = useNavigate();
@@ -123,7 +123,9 @@ export const Navbar: React.FC = () => {
     const text = (n.title + ' ' + n.message).toLowerCase();
 
     if (text.includes('booking') || text.includes('requisition') || text.includes('trip') || bookingId) {
-      if (isAdmin) {
+      if (isPrincipal) {
+        navigate('/admin/pending');
+      } else if (isAdmin) {
         if (
           text.includes('new request') ||
           text.includes('new booking request') ||
@@ -351,6 +353,17 @@ export const Navbar: React.FC = () => {
                   </Link>
                 )}
 
+                {/* Principal Stage 2 Queue Button */}
+                {isPrincipal && (
+                  <Link
+                    to="/admin/pending"
+                    className="flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg text-xs font-bold text-indigo-700 bg-indigo-50 hover:bg-indigo-100 dark:bg-indigo-950/60 dark:text-indigo-300 dark:hover:bg-indigo-900/60 border border-indigo-200 dark:border-indigo-800 transition shadow-2xs whitespace-nowrap shrink-0"
+                  >
+                    <Shield className="w-3.5 h-3.5 shrink-0" />
+                    <span>Principal Queue</span>
+                  </Link>
+                )}
+
                 {/* Book Vehicle CTA */}
                 <Link
                   to="/book"
@@ -472,6 +485,14 @@ export const Navbar: React.FC = () => {
                     className="block px-3 py-2 rounded-lg text-sm font-bold text-purple-600 dark:text-purple-400 bg-purple-50 dark:bg-purple-950/40"
                   >
                     Transport Administration
+                  </Link>
+                )}
+                {isPrincipal && (
+                  <Link
+                    to="/admin/pending"
+                    className="block px-3 py-2 rounded-lg text-sm font-bold text-indigo-600 dark:text-indigo-400 bg-indigo-50 dark:bg-indigo-950/40"
+                  >
+                    Principal Approval Queue
                   </Link>
                 )}
               </div>

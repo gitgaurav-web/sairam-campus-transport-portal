@@ -1,10 +1,11 @@
 import React from 'react';
-import { Outlet, Navigate } from 'react-router-dom';
+import { Outlet, Navigate, useLocation } from 'react-router-dom';
 import { useAuth } from '../contexts/AuthContext';
 import { AdminSidebar } from '../components/AdminSidebar';
 
 export const AdminLayout: React.FC = () => {
-  const { user, loading, isAdmin } = useAuth();
+  const { user, loading, isAdmin, isPrincipal } = useAuth();
+  const location = useLocation();
 
   if (loading) {
     return (
@@ -14,8 +15,17 @@ export const AdminLayout: React.FC = () => {
     );
   }
 
-  if (!user || !isAdmin) {
+  if (!user || (!isAdmin && !isPrincipal)) {
     return <Navigate to="/login?redirect=/admin" replace />;
+  }
+
+  // Principal can ONLY access Stage 2 approval queue & trip archive (never Fleet/Driver/Settings)
+  if (isPrincipal) {
+    const allowedPrincipalPaths = ['/admin/pending', '/admin/bookings'];
+    const isAllowed = allowedPrincipalPaths.some((p) => location.pathname.startsWith(p));
+    if (!isAllowed) {
+      return <Navigate to="/admin/pending" replace />;
+    }
   }
 
   return (

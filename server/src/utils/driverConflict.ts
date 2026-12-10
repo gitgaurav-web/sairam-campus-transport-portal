@@ -131,7 +131,7 @@ export async function checkDriverConflict(
 
   const candidateApproved = await client.booking.findMany({
     where: {
-      status: 'APPROVED',
+      status: { in: ['APPROVED', 'PENDING_PRINCIPAL'] },
       bookingDate: { lte: params.endDate },
       ...(params.excludeBookingId ? { id: { not: params.excludeBookingId } } : {}),
     },

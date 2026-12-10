@@ -166,6 +166,16 @@ export const LoginPage: React.FC = () => {
       pass: 'password123',
     },
     {
+      roleTitle: 'Campus Principal (Stage 2 Final Approver)',
+      name: 'Principal (SSCE)',
+      email: 'principal@sairamce.edu.in',
+      roleBadge: 'PRINCIPAL',
+      badgeColor: 'bg-indigo-900/50 text-indigo-300 border-indigo-700/60',
+      icon: '🎓',
+      desc: 'Stage 2 Approver • Reviews vehicle-allocated requests & dispatches Gate Passes',
+      pass: 'principal123',
+    },
+    {
       roleTitle: 'Transport & Logistics Admin',
       name: 'Arun Kumar R',
       email: 'coo@sairamce.edu.in',

@@ -8,7 +8,9 @@ import { validateAllowedEmail } from '../utils/emailDomainPolicy';
 const RECIPIENT_EMAIL_LABELS: Record<string, string> = {
   transportManagerEmail: 'Transport Manager Alert Email',
   principalNotificationEmail: 'Principal Approval Copy Email',
-  messManagerNotificationEmail: 'Mess / Catering Manager Email',
+  messManagerNotificationEmail: 'Mess / Food Manager Email',
+  storeNotificationEmail: 'Store Manager Email',
+  iqacNotificationEmail: 'IQAC Archive Email',
 };
 
 const router = Router();
@@ -69,6 +71,7 @@ export const ALLOWED_SETTING_KEYS = new Set([
   'transportManagerEmail',
   'principalNotificationEmail',
   'messManagerNotificationEmail',
+  'messManagerPhone',
   'iqacNotificationEmail',
   'storeNotificationEmail',
   'bookingTermsAndConditions',
@@ -100,6 +103,7 @@ router.get('/', async (_req: Request, res: Response): Promise<void> => {
       transportManagerEmail: 'estate.admin@sairamce.edu.in',
       principalNotificationEmail: 'principal@sairamce.edu.in',
       messManagerNotificationEmail: 'mess@sairamce.edu.in',
+      messManagerPhone: '',
       iqacNotificationEmail: 'iqac@sairamce.edu.in',
       storeNotificationEmail: 'store@sairamce.edu.in',
       bookingTermsAndConditions: JSON.stringify(DEFAULT_BOOKING_TERMS),
@@ -319,9 +323,9 @@ router.put('/', authenticate, requireRole('ADMIN', 'SUPER_ADMIN'), apiMutationRa
 
       for (const rKey of touchedRecipientKeys) {
         const rawEmail = String(updates[rKey]).trim().toLowerCase();
-        const isOptionalMess = rKey === 'messManagerNotificationEmail';
+        const isOptional = rKey === 'messManagerNotificationEmail' || rKey === 'storeNotificationEmail';
         if (!rawEmail) {
-          if (isOptionalMess) {
+          if (isOptional) {
             updates[rKey] = '';
             continue;
           }
@@ -337,6 +341,15 @@ router.put('/', authenticate, requireRole('ADMIN', 'SUPER_ADMIN'), apiMutationRa
 
         updates[rKey] = domainCheck.normalizedEmail;
       }
+    }
+
+    if (updates.messManagerPhone !== undefined) {
+      const cleanPhone = String(updates.messManagerPhone).trim();
+      if (cleanPhone && cleanPhone.replace(/\D/g, '').length < 10) {
+        res.status(400).json({ error: 'Food / Mess Manager Mobile must be a valid 10+ digit phone number.' });
+        return;
+      }
+      updates.messManagerPhone = cleanPhone;
     }
 
     // 4. Upsert validated settings

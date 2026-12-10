@@ -68,7 +68,7 @@ router.get('/', async (req: AuthRequest, res: Response): Promise<void> => {
       }),
       prisma.booking.findMany({
         where: {
-          status: 'APPROVED',
+          status: { in: ['APPROVED', 'PENDING_PRINCIPAL'] },
           ...(startDate
             ? {
                 bookingDate: { lte: endDate },

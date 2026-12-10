@@ -6,6 +6,26 @@ const prisma = new PrismaClient();
 
 export async function ensureDatabaseInitialized(): Promise<void> {
   try {
+    // Always ensure official Principal account exists even on existing DBs
+    const existingPrincipal = await prisma.user.findUnique({
+      where: { email: 'principal@sairamce.edu.in' },
+    });
+    if (!existingPrincipal) {
+      const pSalt = await bcrypt.genSalt(10);
+      const principalHash = await bcrypt.hash('principal123', pSalt);
+      await prisma.user.create({
+        data: {
+          name: 'Principal (SSCE)',
+          email: 'principal@sairamce.edu.in',
+          passwordHash: principalHash,
+          phone: '080-27830221',
+          role: 'PRINCIPAL',
+          status: 'ACTIVE',
+        },
+      });
+      console.log('[DATABASE] Provisioned Principal approval account (principal@sairamce.edu.in).');
+    }
+
     const vehicleCount = await prisma.vehicle.count();
     if (vehicleCount > 0) {
       console.log(`[DATABASE] Ready with ${vehicleCount} campus vehicles configured.`);

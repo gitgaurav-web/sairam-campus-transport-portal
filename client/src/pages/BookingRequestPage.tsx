@@ -118,6 +118,8 @@ export const BookingRequestPage: React.FC = () => {
   // Optional Food / Mess Arrangement State
   const [foodRequired, setFoodRequired] = useState<boolean>(false);
   const [foodDetails, setFoodDetails] = useState<string>('');
+  const [storeRequired, setStoreRequired] = useState<boolean>(false);
+  const [storeDetails, setStoreDetails] = useState<string>('');
 
   // Step 2: Traveling Faculty Coordinator
   const [coordinatorName, setCoordinatorName] = useState<string>(user?.name || '');
@@ -288,6 +290,7 @@ export const BookingRequestPage: React.FC = () => {
     try {
       setSubmitting(true);
       const hasFoodText = Boolean(foodRequired && foodDetails.trim());
+      const hasStoreText = Boolean(storeRequired && storeDetails.trim());
       const payload = {
         preferredVehicleType: 'ANY',
         tripTitle: tripTitle.trim(),
@@ -310,6 +313,8 @@ export const BookingRequestPage: React.FC = () => {
         tollPaymentRequired,
         foodRequired: hasFoodText,
         foodDetails: hasFoodText ? foodDetails.trim() : null,
+        storeRequired: hasStoreText,
+        storeDetails: hasStoreText ? storeDetails.trim() : null,
         coordinatorName: coordinatorName.trim(),
         coordinatorPhone: coordinatorPhone.trim(),
         contactNumber: coordinatorPhone.trim(),
@@ -381,7 +386,7 @@ export const BookingRequestPage: React.FC = () => {
           </span>
           <p className="text-xs text-slate-500">
             Route: <strong>{pickupLocation}</strong> ➔ <strong>{dropLocation}</strong> on <strong>{startDate}</strong>.
-            Once the Transport Manager selects an available vehicle &amp; driver and approves, confirmation copies will be sent to you, the <strong>Principal</strong>{foodRequired && foodDetails.trim() ? ', and the Mess Manager' : ''}.
+            Stage 1: <strong>Transport Manager</strong> assigns vehicle &amp; driver, then forwards to <strong>Principal</strong>. Upon Principal approval, Gate Pass PDFs go to you, Transport Manager, Principal, and IQAC{foodRequired && foodDetails.trim() ? ', plus SMS to Food Manager' : ''}{storeRequired && storeDetails.trim() ? ', plus Store copy' : ''}.
           </p>
         </div>
 
@@ -399,6 +404,8 @@ export const BookingRequestPage: React.FC = () => {
               setDropLocation('');
               setFoodRequired(false);
               setFoodDetails('');
+              setStoreRequired(false);
+              setStoreDetails('');
             }}
             className="px-6 py-3 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-800 dark:text-white font-bold text-xs transition"
           >
@@ -845,7 +852,70 @@ export const BookingRequestPage: React.FC = () => {
                         className="w-full px-3.5 py-2.5 rounded-xl border border-amber-300 dark:border-amber-700 bg-white dark:bg-slate-900 text-xs text-slate-900 dark:text-white focus:ring-2 focus:ring-amber-500 outline-hidden"
                       />
                       <p className="text-[11px] text-amber-800/80 dark:text-amber-300/80 mt-1">
-                        When filled, a catering copy will automatically be sent to the <strong>Mess Manager</strong> after the Transport Manager approves the trip. Leave unchecked/empty if no food is required.
+                        When filled, an automatic SMS &amp; catering copy will be dispatched to the <strong>Food / Mess Manager</strong> ONLY after Principal approval. Leave unchecked/empty if no food is required.
+                      </p>
+                    </div>
+                  </div>
+                )}
+              </div>
+
+              {/* Optional Store / Campus Logistics Requisition */}
+              <div className="mt-4 p-4 rounded-2xl border border-indigo-200 dark:border-indigo-900/60 bg-indigo-50/70 dark:bg-indigo-950/20 space-y-3">
+                <label className="flex items-start gap-3 cursor-pointer">
+                  <input
+                    type="checkbox"
+                    checked={storeRequired}
+                    onChange={(e) => setStoreRequired(e.target.checked)}
+                    className="mt-0.5 rounded text-indigo-600 focus:ring-indigo-500 h-4 w-4"
+                  />
+                  <div>
+                    <span className="text-xs font-bold text-slate-900 dark:text-white block">
+                      🏬 Optional Store / Logistics Items Required (College Store Desk)
+                    </span>
+                    <span className="text-[11px] text-slate-500 dark:text-slate-400">
+                      Only tick this if you need store items (PA Mic, Banner, Water Cans, First Aid Kit, Mementos). If unchecked, the Store Manager will NOT be emailed.
+                    </span>
+                  </div>
+                </label>
+
+                {storeRequired && (
+                  <div className="pt-2 space-y-2.5 animate-in fade-in duration-150">
+                    <div className="flex flex-wrap gap-1.5">
+                      {[
+                        'College Banner & Standee',
+                        'PA System / Cordless Mic',
+                        '20L Drinking Water Cans (2 Nos)',
+                        'First Aid & Medical Box',
+                        'Chief Guest Mementos / Bouquets',
+                      ].map((chip) => (
+                        <button
+                          key={chip}
+                          type="button"
+                          onClick={() =>
+                            setStoreDetails((prev) =>
+                              prev ? (prev.includes(chip) ? prev : `${prev}, ${chip}`) : chip
+                            )
+                          }
+                          className="text-[10px] font-semibold px-2.5 py-1 rounded-full border border-indigo-300 dark:border-indigo-700 bg-white dark:bg-slate-900 text-indigo-800 dark:text-indigo-200 hover:bg-indigo-100 transition"
+                        >
+                          + {chip}
+                        </button>
+                      ))}
+                    </div>
+
+                    <div>
+                      <label className="block text-xs font-bold text-slate-800 dark:text-slate-200 mb-1">
+                        Specify Store Items, Quantity &amp; Pickup Timing (Manual Entry)
+                      </label>
+                      <textarea
+                        rows={2}
+                        value={storeDetails}
+                        onChange={(e) => setStoreDetails(e.target.value)}
+                        placeholder="Type what store items are required (e.g. 2 Water Cans, 1 First Aid Kit, 1 SSCE IV Banner by 7:30 AM)"
+                        className="w-full px-3.5 py-2.5 rounded-xl border border-indigo-300 dark:border-indigo-700 bg-white dark:bg-slate-900 text-xs text-slate-900 dark:text-white focus:ring-2 focus:ring-indigo-500 outline-hidden"
+                      />
+                      <p className="text-[11px] text-indigo-800/80 dark:text-indigo-300/80 mt-1">
+                        When filled, the <strong>Store Manager</strong> will receive the approved copy + Gate Pass PDF after Principal approval. Leave unchecked/empty if no store items are needed.
                       </p>
                     </div>
                   </div>

@@ -72,19 +72,15 @@ You have been assigned for an official campus trip requisition:
 }
 
 /**
- * Send SMS and generate instant WhatsApp Click-to-Chat URL for driver
+ * Shared low-level SMS & WhatsApp Cloud API dispatcher.
  */
-export async function sendDriverTripAssignmentSmsWhatsApp(
-  payload: DriverNotificationPayload
-): Promise<DriverNotificationResult> {
-  const cleanPhone = formatCleanPhone(payload.driverPhone);
-  const message = composeDriverTripMessage(payload);
-  const waMeUrl = `https://wa.me/${cleanPhone}?text=${encodeURIComponent(message)}`;
-
+async function dispatchSmsAndWhatsApp(
+  cleanPhone: string,
+  message: string
+): Promise<{ smsDispatched: boolean; whatsappDispatched: boolean }> {
   let smsDispatched = false;
   let whatsappDispatched = false;
 
-  // 1. External SMS / WhatsApp Gateway Integration
   const smsGatewayUrl = process.env.SMS_GATEWAY_URL;
   const whatsappApiUrl = process.env.WHATSAPP_API_URL;
   const whatsappToken = process.env.WHATSAPP_API_TOKEN;
@@ -117,7 +113,7 @@ export async function sendDriverTripAssignmentSmsWhatsApp(
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
           to: cleanPhone,
-          message: message.replace(/\*/g, ''), // Strip markdown stars for plain SMS
+          message: message.replace(/\*/g, ''),
           senderId: 'SAIRAM',
         }),
       });
@@ -126,6 +122,21 @@ export async function sendDriverTripAssignmentSmsWhatsApp(
       console.warn('Direct SMS gateway dispatch warning:', smsErr);
     }
   }
+
+  return { smsDispatched, whatsappDispatched };
+}
+
+/**
+ * Send SMS and generate instant WhatsApp Click-to-Chat URL for driver
+ */
+export async function sendDriverTripAssignmentSmsWhatsApp(
+  payload: DriverNotificationPayload
+): Promise<DriverNotificationResult> {
+  const cleanPhone = formatCleanPhone(payload.driverPhone);
+  const message = composeDriverTripMessage(payload);
+  const waMeUrl = `https://wa.me/${cleanPhone}?text=${encodeURIComponent(message)}`;
+
+  const { smsDispatched, whatsappDispatched } = await dispatchSmsAndWhatsApp(cleanPhone, message);
 
   // Always mark logged in development/production console
   console.log(`[DRIVER DISPATCH NOTIFICATION] Generated for ${payload.driverName} (${payload.driverPhone})`);
@@ -137,6 +148,62 @@ export async function sendDriverTripAssignmentSmsWhatsApp(
     driverName: payload.driverName,
     waMeUrl,
     message,
+    smsDispatched,
+    whatsappDispatched,
+  };
+}
+
+export interface FoodManagerSmsPayload {
+  messManagerPhone: string;
+  bookingId: string;
+  tripTitle: string;
+  departmentName?: string;
+  bookingDate: string;
+  endDate?: string | null;
+  startTime: string;
+  endTime: string;
+  passengerCount: number;
+  coordinatorName: string;
+  coordinatorPhone: string;
+  foodDetails: string;
+}
+
+/**
+ * Send SMS (+ WhatsApp link) ONLY to Food/Mess Manager when food option is ticked and Principal approves.
+ */
+export async function sendFoodManagerSmsNotification(
+  payload: FoodManagerSmsPayload
+): Promise<{ success: boolean; messManagerPhone: string; waMeUrl: string; smsDispatched: boolean; whatsappDispatched: boolean }> {
+  const cleanPhone = formatCleanPhone(payload.messManagerPhone);
+  const dateStr =
+    payload.endDate && payload.endDate !== payload.bookingDate
+      ? `${payload.bookingDate} to ${payload.endDate}`
+      : payload.bookingDate;
+
+  const message = `🍽️ *SRI SAIRAM COLLEGE - FOOD / MESS CATERING APPROVAL*
+
+Approved Trip ID: *${payload.bookingId}*
+Event: ${payload.tripTitle} (${payload.departmentName || 'Campus'})
+Date & Time: ${dateStr} (${payload.startTime}-${payload.endTime})
+Passengers: ${payload.passengerCount}
+Coordinator: ${payload.coordinatorName} (${payload.coordinatorPhone})
+
+*Approved Food Requisition:*
+${payload.foodDetails}
+
+Please arrange catering as per Principal approval.`;
+
+  const waMeUrl = `https://wa.me/${cleanPhone}?text=${encodeURIComponent(message)}`;
+  const { smsDispatched, whatsappDispatched } = cleanPhone
+    ? await dispatchSmsAndWhatsApp(cleanPhone, message)
+    : { smsDispatched: false, whatsappDispatched: false };
+
+  console.log(`[FOOD MANAGER SMS DISPATCH] To: ${payload.messManagerPhone || 'NOT_SET'} | Trip: ${payload.bookingId} | SMS sent: ${smsDispatched}`);
+
+  return {
+    success: true,
+    messManagerPhone: payload.messManagerPhone,
+    waMeUrl,
     smsDispatched,
     whatsappDispatched,
   };

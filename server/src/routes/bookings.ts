@@ -6,7 +6,7 @@ import { authenticate, requireRole, AuthRequest } from '../middleware/auth';
 import { logActivity, createNotification } from '../utils/helpers';
 import { isValidStrictIsoDate, getLocalIsoDate, getLocalTime, isValidStrictTime } from '../utils/dateValidation';
 import { sendBookingNotificationEmail } from '../utils/emailService';
-import { sendDriverTripAssignmentSmsWhatsApp } from '../utils/smsWhatsAppService';
+import { sendDriverTripAssignmentSmsWhatsApp, sendFoodManagerSmsNotification } from '../utils/smsWhatsAppService';
 import { apiMutationRateLimiter } from '../middleware/rateLimiter';
 import { checkDriverConflict } from '../utils/driverConflict';
 import { validateAllowedEmail } from '../utils/emailDomainPolicy';
@@ -77,11 +77,11 @@ export async function checkBookingConflict(
     }
   }
 
-  // 4. Check Approved Booking overlapping dates
+  // 4. Check Approved or Allocated-Pending-Principal Booking overlapping dates
   const existingApproved = await client.booking.findMany({
     where: {
       vehicleId,
-      status: 'APPROVED',
+      status: { in: ['APPROVED', 'PENDING_PRINCIPAL'] },
       bookingDate: { lte: endDate },
       ...(options?.excludeBookingId ? { id: { not: options.excludeBookingId } } : {}),
     },
@@ -139,6 +139,8 @@ router.post('/', authenticate, apiMutationRateLimiter, async (req: AuthRequest, 
       specialRequirements,
       foodRequired = false,
       foodDetails,
+      storeRequired = false,
+      storeDetails,
       tollPaymentRequired = false,
       pickupLocation,
       dropLocation,
@@ -151,6 +153,8 @@ router.post('/', authenticate, apiMutationRateLimiter, async (req: AuthRequest, 
     const resolvedPreferredType = preferredVehicleType ? String(preferredVehicleType).trim().toUpperCase() : null;
     const resolvedFoodDetails = foodDetails ? String(foodDetails).trim() : null;
     const resolvedFoodRequired = Boolean(foodRequired && resolvedFoodDetails);
+    const resolvedStoreDetails = storeDetails ? String(storeDetails).trim() : null;
+    const resolvedStoreRequired = Boolean(storeRequired && resolvedStoreDetails);
     const resolvedEventName = (eventName || tripTitle || '').trim();
     const resolvedPurpose = (purpose || req.body.tripPurpose || 'INDUSTRIAL_VISIT').trim();
     const resolvedStartDate = bookingDate || startDate;
@@ -255,11 +259,8 @@ router.post('/', authenticate, apiMutationRateLimiter, async (req: AuthRequest, 
       }
     }
 
-    const isAdmin = ['ADMIN', 'SUPER_ADMIN'].includes(user.role);
-    const requireApprovalSetting = await prisma.systemSetting.findUnique({ where: { key: 'requireAdminApproval' } });
-    const requireAdminApproval = requireApprovalSetting?.value !== 'false';
-    // Vehicle must be assigned before a booking can be auto-approved
-    const initialStatus = (isAdmin && targetVehicleId) ? 'APPROVED' : ((requireAdminApproval || !targetVehicleId) ? 'PENDING' : 'APPROVED');
+    // Strict 2-Stage Workflow: Every submitted request starts at Stage 1 (PENDING -> Transport Manager)
+    const initialStatus = 'PENDING';
 
     // Create Booking inside transaction with atomic ID generation
     const booking = await prisma.$transaction(async (tx) => {
@@ -277,7 +278,7 @@ router.post('/', authenticate, apiMutationRateLimiter, async (req: AuthRequest, 
           { allowHolidayBookings: allowHolidays }
         );
 
-        if (conflict.hasConflict && initialStatus === 'APPROVED') {
+        if (conflict.hasConflict) {
           throw new Error(`CONFLICT: ${conflict.reason}`);
         }
       }
@@ -337,6 +338,8 @@ router.post('/', authenticate, apiMutationRateLimiter, async (req: AuthRequest, 
           tollPaymentRequired: Boolean(tollPaymentRequired),
           foodRequired: resolvedFoodRequired,
           foodDetails: resolvedFoodDetails,
+          storeRequired: resolvedStoreRequired,
+          storeDetails: resolvedStoreDetails,
           specialRequirements: typeof specialRequirements === 'string'
             ? specialRequirements
             : JSON.stringify(specialRequirements || []),
@@ -345,8 +348,8 @@ router.post('/', authenticate, apiMutationRateLimiter, async (req: AuthRequest, 
           status: initialStatus,
           assignedDriverName: vehicle?.driverName || null,
           assignedDriverPhone: vehicle?.driverPhone || null,
-          approvedById: initialStatus === 'APPROVED' ? user.id : null,
-          approvedAt: initialStatus === 'APPROVED' ? new Date() : null,
+          approvedById: null,
+          approvedAt: null,
         },
         include: { vehicle: true, department: true },
       });
@@ -366,32 +369,28 @@ router.post('/', authenticate, apiMutationRateLimiter, async (req: AuthRequest, 
 
     await createNotification(
       user.id,
-      initialStatus === 'APPROVED' ? 'Vehicle Booking Confirmed!' : 'Requisition Submitted to Transport Manager',
-      initialStatus === 'APPROVED'
-        ? `Your trip requisition ${booking.bookingId} for ${vehicleLabel} on ${resolvedStartDate} is confirmed.`
-        : `Your transport request ${booking.bookingId} for ${resolvedStartDate} (${resolvedPassengers} pax) has been sent to the Transport Manager for vehicle & driver assignment.`,
-      initialStatus === 'APPROVED' ? 'SUCCESS' : 'INFO'
+      'Requisition Submitted to Transport Manager',
+      `Your transport request ${booking.bookingId} for ${resolvedStartDate} (${resolvedPassengers} pax) has been sent to the Transport Manager for vehicle & driver assignment.`,
+      'INFO'
     );
 
     // Notify ALL Transport Managers / Admins in-portal when a PENDING request arrives
-    if (initialStatus === 'PENDING') {
-      const adminUsers = await prisma.user.findMany({
-        where: { role: { in: ['ADMIN', 'SUPER_ADMIN'] }, status: 'ACTIVE' },
-        select: { id: true },
-      });
-      await Promise.all(
-        adminUsers
-          .filter((adm) => adm.id !== user.id)
-          .map((adm) =>
-            createNotification(
-              adm.id,
-              `New Requisition Alert: ${booking.bookingId}`,
-              `${booking.coordinatorName || user.name} (${booking.department?.name || 'Department'}) requested transport for "${booking.eventName}" on ${resolvedStartDate} (${resolvedPassengers} pax).${resolvedFoodRequired ? ' Includes Mess/Food request.' : ''}`,
-              'INFO'
-            )
+    const adminUsers = await prisma.user.findMany({
+      where: { role: { in: ['ADMIN', 'SUPER_ADMIN'] }, status: 'ACTIVE' },
+      select: { id: true },
+    });
+    await Promise.all(
+      adminUsers
+        .filter((adm) => adm.id !== user.id)
+        .map((adm) =>
+          createNotification(
+            adm.id,
+            `New Requisition Alert: ${booking.bookingId}`,
+            `${booking.coordinatorName || user.name} (${booking.department?.name || 'Department'}) requested transport for "${booking.eventName}" on ${resolvedStartDate} (${resolvedPassengers} pax).${resolvedFoodRequired ? ' Includes Food.' : ''}${resolvedStoreRequired ? ' Includes Store.' : ''}`,
+            'INFO'
           )
-      );
-    }
+        )
+    );
 
     // Email notification (PENDING routes ONLY to Transport Manager; APPROVED routes to Applicant + Principal + Mess if food)
     sendBookingNotificationEmail({
@@ -427,51 +426,17 @@ router.post('/', authenticate, apiMutationRateLimiter, async (req: AuthRequest, 
       specialRequirements: booking.specialRequirements || undefined,
       foodRequired: booking.foodRequired,
       foodDetails: booking.foodDetails,
+      storeRequired: booking.storeRequired,
+      storeDetails: booking.storeDetails,
       adminNotes: booking.adminNotes || undefined,
     }).catch((err) => console.error('Outbound email error:', err));
-
-    // Automated Driver WhatsApp & SMS Dispatch ONLY if already approved with vehicle assigned
-    let driverDispatchResult: any = null;
-    const driverPhone = booking.assignedDriverPhone || booking.vehicle?.driverPhone;
-    const driverName = booking.assignedDriverName || booking.vehicle?.driverName || 'Staff Driver';
-
-    if (initialStatus === 'APPROVED' && booking.vehicle && driverPhone) {
-      sendDriverTripAssignmentSmsWhatsApp({
-        driverName,
-        driverPhone,
-        bookingId: booking.bookingId,
-        vehicleName: booking.vehicle?.name || 'Assigned Campus Vehicle',
-        vehicleRegistrationNo: booking.vehicle?.registrationNo || 'KA-51',
-        tripTitle: booking.eventName,
-        startDate: booking.bookingDate,
-        endDate: booking.endDate,
-        startTime: booking.startTime,
-        endTime: booking.endTime,
-        pickupLocation: booking.pickupLocation || 'College Campus Gate 1',
-        dropLocation: booking.dropLocation || 'Destination',
-        passengerCount: booking.passengerCount,
-        coordinatorName: booking.coordinatorName || user.name,
-        coordinatorPhone: booking.contactNumber,
-      })
-        .then((res) => {
-          driverDispatchResult = res;
-          prisma.booking.update({
-            where: { id: booking.id },
-            data: { driverNotifiedAt: new Date(), driverNotifyMethod: 'WHATSAPP_SMS' },
-          }).catch(() => {});
-        })
-        .catch((err) => console.error('Driver dispatch error on booking create:', err));
-    }
 
     res.status(201).json({
       ...booking,
       hall: booking.vehicle,
       hallId: booking.vehicleId,
       specialRequirements: JSON.parse(booking.specialRequirements || '[]'),
-      driverDispatchResult,
-      message: initialStatus === 'APPROVED'
-        ? 'Vehicle requisition confirmed successfully. Driver trip assignment dispatched via WhatsApp/SMS.'
-        : 'Transport requisition submitted! The Transport Manager has been alerted via Email & Portal Pop-up to assign a vehicle and driver.',
+      message: 'Transport requisition submitted! The Transport Manager has been alerted via Email & Portal Pop-up to assign a vehicle and driver.',
     });
   } catch (error: any) {
     if (error.message && error.message.startsWith('CONFLICT:')) {
@@ -483,8 +448,8 @@ router.post('/', authenticate, apiMutationRateLimiter, async (req: AuthRequest, 
   }
 });
 
-// GET /api/bookings/upcoming - Transport Manager Only (Fleet movements & upcoming schedules)
-router.get('/upcoming', authenticate, requireRole('ADMIN', 'SUPER_ADMIN'), async (_req, res: Response): Promise<void> => {
+// GET /api/bookings/upcoming - Transport Manager & Principal Only (Fleet movements & upcoming schedules)
+router.get('/upcoming', authenticate, requireRole('ADMIN', 'SUPER_ADMIN', 'PRINCIPAL'), async (_req, res: Response): Promise<void> => {
   try {
     const today = getLocalIsoDate();
     const bookings = await prisma.booking.findMany({
@@ -558,8 +523,8 @@ router.get(['/user', '/my-bookings'], authenticate, async (req: AuthRequest, res
   }
 });
 
-// GET /api/bookings - Admin list with search and filters
-router.get('/', authenticate, requireRole('ADMIN', 'SUPER_ADMIN'), async (req: AuthRequest, res: Response): Promise<void> => {
+// GET /api/bookings - Transport Manager & Principal list with search and filters
+router.get('/', authenticate, requireRole('ADMIN', 'SUPER_ADMIN', 'PRINCIPAL'), async (req: AuthRequest, res: Response): Promise<void> => {
   try {
     const { vehicleId, hallId, status, departmentId, search } = req.query as {
       vehicleId?: string;
@@ -635,8 +600,8 @@ router.get('/:id', authenticate, async (req: AuthRequest, res: Response): Promis
       return;
     }
 
-    const isAdmin = ['ADMIN', 'SUPER_ADMIN'].includes(req.user!.role);
-    if (!isAdmin && booking.userId !== req.user!.id) {
+    const isPrivileged = ['ADMIN', 'SUPER_ADMIN', 'PRINCIPAL'].includes(req.user!.role);
+    if (!isPrivileged && booking.userId !== req.user!.id) {
       res.status(403).json({ error: 'Unauthorized to view this booking.' });
       return;
     }
@@ -652,8 +617,8 @@ router.get('/:id', authenticate, async (req: AuthRequest, res: Response): Promis
   }
 });
 
-// PATCH /api/bookings/:id/approve - Transport Manager Assigns Vehicle + Driver & Approves
-router.patch('/:id/approve', authenticate, requireRole('ADMIN', 'SUPER_ADMIN'), apiMutationRateLimiter, async (req: AuthRequest, res: Response): Promise<void> => {
+// PATCH /api/bookings/:id/allocate - STAGE 1: Transport Manager Assigns Vehicle + Driver & Forwards to Principal
+router.patch('/:id/allocate', authenticate, requireRole('ADMIN', 'SUPER_ADMIN'), apiMutationRateLimiter, async (req: AuthRequest, res: Response): Promise<void> => {
   try {
     const id = req.params.id as string;
     const {
@@ -673,13 +638,18 @@ router.patch('/:id/approve', authenticate, requireRole('ADMIN', 'SUPER_ADMIN'), 
     }
 
     if (isBookingDatePast(existing.bookingDate, existing.endDate)) {
-      res.status(400).json({ error: 'Cannot approve a past booking.' });
+      res.status(400).json({ error: 'Cannot allocate vehicle for a past booking.' });
+      return;
+    }
+
+    if (existing.status === 'APPROVED' || existing.status === 'REJECTED' || existing.status === 'CANCELLED') {
+      res.status(400).json({ error: `Cannot reallocate a booking that is already ${existing.status}.` });
       return;
     }
 
     const assignedVehicleId = (vehicleId || hallId || existing.vehicleId || '').trim();
     if (!assignedVehicleId) {
-      res.status(400).json({ error: 'Please select an available campus vehicle before approving this booking.' });
+      res.status(400).json({ error: 'Please select an available campus vehicle before forwarding to the Principal.' });
       return;
     }
 
@@ -740,10 +710,10 @@ router.patch('/:id/approve', authenticate, requireRole('ADMIN', 'SUPER_ADMIN'), 
       return await tx.booking.update({
         where: { id },
         data: {
-          status: 'APPROVED',
+          status: 'PENDING_PRINCIPAL',
           vehicleId: assignedVehicleId,
-          approvedById: req.user!.id,
-          approvedAt: new Date(),
+          allocatedById: req.user!.id,
+          allocatedAt: new Date(),
           adminNotes: adminNotes !== undefined ? adminNotes : existing.adminNotes,
           assignedDriverId: driverCheck.resolvedDriver?.id || rawDriverId,
           assignedDriverName: resolvedDriverName,
@@ -756,22 +726,213 @@ router.patch('/:id/approve', authenticate, requireRole('ADMIN', 'SUPER_ADMIN'), 
 
     const assignedVehicleName = updated.vehicle?.name || targetVehicle.name;
     const assignedRegNo = updated.vehicle?.registrationNo || targetVehicle.registrationNo;
+    const driverLabel = updated.assignedDriverName || targetVehicle.driverName || 'Assigned Driver';
 
     await logActivity(
       req.user!.id,
-      'APPROVE_BOOKING',
+      'ALLOCATE_VEHICLE',
       'BOOKING',
       id,
-      `Approved booking ${existing.bookingId}, assigned vehicle ${assignedVehicleName} (${assignedRegNo}) & driver ${updated.assignedDriverName || 'N/A'} on ${existing.bookingDate}.`
+      `Stage 1 allocated ${assignedVehicleName} (${assignedRegNo}) & driver ${driverLabel} for ${existing.bookingId}; forwarded to Principal.`
     );
 
     await createNotification(
       existing.userId,
-      'Trip Requisition Approved!',
-      `Great news! Your trip request ${existing.bookingId} has been approved. Assigned Vehicle: ${assignedVehicleName} (${assignedRegNo}), Driver: ${updated.assignedDriverName || 'Assigned'}. Gate Pass ready.`,
+      'Vehicle Allocated — Forwarded to Principal',
+      `Transport Manager assigned ${assignedVehicleName} (${assignedRegNo}) & driver ${driverLabel} for ${existing.bookingId}. Now awaiting Principal final approval.`,
+      'INFO'
+    );
+
+    // Notify Principal user accounts in-portal
+    const principalUsers = await prisma.user.findMany({
+      where: { role: 'PRINCIPAL', status: 'ACTIVE' },
+      select: { id: true },
+    });
+    await Promise.all(
+      principalUsers.map((pUser) =>
+        createNotification(
+          pUser.id,
+          `Principal Approval Needed: ${updated.bookingId}`,
+          `Transport Manager allocated ${assignedVehicleName} & driver ${driverLabel} for "${updated.eventName}" (${updated.bookingDate}). Please Approve or Reject.`,
+          'INFO'
+        )
+      )
+    );
+
+    // Email ONLY to Principal with Transport Manager's assigned Vehicle + Driver
+    sendBookingNotificationEmail({
+      to: updated.email || updated.user?.email,
+      facultyEmail: updated.user?.email,
+      recipientName: 'Principal',
+      bookingId: updated.bookingId,
+      eventName: updated.eventName,
+      tripTitle: updated.eventName,
+      hallName: assignedVehicleName,
+      vehicleName: assignedVehicleName,
+      vehicleRegistrationNo: assignedRegNo,
+      assignedDriverName: updated.assignedDriverName || undefined,
+      assignedDriverPhone: updated.assignedDriverPhone || undefined,
+      pickupLocation: updated.pickupLocation || undefined,
+      dropLocation: updated.dropLocation || undefined,
+      departmentName: updated.department?.name,
+      bookingDate: updated.bookingDate,
+      endDate: updated.endDate,
+      timeSlot: `${updated.startTime} - ${updated.endTime}`,
+      startTime: updated.startTime,
+      endTime: updated.endTime,
+      bookingType: updated.bookingType,
+      status: 'PENDING_PRINCIPAL',
+      coordinatorName: updated.coordinatorName || updated.requestedBy,
+      contactNumber: updated.contactNumber,
+      email: updated.email,
+      passengerCount: updated.passengerCount,
+      participantCount: updated.passengerCount,
+      purpose: updated.purpose,
+      description: updated.description || undefined,
+      specialRequirements: updated.specialRequirements || undefined,
+      foodRequired: updated.foodRequired,
+      foodDetails: updated.foodDetails,
+      storeRequired: updated.storeRequired,
+      storeDetails: updated.storeDetails,
+      adminNotes: updated.adminNotes || undefined,
+    }).catch((err) => console.error('Forward-to-Principal email error:', err));
+
+    res.json({
+      ...updated,
+      hall: updated.vehicle,
+      hallId: updated.vehicleId,
+      specialRequirements: JSON.parse(updated.specialRequirements || '[]'),
+      message: `Vehicle ${assignedVehicleName} & driver ${driverLabel} assigned! Forwarded to Principal via email & portal queue for final approval.`,
+    });
+  } catch (error: any) {
+    if (error.message && error.message.startsWith('BAD_REQUEST:')) {
+      res.status(400).json({ error: error.message.replace('BAD_REQUEST:', '').trim() });
+      return;
+    }
+    if (error.message && error.message.startsWith('CONFLICT:')) {
+      res.status(409).json({ error: error.message.replace('CONFLICT:', '').trim() });
+      return;
+    }
+    console.error('Allocate error:', error);
+    res.status(500).json({ error: 'Failed to allocate vehicle and forward to Principal.' });
+  }
+});
+
+// PATCH /api/bookings/:id/approve - STAGE 2: Principal Grants Final Approval (Dispatches PDFs & Food SMS)
+router.patch('/:id/approve', authenticate, requireRole('PRINCIPAL'), apiMutationRateLimiter, async (req: AuthRequest, res: Response): Promise<void> => {
+  try {
+    const id = req.params.id as string;
+    const { adminNotes } = req.body;
+
+    const existing = await prisma.booking.findUnique({ where: { id }, include: { vehicle: true } });
+    if (!existing) {
+      res.status(404).json({ error: 'Booking not found.' });
+      return;
+    }
+
+    if (isBookingDatePast(existing.bookingDate, existing.endDate)) {
+      res.status(400).json({ error: 'Cannot approve a past booking.' });
+      return;
+    }
+
+    if (existing.status !== 'PENDING_PRINCIPAL' || !existing.vehicleId) {
+      res.status(400).json({
+        error: 'Transport Manager must allocate a vehicle & driver first before Principal final approval.',
+      });
+      return;
+    }
+
+    const assignedVehicleId = existing.vehicleId;
+    const targetVehicle = await prisma.vehicle.findUnique({ where: { id: assignedVehicleId } });
+    if (!targetVehicle || targetVehicle.status !== 'ACTIVE') {
+      res.status(400).json({ error: 'Allocated vehicle is inactive or does not exist.' });
+      return;
+    }
+
+    const updated = await prisma.$transaction(async (tx) => {
+      const holidaySetting = await tx.systemSetting.findUnique({ where: { key: 'allowHolidayBookings' } });
+      const allowHolidays = holidaySetting?.value === 'true';
+
+      const conflict = await checkBookingConflict(
+        tx,
+        assignedVehicleId,
+        existing.bookingDate,
+        existing.endDate || existing.bookingDate,
+        existing.startTime,
+        existing.endTime,
+        {
+          excludeBookingId: existing.id,
+          allowHolidayBookings: allowHolidays,
+        }
+      );
+
+      if (conflict.hasConflict) {
+        throw new Error(`CONFLICT: ${conflict.reason}`);
+      }
+
+      const driverCheck = await checkDriverConflict(tx, {
+        driverId: existing.assignedDriverId,
+        driverName: existing.assignedDriverName || targetVehicle.driverName,
+        driverPhone: existing.assignedDriverPhone || targetVehicle.driverPhone,
+        startDate: existing.bookingDate,
+        endDate: existing.endDate || existing.bookingDate,
+        startTime: existing.startTime,
+        endTime: existing.endTime,
+        excludeBookingId: existing.id,
+      });
+
+      if (driverCheck.hasConflict) {
+        const prefix = driverCheck.statusCode === 400 ? 'BAD_REQUEST:' : 'CONFLICT:';
+        throw new Error(`${prefix} ${driverCheck.reason}`);
+      }
+
+      return await tx.booking.update({
+        where: { id },
+        data: {
+          status: 'APPROVED',
+          approvedById: req.user!.id,
+          approvedAt: new Date(),
+          adminNotes: adminNotes !== undefined && String(adminNotes).trim() ? String(adminNotes).trim() : existing.adminNotes,
+        },
+        include: { vehicle: true, department: true, user: true },
+      });
+    });
+
+    const assignedVehicleName = updated.vehicle?.name || targetVehicle.name;
+    const assignedRegNo = updated.vehicle?.registrationNo || targetVehicle.registrationNo;
+
+    await logActivity(
+      req.user!.id,
+      'PRINCIPAL_APPROVE_BOOKING',
+      'BOOKING',
+      id,
+      `Principal granted final approval for ${existing.bookingId} (${assignedVehicleName}, Driver: ${updated.assignedDriverName || 'N/A'}).`
+    );
+
+    await createNotification(
+      existing.userId,
+      'Principal Approved Trip Requisition!',
+      `Great news! Principal approved your trip ${existing.bookingId}. Vehicle: ${assignedVehicleName} (${assignedRegNo}), Driver: ${updated.assignedDriverName || 'Assigned'}. PDF Gate Pass sent.`,
       'SUCCESS'
     );
 
+    // Notify Transport Managers in-portal that Principal approved
+    const transportAdmins = await prisma.user.findMany({
+      where: { role: { in: ['ADMIN', 'SUPER_ADMIN'] }, status: 'ACTIVE' },
+      select: { id: true },
+    });
+    await Promise.all(
+      transportAdmins.map((tm) =>
+        createNotification(
+          tm.id,
+          `Principal Approved: ${updated.bookingId}`,
+          `Principal approved trip ${updated.bookingId} (${assignedVehicleName} • ${updated.bookingDate}). Official Gate Pass PDF emailed to Transport Manager, Requester, Principal & IQAC.`,
+          'SUCCESS'
+        )
+      )
+    );
+
+    // Send SAME PDF Gate Pass Email to Applicant + Transport Manager + Principal + IQAC (+ Mess if Food, + Store if Store)
     sendBookingNotificationEmail({
       to: updated.email || updated.user?.email,
       facultyEmail: updated.user?.email,
@@ -804,10 +965,12 @@ router.patch('/:id/approve', authenticate, requireRole('ADMIN', 'SUPER_ADMIN'), 
       specialRequirements: updated.specialRequirements || undefined,
       foodRequired: updated.foodRequired,
       foodDetails: updated.foodDetails,
+      storeRequired: updated.storeRequired,
+      storeDetails: updated.storeDetails,
       adminNotes: updated.adminNotes || undefined,
     }).catch((err) => console.error('Approval email error:', err));
 
-    // Automated Driver WhatsApp & SMS Dispatch upon Approval
+    // Automated Driver WhatsApp & SMS Dispatch upon Final Approval
     let driverDispatchResult: any = null;
     const driverPhone = updated.assignedDriverPhone || targetVehicle.driverPhone;
     const driverName = updated.assignedDriverName || targetVehicle.driverName || 'Staff Driver';
@@ -844,13 +1007,42 @@ router.patch('/:id/approve', authenticate, requireRole('ADMIN', 'SUPER_ADMIN'), 
       }
     }
 
+    // Conditional Food / Mess Manager SMS ONLY if food option was ticked
+    let foodSmsDispatchResult: any = null;
+    if (updated.foodRequired && updated.foodDetails) {
+      try {
+        const foodPhoneSetting = await prisma.systemSetting.findUnique({ where: { key: 'messManagerPhone' } });
+        foodSmsDispatchResult = await sendFoodManagerSmsNotification({
+          messManagerPhone: foodPhoneSetting?.value?.trim() || '',
+          bookingId: updated.bookingId,
+          tripTitle: updated.eventName,
+          departmentName: updated.department?.name,
+          bookingDate: updated.bookingDate,
+          endDate: updated.endDate,
+          startTime: updated.startTime,
+          endTime: updated.endTime,
+          passengerCount: updated.passengerCount,
+          coordinatorName: updated.coordinatorName || updated.requestedBy,
+          coordinatorPhone: updated.contactNumber,
+          foodDetails: updated.foodDetails,
+        });
+      } catch (fErr) {
+        console.error('Food manager SMS dispatch error:', fErr);
+      }
+    }
+
+    const extraCopies: string[] = [];
+    if (updated.foodRequired && updated.foodDetails) extraCopies.push('Food Manager (SMS + PDF)');
+    if (updated.storeRequired && updated.storeDetails) extraCopies.push('Store Manager (PDF)');
+
     res.json({
       ...updated,
       hall: updated.vehicle,
       hallId: updated.vehicleId,
       specialRequirements: JSON.parse(updated.specialRequirements || '[]'),
       driverDispatchResult,
-      message: `Approved! ${assignedVehicleName} & driver ${driverName} assigned. Email sent to Faculty, Principal${updated.foodRequired && updated.foodDetails ? ' & Mess Manager' : ''}.`,
+      foodSmsDispatchResult,
+      message: `Principal Approved! PDF Gate Pass sent to Requester, Transport Manager, Principal, IQAC${extraCopies.length ? ' & ' + extraCopies.join(' & ') : ''}.`,
     });
   } catch (error: any) {
     if (error.message && error.message.startsWith('BAD_REQUEST:')) {
@@ -940,8 +1132,8 @@ router.post(
   }
 );
 
-// PATCH /api/bookings/:id/reject - Reject Booking
-router.patch('/:id/reject', authenticate, requireRole('ADMIN', 'SUPER_ADMIN'), apiMutationRateLimiter, async (req: AuthRequest, res: Response): Promise<void> => {
+// PATCH /api/bookings/:id/reject - STAGE 2: Principal Rejects Booking With Reason
+router.patch('/:id/reject', authenticate, requireRole('PRINCIPAL'), apiMutationRateLimiter, async (req: AuthRequest, res: Response): Promise<void> => {
   try {
     const id = req.params.id as string;
     const { rejectionReason, adminNotes } = req.body;
@@ -957,13 +1149,15 @@ router.patch('/:id/reject', authenticate, requireRole('ADMIN', 'SUPER_ADMIN'), a
       return;
     }
 
-    const finalRejectionReason = (rejectionReason || '').trim() || 'Request rejected by Transport Administration.';
+    const finalRejectionReason = (rejectionReason || '').trim() || 'Request could not be approved by Principal.';
 
     const updated = await prisma.booking.update({
       where: { id },
       data: {
         status: 'REJECTED',
         rejectionReason: finalRejectionReason,
+        approvedById: req.user!.id,
+        approvedAt: new Date(),
         adminNotes: adminNotes || existing.adminNotes,
       },
       include: { vehicle: true, department: true, user: true },
@@ -971,17 +1165,32 @@ router.patch('/:id/reject', authenticate, requireRole('ADMIN', 'SUPER_ADMIN'), a
 
     await logActivity(
       req.user!.id,
-      'REJECT_BOOKING',
+      'PRINCIPAL_REJECT_BOOKING',
       'BOOKING',
       id,
-      `Rejected booking ${existing.bookingId}: ${finalRejectionReason}`
+      `Principal rejected booking ${existing.bookingId}: ${finalRejectionReason}`
     );
 
     await createNotification(
       existing.userId,
-      'Trip Requisition Rejected',
+      'Trip Requisition Rejected by Principal',
       `Your trip request ${existing.bookingId} (${existing.eventName}) on ${existing.bookingDate} was not approved. Reason: ${finalRejectionReason}`,
       'ALERT'
+    );
+
+    const transportAdmins = await prisma.user.findMany({
+      where: { role: { in: ['ADMIN', 'SUPER_ADMIN'] }, status: 'ACTIVE' },
+      select: { id: true },
+    });
+    await Promise.all(
+      transportAdmins.map((tm) =>
+        createNotification(
+          tm.id,
+          `Principal Rejected: ${existing.bookingId}`,
+          `Principal rejected trip ${existing.bookingId}. Any allocated vehicle/driver is now released. Reason: ${finalRejectionReason}`,
+          'ALERT'
+        )
+      )
     );
 
     // Send rejection email ONLY to the requester with the exact rejection reason
@@ -1015,6 +1224,8 @@ router.patch('/:id/reject', authenticate, requireRole('ADMIN', 'SUPER_ADMIN'), a
       specialRequirements: updated.specialRequirements || undefined,
       foodRequired: updated.foodRequired,
       foodDetails: updated.foodDetails,
+      storeRequired: updated.storeRequired,
+      storeDetails: updated.storeDetails,
       adminNotes: updated.adminNotes || undefined,
     }).catch((err) => console.error('Rejection email error:', err));
 
@@ -1022,7 +1233,7 @@ router.patch('/:id/reject', authenticate, requireRole('ADMIN', 'SUPER_ADMIN'), a
       ...updated,
       hall: updated.vehicle,
       hallId: updated.vehicleId,
-      message: 'Booking request rejected and requester notified with reason via email.',
+      message: 'Principal rejected booking request; requester notified with reason via email and vehicle released.',
     });
   } catch (error) {
     res.status(500).json({ error: 'Failed to reject booking.' });
@@ -1097,6 +1308,8 @@ router.patch('/:id/pending', authenticate, requireRole('ADMIN', 'SUPER_ADMIN'), 
       where: { id },
       data: {
         status: 'PENDING',
+        allocatedById: null,
+        allocatedAt: null,
         approvedById: null,
         approvedAt: null,
         rejectionReason: null,
@@ -1200,6 +1413,11 @@ router.put('/:id', authenticate, requireRole('ADMIN', 'SUPER_ADMIN'), apiMutatio
     const targetStatus = status || existing.status;
     const resolvedStartTime = departureTime || startTime || existing.startTime;
     const resolvedEndTime = returnTime || endTime || existing.endTime;
+
+    if (targetStatus === 'APPROVED' && existing.status !== 'APPROVED') {
+      res.status(403).json({ error: 'Final booking approval can only be granted by the Principal.' });
+      return;
+    }
 
     if (targetStatus === 'APPROVED' && !targetVehicleId) {
       res.status(400).json({ error: 'Cannot mark booking as APPROVED without assigning a vehicle.' });

@@ -48,7 +48,12 @@ export const StatusBadge: React.FC<StatusBadgeProps> = ({
       break;
     case 'PENDING':
       bgClass = 'bg-amber-50 text-amber-700 border-amber-200 dark:bg-amber-950/60 dark:text-amber-300 dark:border-amber-800';
-      label = 'Pending Approval';
+      label = 'Pending (Transport Desk)';
+      Icon = Clock;
+      break;
+    case 'PENDING_PRINCIPAL':
+      bgClass = 'bg-indigo-50 text-indigo-700 border-indigo-200 dark:bg-indigo-950/60 dark:text-indigo-300 dark:border-indigo-800';
+      label = 'Awaiting Principal Approval';
       Icon = Clock;
       break;
     case 'BLOCKED':

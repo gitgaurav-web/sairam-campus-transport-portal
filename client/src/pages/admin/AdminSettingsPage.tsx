@@ -490,30 +490,48 @@ export const AdminSettingsPage: React.FC = () => {
                 const primaryEmails = [
                   {
                     key: 'transportManagerEmail',
-                    label: 'Transport Manager Alert Email *',
+                    label: 'Stage 1: Transport Manager Alert Email *',
                     placeholder: 'estate.admin@sairamce.edu.in',
                     fallback: 'estate.admin@sairamce.edu.in',
                     required: true,
-                    descBold: 'PENDING Requests Only:',
-                    descText: 'Exclusively receives new transport requests to assign vehicle & driver.',
+                    descBold: 'Stage 1 (PENDING) + On Approval PDF:',
+                    descText: 'Exclusively receives new booking requests to allocate bus/driver, plus final Gate Pass PDF copy upon Principal approval.',
                   },
                   {
                     key: 'principalNotificationEmail',
-                    label: 'Principal Approval Copy Email *',
+                    label: 'Stage 2: Principal Approval Email *',
                     placeholder: 'principal@sairamce.edu.in',
                     fallback: 'principal@sairamce.edu.in',
                     required: true,
-                    descBold: 'On Approval:',
-                    descText: 'Receives confirmed vehicle & driver copy + official PDF Gate Pass.',
+                    descBold: 'Stage 2 (Allocated) + Final PDF Copy:',
+                    descText: 'Receives vehicle-allocated requests for Approve/Reject decision, plus final Gate Pass PDF copy.',
+                  },
+                  {
+                    key: 'iqacNotificationEmail',
+                    label: 'IQAC Archive Copy Email *',
+                    placeholder: 'iqac@sairamce.edu.in',
+                    fallback: 'iqac@sairamce.edu.in',
+                    required: true,
+                    descBold: 'On Principal Approval:',
+                    descText: 'Automatically receives the identical confirmation email & Gate Pass PDF copy for institutional IQAC records.',
                   },
                   {
                     key: 'messManagerNotificationEmail',
-                    label: 'Mess / Catering Manager Email',
+                    label: 'Mess / Food Manager Email (Optional)',
                     placeholder: 'mess@sairamce.edu.in',
                     fallback: 'mess@sairamce.edu.in',
                     required: false,
-                    descBold: 'On Approval (If Food Requested):',
-                    descText: 'Receives catering slip ONLY when food option is filled.',
+                    descBold: 'Conditional (If Food Ticked):',
+                    descText: 'Receives catering details ONLY when Food Option is ticked on booking (paired with Food Manager SMS below).',
+                  },
+                  {
+                    key: 'storeNotificationEmail',
+                    label: 'Store / Logistics Desk Email (Optional)',
+                    placeholder: 'store@sairamce.edu.in',
+                    fallback: 'store@sairamce.edu.in',
+                    required: false,
+                    descBold: 'Conditional (If Store Ticked):',
+                    descText: 'Receives Store requisition copy + PDF ONLY when Store Option is ticked on booking.',
                   },
                 ];
 
@@ -559,8 +577,26 @@ export const AdminSettingsPage: React.FC = () => {
                 };
 
                 return (
-                  <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
-                    {primaryEmails.map(renderEmailInput)}
+                  <div className="space-y-4">
+                    <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
+                      {primaryEmails.map(renderEmailInput)}
+                    </div>
+
+                    <div className="pt-3 border-t border-slate-100 dark:border-slate-800 max-w-md space-y-1.5">
+                      <label className="block font-semibold text-slate-700 dark:text-slate-300">
+                        Food / Mess Manager Mobile Number (SMS Alert)
+                      </label>
+                      <input
+                        type="tel"
+                        placeholder="+91 98400 00000"
+                        value={settings.messManagerPhone || ''}
+                        onChange={(e) => handleChange('messManagerPhone', e.target.value)}
+                        className="w-full px-3 py-2 rounded-xl text-xs border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 focus:outline-none focus:ring-2 focus:ring-blue-500/30"
+                      />
+                      <p className="text-[11px] text-slate-400">
+                        <strong>Conditional SMS (On Principal Approval):</strong> Automatically receives SMS/WhatsApp alert ONLY when the Food option is ticked on a booking.
+                      </p>
+                    </div>
                   </div>
                 );
               })()}

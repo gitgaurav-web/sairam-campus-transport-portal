@@ -18,8 +18,17 @@ import {
   Compass,
 } from 'lucide-react';
 
+import { useAuth } from '../contexts/AuthContext';
+
 export const AdminSidebar: React.FC = () => {
-  const links = [
+  const { isPrincipal } = useAuth();
+
+  const principalLinks: Array<{ label: string; path: string; icon: any; exact?: boolean }> = [
+    { label: 'Principal Approval Queue', path: '/admin/pending', icon: Clock },
+    { label: 'All Trip Approvals Log', path: '/admin/bookings', icon: Layers },
+  ];
+
+  const managerLinks = [
     { label: 'Transport Dashboard', path: '/admin', icon: LayoutDashboard, exact: true },
     { label: 'Trip Management', path: '/admin/bookings', icon: Layers },
     { label: 'Pending Requisitions', path: '/admin/pending', icon: Clock },
@@ -37,11 +46,13 @@ export const AdminSidebar: React.FC = () => {
     { label: 'System Settings', path: '/admin/settings', icon: Settings },
   ];
 
+  const links = isPrincipal ? principalLinks : managerLinks;
+
   return (
     <aside className="w-full md:w-64 bg-white dark:bg-slate-900 border-r border-slate-200 dark:border-slate-800 shrink-0 p-4 space-y-1">
       <div className="px-3 py-2 mb-2">
         <span className="text-[11px] font-bold text-slate-400 uppercase tracking-wider block">
-          Transport Control Center
+          {isPrincipal ? 'Principal Approval Desk' : 'Transport Control Center'}
         </span>
       </div>
 

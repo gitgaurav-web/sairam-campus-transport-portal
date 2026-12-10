@@ -1,6 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { apiRequest, downloadCsvFile } from '../../services/api';
+import { useAuth } from '../../contexts/AuthContext';
 import { Booking, Hall, Department, Driver } from '../../types';
 import { StatusBadge } from '../../components/StatusBadge';
 import {
@@ -30,6 +31,7 @@ import {
 } from 'lucide-react';
 
 export const AdminBookingsPage: React.FC = () => {
+  const { isAdmin, isPrincipal } = useAuth();
   const [searchParams] = useSearchParams();
   const [bookings, setBookings] = useState<Booking[]>([]);
   const [halls, setHalls] = useState<Hall[]>([]);
@@ -127,7 +129,7 @@ export const AdminBookingsPage: React.FC = () => {
       setLoading(true);
       const [bData, hData, dData] = await Promise.all([
         apiRequest<Booking[]>(`/bookings?hallId=${hallFilter}&status=${statusFilter}`),
-        apiRequest<Hall[]>('/halls'),
+        isAdmin ? apiRequest<Hall[]>('/halls').catch(() => []) : Promise.resolve([]),
         apiRequest<Department[]>('/users/departments'),
       ]);
       setBookings(bData);
@@ -148,15 +150,19 @@ export const AdminBookingsPage: React.FC = () => {
     setActionDriverName(booking.assignedDriverName || booking.vehicle?.driverName || '');
     setActionDriverPhone(booking.assignedDriverPhone || booking.vehicle?.driverPhone || '');
 
-    try {
-      const endD = booking.endDate && booking.endDate >= booking.bookingDate ? booking.endDate : booking.bookingDate;
-      const dList = await apiRequest<Driver[]>(
-        `/drivers?startDate=${booking.bookingDate}&endDate=${endD}&startTime=${encodeURIComponent(
-          booking.startTime
-        )}&endTime=${encodeURIComponent(booking.endTime)}&excludeBookingId=${encodeURIComponent(booking.id)}`
-      );
-      setDriversList(dList);
-    } catch {
+    if (isAdmin) {
+      try {
+        const endD = booking.endDate && booking.endDate >= booking.bookingDate ? booking.endDate : booking.bookingDate;
+        const dList = await apiRequest<Driver[]>(
+          `/drivers?startDate=${booking.bookingDate}&endDate=${endD}&startTime=${encodeURIComponent(
+            booking.startTime
+          )}&endTime=${encodeURIComponent(booking.endTime)}&excludeBookingId=${encodeURIComponent(booking.id)}`
+        );
+        setDriversList(dList);
+      } catch {
+        setDriversList([]);
+      }
+    } else {
       setDriversList([]);
     }
   };
@@ -189,18 +195,40 @@ export const AdminBookingsPage: React.FC = () => {
     }
   };
 
+  const handleAllocateForPrincipal = async () => {
+    const id = selectedBookingForAction?.id;
+    if (!id) return;
+    const resolvedVehId = actionVehicleId || selectedBookingForAction?.vehicleId || '';
+    if (!resolvedVehId) {
+      alert('Please select an available vehicle before forwarding to the Principal.');
+      return;
+    }
+    try {
+      setActionSubmitting(true);
+      const res = await apiRequest<{ message?: string }>(`/bookings/${id}/allocate`, {
+        method: 'PATCH',
+        body: JSON.stringify({
+          vehicleId: resolvedVehId,
+          assignedDriverId: actionDriverId || undefined,
+          assignedDriverName: actionDriverName.trim() || undefined,
+          assignedDriverPhone: actionDriverPhone.trim() || undefined,
+          adminNotes: actionNotes,
+        }),
+      });
+      alert(res.message || 'Vehicle allocated & forwarded to Principal for approval!');
+      closeActionModal();
+      loadData();
+    } catch (err: any) {
+      alert(err.message || 'Allocation failed');
+    } finally {
+      setActionSubmitting(false);
+    }
+  };
+
   const handleApproveWithNotice = async (bookingId?: string, notes?: string, overrideVehicleId?: string) => {
     const id = bookingId || selectedBookingForAction?.id;
     if (!id) return;
     const resolvedVehId = overrideVehicleId || actionVehicleId || selectedBookingForAction?.vehicleId || '';
-    if (!resolvedVehId) {
-      // Open modal so manager can choose an available vehicle & driver first
-      const targetBooking = bookings.find((bk) => bk.id === id);
-      if (targetBooking) {
-        openActionModal(targetBooking);
-        return;
-      }
-    }
     const finalNotes = notes !== undefined ? notes : actionNotes;
     try {
       setActionSubmitting(true);
@@ -607,7 +635,7 @@ export const AdminBookingsPage: React.FC = () => {
                                 </button>
 
                                 {/* Option 1.5: WhatsApp Duty Slip to Driver */}
-                                {(b.assignedDriverPhone || b.vehicle?.driverPhone) && (
+                                {isAdmin && (b.assignedDriverPhone || b.vehicle?.driverPhone) && (
                                   <button
                                     type="button"
                                     onClick={() => {
@@ -621,27 +649,38 @@ export const AdminBookingsPage: React.FC = () => {
                                   </button>
                                 )}
 
-                                {/* Option 2: Approve */}
-                                {b.status !== 'APPROVED' && (
+                                {/* Stage 1: Transport Manager Vehicle Allocation -> Forward to Principal */}
+                                {isAdmin && (b.status === 'PENDING' || b.status === 'PENDING_PRINCIPAL') && (
                                   <button
                                     type="button"
                                     onClick={() => {
                                       setOpenDropdownId(null);
-                                      if (!b.vehicleId) {
-                                        openActionModal(b);
-                                      } else {
-                                        handleApproveWithNotice(b.id, b.adminNotes || '', b.vehicleId);
-                                      }
+                                      openActionModal(b);
+                                    }}
+                                    className="w-full text-left px-4 py-2 flex items-center gap-2.5 text-blue-700 dark:text-blue-400 hover:bg-blue-50 dark:hover:bg-blue-950/50 transition cursor-pointer"
+                                  >
+                                    <CheckCircle2 className="w-3.5 h-3.5 text-blue-500" />
+                                    <span>{b.status === 'PENDING' ? 'Assign & Forward to Principal' : 'Update Assigned Vehicle'}</span>
+                                  </button>
+                                )}
+
+                                {/* Stage 2: Principal Final Approve */}
+                                {isPrincipal && b.status === 'PENDING_PRINCIPAL' && (
+                                  <button
+                                    type="button"
+                                    onClick={() => {
+                                      setOpenDropdownId(null);
+                                      handleApproveWithNotice(b.id, b.adminNotes || '', b.vehicleId || undefined);
                                     }}
                                     className="w-full text-left px-4 py-2 flex items-center gap-2.5 text-emerald-700 dark:text-emerald-400 hover:bg-emerald-50 dark:hover:bg-emerald-950/50 transition cursor-pointer"
                                   >
                                     <CheckCircle2 className="w-3.5 h-3.5 text-emerald-500" />
-                                    <span>{b.status === 'PENDING' ? 'Assign & Approve' : 'Re-Approve'}</span>
+                                    <span>Approve &amp; Dispatch PDFs</span>
                                   </button>
                                 )}
 
                                 {/* Option 2.5: Move to Pending Review */}
-                                {b.status !== 'PENDING' && (
+                                {isAdmin && b.status !== 'PENDING' && (
                                   <button
                                     type="button"
                                     onClick={() => {
@@ -655,8 +694,8 @@ export const AdminBookingsPage: React.FC = () => {
                                   </button>
                                 )}
 
-                                {/* Option 3: Reject with Reason */}
-                                {b.status === 'PENDING' && (
+                                {/* Stage 2: Principal Reject with Reason */}
+                                {isPrincipal && b.status === 'PENDING_PRINCIPAL' && (
                                   <button
                                     type="button"
                                     onClick={() => {
@@ -672,7 +711,7 @@ export const AdminBookingsPage: React.FC = () => {
                                 )}
 
                                 {/* Option 3.5: Cancel */}
-                                {b.status !== 'CANCELLED' && b.status !== 'REJECTED' && (
+                                {isAdmin && b.status !== 'CANCELLED' && b.status !== 'REJECTED' && (
                                   <button
                                     type="button"
                                     onClick={() => {
@@ -686,9 +725,10 @@ export const AdminBookingsPage: React.FC = () => {
                                   </button>
                                 )}
 
-                                <div className="my-1.5 border-t border-slate-100 dark:border-slate-800" />
+                                {isAdmin && <div className="my-1.5 border-t border-slate-100 dark:border-slate-800" />}
 
                                 {/* Option 4: Delete */}
+                                {isAdmin && (
                                 <button
                                   type="button"
                                   onClick={() => {
@@ -700,6 +740,7 @@ export const AdminBookingsPage: React.FC = () => {
                                   <Trash2 className="w-3.5 h-3.5 text-slate-400" />
                                   <span>Delete Permanently</span>
                                 </button>
+                                )}
                               </div>
                           )}
                         </div>
@@ -794,9 +835,23 @@ export const AdminBookingsPage: React.FC = () => {
                   <p className="whitespace-pre-wrap">{selectedBookingForAction.description}</p>
                 </div>
               )}
+              {selectedBookingForAction.foodRequired && selectedBookingForAction.foodDetails && (
+                <div className="text-xs text-amber-900 dark:text-amber-200 bg-amber-50 dark:bg-amber-950/40 p-2.5 rounded-xl border border-amber-200 dark:border-amber-800 space-y-0.5">
+                  <strong className="block text-[11px]">🍽️ Mess / Food Catering Requisition:</strong>
+                  <p className="whitespace-pre-wrap">{selectedBookingForAction.foodDetails}</p>
+                </div>
+              )}
+
+              {selectedBookingForAction.storeRequired && selectedBookingForAction.storeDetails && (
+                <div className="text-xs text-indigo-900 dark:text-indigo-200 bg-indigo-50 dark:bg-indigo-950/40 p-2.5 rounded-xl border border-indigo-200 dark:border-indigo-800 space-y-0.5">
+                  <strong className="block text-[11px]">🏬 Store / Logistics Requisition:</strong>
+                  <p className="whitespace-pre-wrap">{selectedBookingForAction.storeDetails}</p>
+                </div>
+              )}
             </div>
 
-            {/* Driver Duty Assignment & WhatsApp Dispatch Panel */}
+            {/* Driver Duty Assignment & WhatsApp Dispatch Panel (Manager Only) */}
+            {isAdmin ? (
             <div className="p-4 rounded-2xl bg-emerald-50/70 dark:bg-emerald-950/30 border border-emerald-200 dark:border-emerald-800/60 space-y-3">
               <div className="flex items-center justify-between">
                 <div className="flex items-center gap-2">
@@ -935,6 +990,16 @@ export const AdminBookingsPage: React.FC = () => {
                 </button>
               </div>
             </div>
+            ) : (
+              <div className="p-3.5 rounded-2xl bg-slate-50 dark:bg-slate-800/70 border border-slate-200 dark:border-slate-700 text-xs space-y-1">
+                <span className="font-bold text-slate-700 dark:text-slate-200 block">Assigned Transport Unit (By Transport Manager):</span>
+                <p className="text-slate-600 dark:text-slate-300">
+                  {selectedBookingForAction.vehicle
+                    ? `${selectedBookingForAction.vehicle.name} (${selectedBookingForAction.vehicle.registrationNo}) • Driver: ${selectedBookingForAction.assignedDriverName || selectedBookingForAction.vehicle.driverName || 'Assigned'}`
+                    : 'Awaiting Transport Manager Vehicle Allocation'}
+                </p>
+              </div>
+            )}
 
             {/* Notice / Remarks Textarea */}
             <div className="space-y-2">
@@ -988,6 +1053,7 @@ export const AdminBookingsPage: React.FC = () => {
 
               <div className="flex flex-wrap items-center gap-2">
                 {/* Save Notice Only */}
+                {isAdmin && (
                 <button
                   type="button"
                   onClick={handleSaveNoticeOnly}
@@ -998,9 +1064,10 @@ export const AdminBookingsPage: React.FC = () => {
                   <Send className="w-3.5 h-3.5" />
                   <span>Save Notice Only</span>
                 </button>
+                )}
 
                 {/* Move to Pending Review */}
-                {selectedBookingForAction.status !== 'PENDING' && (
+                {isAdmin && selectedBookingForAction.status !== 'PENDING' && (
                   <button
                     type="button"
                     onClick={() => handleRevertToPendingWithNotice()}
@@ -1013,8 +1080,8 @@ export const AdminBookingsPage: React.FC = () => {
                   </button>
                 )}
 
-                {/* Reject Booking */}
-                {selectedBookingForAction.status === 'PENDING' && (
+                {/* Stage 2: Principal Reject Booking */}
+                {isPrincipal && selectedBookingForAction.status === 'PENDING_PRINCIPAL' && (
                   <button
                     type="button"
                     onClick={() => {
@@ -1030,7 +1097,7 @@ export const AdminBookingsPage: React.FC = () => {
                 )}
 
                 {/* Cancel Booking */}
-                {selectedBookingForAction.status !== 'CANCELLED' && selectedBookingForAction.status !== 'REJECTED' && (
+                {isAdmin && selectedBookingForAction.status !== 'CANCELLED' && selectedBookingForAction.status !== 'REJECTED' && (
                   <button
                     type="button"
                     onClick={() => handleCancelWithNotice()}
@@ -1042,16 +1109,29 @@ export const AdminBookingsPage: React.FC = () => {
                   </button>
                 )}
 
-                {/* Approve Booking */}
-                {selectedBookingForAction.status !== 'APPROVED' && (
+                {/* Stage 1: Transport Manager Allocate & Forward */}
+                {isAdmin && (selectedBookingForAction.status === 'PENDING' || selectedBookingForAction.status === 'PENDING_PRINCIPAL') && (
+                  <button
+                    type="button"
+                    onClick={handleAllocateForPrincipal}
+                    disabled={actionSubmitting || (!actionVehicleId && !selectedBookingForAction.vehicleId)}
+                    className="inline-flex items-center gap-1 px-4 py-2 rounded-xl bg-blue-600 hover:bg-blue-700 disabled:opacity-50 text-white font-semibold text-xs transition shadow-xs cursor-pointer"
+                  >
+                    <CheckCircle2 className="w-3.5 h-3.5" />
+                    <span>Assign &amp; Forward to Principal</span>
+                  </button>
+                )}
+
+                {/* Stage 2: Principal Final Approve Booking */}
+                {isPrincipal && selectedBookingForAction.status === 'PENDING_PRINCIPAL' && (
                   <button
                     type="button"
                     onClick={() => handleApproveWithNotice()}
-                    disabled={actionSubmitting || (!actionVehicleId && !selectedBookingForAction.vehicleId)}
+                    disabled={actionSubmitting}
                     className="inline-flex items-center gap-1 px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 disabled:opacity-50 text-white font-semibold text-xs transition shadow-xs cursor-pointer"
                   >
                     <CheckCircle2 className="w-3.5 h-3.5" />
-                    <span>Assign &amp; Approve Booking</span>
+                    <span>Approve &amp; Dispatch Gate Passes</span>
                   </button>
                 )}
               </div>

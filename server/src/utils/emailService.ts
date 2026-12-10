@@ -206,7 +206,7 @@ export interface BookingEmailPayload {
   startTime?: string;
   endTime?: string;
   bookingType?: string;
-  status: 'PENDING' | 'APPROVED' | 'REJECTED' | 'CANCELLED';
+  status: 'PENDING' | 'PENDING_PRINCIPAL' | 'APPROVED' | 'REJECTED' | 'CANCELLED';
   rejectionReason?: string;
   coordinatorName?: string;
   contactNumber?: string;
@@ -220,6 +220,8 @@ export interface BookingEmailPayload {
   specialRequirements?: string | string[];
   foodRequired?: boolean;
   foodDetails?: string | null;
+  storeRequired?: boolean;
+  storeDetails?: string | null;
   adminNotes?: string;
   pdfBuffer?: Buffer;
   facultyEmail?: string;
@@ -268,16 +270,20 @@ export async function sendBookingNotificationEmail(payload: BookingEmailPayload)
     specialRequirements = [],
     foodRequired = false,
     foodDetails = '',
+    storeRequired = false,
+    storeDetails = '',
     adminNotes,
     facultyEmail,
   } = payload;
 
-  const { transportManagerEmail, principalEmail, messManagerEmail } = await getDesignatedNotificationEmails();
+  const { transportManagerEmail, principalEmail, messManagerEmail, iqacEmail, storeEmail } =
+    await getDesignatedNotificationEmails();
   const hasFoodRequisition = Boolean(foodRequired && foodDetails && foodDetails.trim());
+  const hasStoreRequisition = Boolean(storeRequired && storeDetails && storeDetails.trim());
 
-  // Generate official PDF Gate Pass Buffer
+  // Generate official PDF Gate Pass Buffer ONLY on Final Approval (or if caller passed explicit buffer)
   let pdfBuffer: Buffer | null = payload.pdfBuffer || null;
-  if (!pdfBuffer) {
+  if (!pdfBuffer && status === 'APPROVED') {
     try {
       const pdfData: BookingPdfData = {
         bookingId,
@@ -306,6 +312,8 @@ export async function sendBookingNotificationEmail(payload: BookingEmailPayload)
         specialRequirements,
         foodRequired: hasFoodRequisition,
         foodDetails: foodDetails || undefined,
+        storeRequired: hasStoreRequisition,
+        storeDetails: storeDetails || undefined,
         adminNotes,
         rejectionReason,
       };
@@ -315,11 +323,12 @@ export async function sendBookingNotificationEmail(payload: BookingEmailPayload)
     }
   }
 
-  // Strict Email Routing Rules:
-  // - PENDING: ONLY to Transport Manager (never Principal / Mess / other recipients)
-  // - APPROVED: Applicant/Coordinator + Principal + Mess Manager (ONLY if Food/Mess is requested)
-  // - REJECTED: ONLY to Requester/Applicant with exact rejection reason
-  // - CANCELLED: Applicant/Coordinator + Transport Manager (+ Mess Manager if Food was requested)
+  // Strict 2-Stage Email Routing Rules:
+  // - PENDING: ONLY to Transport Manager (Stage 1: pick Vehicle & Driver)
+  // - PENDING_PRINCIPAL: ONLY to Principal (Stage 2: Principal Approves or Rejects)
+  // - APPROVED: Applicant + Transport Manager + Principal + IQAC (+ Mess if Food, + Store if Store), ALL with SAME PDF
+  // - REJECTED: ONLY to Applicant with rejection reason
+  // - CANCELLED: Applicant + Transport Manager (+ Mess if Food, + Store if Store)
   const recipientList: { email: string; roleTag: string }[] = [];
   const addUniqueRecipient = (addr: string | undefined | null, roleTag: string) => {
     if (!addr || !addr.trim()) return;
@@ -331,15 +340,22 @@ export async function sendBookingNotificationEmail(payload: BookingEmailPayload)
 
   if (status === 'PENDING') {
     addUniqueRecipient(transportManagerEmail, 'TRANSPORT_MANAGER');
+  } else if (status === 'PENDING_PRINCIPAL') {
+    addUniqueRecipient(principalEmail, 'PRINCIPAL');
   } else if (status === 'REJECTED') {
     addUniqueRecipient(to, 'APPLICANT_COORDINATOR');
     addUniqueRecipient(facultyEmail, 'FACULTY_USER');
   } else if (status === 'APPROVED') {
     addUniqueRecipient(to, 'APPLICANT_COORDINATOR');
     addUniqueRecipient(facultyEmail, 'FACULTY_USER');
+    addUniqueRecipient(transportManagerEmail, 'TRANSPORT_MANAGER');
     addUniqueRecipient(principalEmail, 'PRINCIPAL');
+    addUniqueRecipient(iqacEmail, 'IQAC');
     if (hasFoodRequisition) {
       addUniqueRecipient(messManagerEmail, 'MESS_MANAGER');
+    }
+    if (hasStoreRequisition) {
+      addUniqueRecipient(storeEmail, 'STORE_MANAGER');
     }
   } else if (status === 'CANCELLED') {
     addUniqueRecipient(to, 'APPLICANT_COORDINATOR');
@@ -347,6 +363,9 @@ export async function sendBookingNotificationEmail(payload: BookingEmailPayload)
     addUniqueRecipient(transportManagerEmail, 'TRANSPORT_MANAGER');
     if (hasFoodRequisition) {
       addUniqueRecipient(messManagerEmail, 'MESS_MANAGER');
+    }
+    if (hasStoreRequisition) {
+      addUniqueRecipient(storeEmail, 'STORE_MANAGER');
     }
   }
 
@@ -358,7 +377,12 @@ export async function sendBookingNotificationEmail(payload: BookingEmailPayload)
   const fromAddress = process.env.SMTP_FROM || 'Sri Sairam Transport Desk <transport@sairamce.edu.in>';
   const emailConfig = await getEmailConfig();
 
-  const effectiveGreetingName = status === 'PENDING' ? 'Transport Manager' : recipientName;
+  const effectiveGreetingName =
+    status === 'PENDING'
+      ? 'Transport Manager'
+      : status === 'PENDING_PRINCIPAL'
+      ? 'Principal'
+      : recipientName;
   const safeRecipient = escapeHtml(effectiveGreetingName);
   const safeBookingId = escapeHtml(bookingId);
   const safeEventName = escapeHtml(eventName);
@@ -377,6 +401,13 @@ export async function sendBookingNotificationEmail(payload: BookingEmailPayload)
   const safeDescription = escapeHtml(description);
   const safePurpose = escapeHtml(purpose);
   const safeFoodDetails = hasFoodRequisition ? escapeHtml(foodDetails) : '';
+  const safeStoreDetails = hasStoreRequisition ? escapeHtml(storeDetails) : '';
+  const clientPortalBase = (
+    process.env.RENDER_EXTERNAL_URL ||
+    process.env.CLIENT_URL ||
+    'https://sairam-campus-transport-portal.onrender.com'
+  ).split(',')[0].trim().replace(/\/$/, '');
+  const principalReviewUrl = `${clientPortalBase}/admin/pending?booking=${encodeURIComponent(bookingId)}`;
   const safeCoordinator = escapeHtml(coordinatorName || recipientName);
   const safeContact = escapeHtml(contactNumber);
   const safeDept = escapeHtml(departmentName || 'Academic Unit');
@@ -404,10 +435,15 @@ export async function sendBookingNotificationEmail(payload: BookingEmailPayload)
     leadParagraph = interpolateTemplate(emailConfig.approvedMessage, templateVars);
     statusColor = '#059669';
   } else if (status === 'PENDING') {
-    subject = `[Action Required] New Vehicle Requisition (${purpose || 'TRIP'}) on ${bookingDate} [${bookingId}]`;
+    subject = `[Stage 1 Action Required] New Vehicle Requisition (${purpose || 'TRIP'}) on ${bookingDate} [${bookingId}]`;
     headline = `New Vehicle Requisition — Assign Vehicle & Driver`;
-    leadParagraph = `A new transport requisition (${safeBookingId}) has been submitted by ${safeCoordinator} (${safeDept}) for ${safeDate}. Please log in to the Transport Admin Portal to check available vehicles & drivers, assign a fleet unit, and approve or reject this request.`;
+    leadParagraph = `A new transport requisition (${safeBookingId}) has been submitted by ${safeCoordinator} (${safeDept}) for ${safeDate}. Please log in to the Transport Portal to select an available vehicle & driver and forward it to the Principal for approval.`;
     statusColor = '#D97706';
+  } else if (status === 'PENDING_PRINCIPAL') {
+    subject = `[Principal Approval Required] Vehicle Assigned (${vehicleDisplayName}) on ${bookingDate} [${bookingId}]`;
+    headline = `Vehicle Allocated — Awaiting Principal Approval`;
+    leadParagraph = `The Transport Manager has allocated <strong>${safeVehicleName}</strong> (Driver: <strong>${safeDriverInfo || 'Assigned'}</strong>) for requisition ${safeBookingId} requested by ${safeCoordinator} (${safeDept}). Please review and grant final Approval or Rejection in the Principal Queue.`;
+    statusColor = '#7C3AED';
   } else if (status === 'REJECTED') {
     subject = `Requisition Rejected: ${eventName} on ${bookingDate} [${bookingId}]`;
     headline = interpolateTemplate(emailConfig.rejectedHeadline, templateVars);
@@ -554,8 +590,24 @@ export async function sendBookingNotificationEmail(payload: BookingEmailPayload)
         <!-- Mess / Food Catering Requisition Box (Only when requested) -->
         ${safeFoodDetails ? `
         <div style="background-color: #fff7ed; border: 2px solid #fdba74; border-radius: 10px; padding: 14px 16px; margin-bottom: 22px; font-size: 13px; color: #9a3412;">
-          <strong style="display: block; margin-bottom: 4px; font-size: 12px; text-transform: uppercase; letter-spacing: 0.4px; color: #c2410c;">🍽️ Mess / Food &amp; Catering Requisition (Mess Manager Copy):</strong>
+          <strong style="display: block; margin-bottom: 4px; font-size: 12px; text-transform: uppercase; letter-spacing: 0.4px; color: #c2410c;">🍽️ Mess / Food &amp; Catering Requisition (Food Manager SMS + Copy):</strong>
           <span style="white-space: pre-wrap; line-height: 1.5; font-weight: 600;">${safeFoodDetails}</span>
+        </div>
+        ` : ''}
+
+        <!-- Store / Logistics Requisition Box (Only when requested) -->
+        ${safeStoreDetails ? `
+        <div style="background-color: #f5f3ff; border: 2px solid #c4b5fd; border-radius: 10px; padding: 14px 16px; margin-bottom: 22px; font-size: 13px; color: #5b21b6;">
+          <strong style="display: block; margin-bottom: 4px; font-size: 12px; text-transform: uppercase; letter-spacing: 0.4px; color: #6d28d9;">📦 Store / Logistics Requisition (Store Manager Copy):</strong>
+          <span style="white-space: pre-wrap; line-height: 1.5; font-weight: 600;">${safeStoreDetails}</span>
+        </div>
+        ` : ''}
+
+        ${status === 'PENDING_PRINCIPAL' ? `
+        <div style="text-align: center; margin: 22px 0;">
+          <a href="${escapeHtml(principalReviewUrl)}" style="display: inline-block; padding: 12px 26px; background-color: #6d28d9; color: #ffffff; text-decoration: none; font-weight: 700; font-size: 13px; border-radius: 10px;">
+            Open Principal Approval Queue (Approve / Reject) →
+          </a>
         </div>
         ` : ''}
 

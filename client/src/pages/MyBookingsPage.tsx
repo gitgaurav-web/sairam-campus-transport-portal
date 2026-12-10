@@ -191,6 +191,22 @@ export const MyBookingsPage: React.FC = () => {
         doc.setTextColor(15, 23, 42);
       }
 
+      if (selectedBooking.storeRequired && selectedBooking.storeDetails) {
+        y += 6;
+        doc.setFont('helvetica', 'bold');
+        doc.setFontSize(9.5);
+        doc.setTextColor(67, 56, 202);
+        doc.text('STORE / LOGISTICS REQUISITION:', 20, y);
+        y += 5;
+        doc.setFont('helvetica', 'normal');
+        doc.setFontSize(8);
+        doc.setTextColor(49, 46, 129);
+        const storeLines = doc.splitTextToSize(selectedBooking.storeDetails, 166);
+        doc.text(storeLines, 22, y);
+        y += storeLines.length * 4.2;
+        doc.setTextColor(15, 23, 42);
+      }
+
       y += 10;
       doc.setFont('helvetica', 'bold');
       doc.setFontSize(10);
@@ -428,6 +444,12 @@ export const MyBookingsPage: React.FC = () => {
                     <div className="p-3 rounded-xl bg-amber-50 dark:bg-amber-950/40 border border-amber-200 dark:border-amber-900 text-amber-900 dark:text-amber-200 text-[11px] mt-2">
                       <span className="font-bold block">🍽️ Mess / Food Catering Copy:</span>
                       <span className="whitespace-pre-wrap">{selectedBooking.foodDetails}</span>
+                    </div>
+                  )}
+                  {selectedBooking.storeRequired && selectedBooking.storeDetails && (
+                    <div className="p-3 rounded-xl bg-indigo-50 dark:bg-indigo-950/40 border border-indigo-200 dark:border-indigo-900 text-indigo-900 dark:text-indigo-200 text-[11px] mt-2">
+                      <span className="font-bold block">🏬 Store / Logistics Requisition:</span>
+                      <span className="whitespace-pre-wrap">{selectedBooking.storeDetails}</span>
                     </div>
                   )}
                   {selectedBooking.rejectionReason && selectedBooking.status === 'REJECTED' && (
