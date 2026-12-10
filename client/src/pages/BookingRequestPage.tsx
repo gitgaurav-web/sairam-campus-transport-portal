@@ -392,10 +392,16 @@ export const BookingRequestPage: React.FC = () => {
 
         <div className="flex flex-wrap justify-center gap-3 pt-4">
           <button
-            onClick={() => navigate('/user/bookings')}
+            onClick={() => navigate(`/track-status?booking=${encodeURIComponent(successBookingId)}`)}
             className="px-6 py-3 rounded-xl bg-blue-600 hover:bg-blue-700 text-white font-bold text-xs shadow-md transition"
           >
-            Track My Requisitions
+            Track Live Approval Status
+          </button>
+          <button
+            onClick={() => navigate('/user/bookings')}
+            className="px-6 py-3 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-800 dark:text-white font-bold text-xs transition"
+          >
+            My Vehicle Requisitions
           </button>
           <button
             onClick={() => {

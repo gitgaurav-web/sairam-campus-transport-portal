@@ -151,6 +151,9 @@ export interface Booking {
   rejectionReason?: string;
   approvedById?: string;
   approvedAt?: string;
+  allocatedById?: string | null;
+  allocatedAt?: string | null;
+  rejectedAt?: string | null;
   odometerStart?: number;
   odometerEnd?: number;
   createdAt: string;

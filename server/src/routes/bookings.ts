@@ -523,6 +523,58 @@ router.get(['/user', '/my-bookings'], authenticate, async (req: AuthRequest, res
   }
 });
 
+// GET /api/bookings/track/:bookingId - Track detailed approval stage timeline for a requisition
+router.get('/track/:bookingId', authenticate, async (req: AuthRequest, res: Response): Promise<void> => {
+  try {
+    const queryId = String(req.params.bookingId || '').trim();
+    if (!queryId) {
+      res.status(400).json({ error: 'Please enter a valid Booking Voucher ID.' });
+      return;
+    }
+
+    const booking = await prisma.booking.findFirst({
+      where: {
+        OR: [
+          { bookingId: queryId.toUpperCase() },
+          { bookingId: queryId },
+          { id: queryId },
+        ],
+      },
+      include: {
+        vehicle: true,
+        department: true,
+        user: { select: { id: true, name: true, email: true, role: true } },
+      },
+    });
+
+    if (!booking) {
+      res.status(404).json({ error: `No booking requisition found with ID "${queryId}".` });
+      return;
+    }
+
+    const isPriv = ['ADMIN', 'SUPER_ADMIN', 'PRINCIPAL'].includes(req.user!.role);
+    if (!isPriv && booking.userId !== req.user!.id) {
+      res.status(403).json({ error: 'Access denied. You can only track your own vehicle requisitions.' });
+      return;
+    }
+
+    res.json({
+      ...booking,
+      hall: booking.vehicle,
+      hallId: booking.vehicleId,
+      tripTitle: booking.eventName,
+      tripPurpose: booking.purpose,
+      startDate: booking.bookingDate,
+      departureTime: booking.startTime,
+      returnTime: booking.endTime,
+      coordinatorPhone: booking.contactNumber,
+      specialRequirements: JSON.parse(booking.specialRequirements || '[]'),
+    });
+  } catch (error) {
+    res.status(500).json({ error: 'Failed to fetch booking status.' });
+  }
+});
+
 // GET /api/bookings - Transport Manager & Principal list with search and filters
 router.get('/', authenticate, requireRole('ADMIN', 'SUPER_ADMIN', 'PRINCIPAL'), async (req: AuthRequest, res: Response): Promise<void> => {
   try {

@@ -18,6 +18,7 @@ import {
   Home,
   FileText,
   Bus,
+  CheckCircle2,
 } from 'lucide-react';
 import { useAuth } from '../contexts/AuthContext';
 import { useTheme } from '../contexts/ThemeContext';
@@ -162,6 +163,7 @@ export const Navbar: React.FC = () => {
   const navLinks = [
     { label: 'Home', path: '/', icon: Home },
     { label: 'Bus Routes', path: '/routes', icon: Compass },
+    { label: 'Track Status', path: '/track-status', icon: CheckCircle2 },
     ...(isAdmin
       ? [
           { label: 'Fleet', path: '/vehicles', icon: Bus },

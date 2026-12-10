@@ -20,6 +20,7 @@ const LoginPage = lazy(() => import('./pages/LoginPage').then((m) => ({ default:
 const HowItWorksPage = lazy(() => import('./pages/HowItWorksPage').then((m) => ({ default: m.HowItWorksPage })));
 const MyBookingsPage = lazy(() => import('./pages/MyBookingsPage').then((m) => ({ default: m.MyBookingsPage })));
 const CampusRoutesPage = lazy(() => import('./pages/CampusRoutesPage').then((m) => ({ default: m.CampusRoutesPage })));
+const TrackStatusPage = lazy(() => import('./pages/TrackStatusPage').then((m) => ({ default: m.TrackStatusPage })));
 
 // Lazy load admin layout and pages
 const AdminLayout = lazy(() => import('./layouts/AdminLayout').then((m) => ({ default: m.AdminLayout })));
@@ -71,6 +72,14 @@ export function App() {
                       element={
                         <ProtectedRoute>
                           <CampusRoutesPage />
+                        </ProtectedRoute>
+                      }
+                    />
+                    <Route
+                      path="/track-status"
+                      element={
+                        <ProtectedRoute>
+                          <TrackStatusPage />
                         </ProtectedRoute>
                       }
                     />

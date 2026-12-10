@@ -466,7 +466,7 @@ export const MyBookingsPage: React.FC = () => {
                   )}
                 </div>
 
-                <div className="pt-2">
+                <div className="pt-2 space-y-2">
                   <button
                     onClick={downloadGatePassPdf}
                     disabled={downloadingPdf}
@@ -475,6 +475,12 @@ export const MyBookingsPage: React.FC = () => {
                     <Download className="w-4 h-4" />
                     <span>{downloadingPdf ? 'Generating PDF...' : 'Download Gate Pass & Trip Sheet'}</span>
                   </button>
+                  <Link
+                    to={`/track-status?booking=${encodeURIComponent(selectedBooking.bookingId)}`}
+                    className="w-full py-2.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 hover:bg-slate-100 dark:hover:bg-slate-700 text-slate-800 dark:text-slate-100 font-bold text-xs transition flex items-center justify-center gap-2"
+                  >
+                    <span>View Live Stage-by-Stage Tracker ➔</span>
+                  </Link>
                 </div>
               </div>
             ) : (
