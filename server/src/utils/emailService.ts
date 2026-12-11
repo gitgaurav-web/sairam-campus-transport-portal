@@ -82,6 +82,7 @@ export async function deliverOutboundEmail(opts: {
       ? `Sri Sairam Transport Desk <${process.env.BREVO_SENDER_EMAIL.trim()}>`
       : 'Sri Sairam Transport Desk <transport@sairamce.edu.in>');
 
+  let brevoError: string | undefined;
   const brevoKey = process.env.BREVO_API_KEY?.trim();
   if (brevoKey) {
     try {
@@ -126,9 +127,11 @@ export async function deliverOutboundEmail(opts: {
         return { delivered: true, channel: 'BREVO' };
       } else {
         const errBody = await resp.text().catch(() => '');
+        brevoError = `Brevo HTTP ${resp.status}${errBody ? `: ${errBody.slice(0, 140)}` : ''}`;
         console.warn(`[EmailService:BREVO] Non-OK (${resp.status}): ${errBody}`);
       }
-    } catch (brevoErr) {
+    } catch (brevoErr: any) {
+      brevoError = brevoErr?.message || 'Brevo network request failed';
       console.warn('[EmailService:BREVO] Request failed, trying SMTP fallback:', brevoErr);
     }
   }
@@ -150,6 +153,14 @@ export async function deliverOutboundEmail(opts: {
       console.error(`[EmailService:SMTP] Failed sending to [${opts.to}]:`, smtpErr);
       return { delivered: false, channel: 'SMTP', error: smtpErr?.message || 'SMTP delivery failed' };
     }
+  }
+
+  if (process.env.NODE_ENV === 'production') {
+    const prodErr =
+      brevoError ||
+      'No email transport configured on server. Add BREVO_API_KEY + BREVO_SENDER_EMAIL or SMTP credentials in Render Environment.';
+    console.error(`[EmailService:PRODUCTION_UNCONFIGURED] Failed to deliver "${opts.subject}" to [${opts.to}]: ${prodErr}`);
+    return { delivered: false, channel: brevoKey ? 'BREVO' : 'SIMULATED', error: prodErr };
   }
 
   console.log(`[EmailService:SIMULATED] To: ${opts.to} | Subject: ${opts.subject}`);
@@ -874,14 +885,21 @@ export async function sendUrgentReminderEmail(payload: UrgentReminderEmailPayloa
 export async function sendAccountOtpEmail(opts: {
   to: string;
   otpCode: string;
-  purpose: 'FORGOT_PASSWORD' | 'CHANGE_EMAIL';
+  purpose: 'FORGOT_PASSWORD' | 'CHANGE_EMAIL' | 'LOGIN_OTP';
   recipientName?: string;
 }): Promise<{ delivered: boolean; channel: 'BREVO' | 'SMTP' | 'SIMULATED'; error?: string }> {
-  const isReset = opts.purpose === 'FORGOT_PASSWORD';
-  const title = isReset ? 'Password Reset Verification OTP' : 'New Email Verification OTP';
-  const desc = isReset
-    ? 'Use this 6-digit verification code to reset your Sri Sairam Campus Transport Portal password.'
-    : 'Use this 6-digit verification code to confirm and switch your portal login email address.';
+  const title =
+    opts.purpose === 'FORGOT_PASSWORD'
+      ? 'Password Reset Verification OTP'
+      : opts.purpose === 'LOGIN_OTP'
+      ? 'One-Time Portal Sign-In OTP'
+      : 'New Email Verification OTP';
+  const desc =
+    opts.purpose === 'FORGOT_PASSWORD'
+      ? 'Use this 6-digit verification code to reset your Sri Sairam Campus Transport Portal password.'
+      : opts.purpose === 'LOGIN_OTP'
+      ? 'Use this 6-digit verification code to sign in to your Sri Sairam Campus Transport Portal account.'
+      : 'Use this 6-digit verification code to confirm and switch your portal login email address.';
 
   const html = `
     <div style="font-family: 'Segoe UI', Arial, sans-serif; max-width: 520px; margin: 0 auto; border: 1px solid #cbd5e1; border-radius: 14px; overflow: hidden; background: #ffffff; color: #0f172a;">

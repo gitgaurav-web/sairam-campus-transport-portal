@@ -6,7 +6,7 @@ import { prisma } from '../prisma';
 import { authenticate, AuthRequest } from '../middleware/auth';
 import { logActivity } from '../utils/helpers';
 import { getJwtSecret } from '../utils/jwt';
-import { authRateLimiter, apiMutationRateLimiter } from '../middleware/rateLimiter';
+import { authRateLimiter, apiMutationRateLimiter, otpRequestRateLimiter } from '../middleware/rateLimiter';
 import { validateAllowedEmail } from '../utils/emailDomainPolicy';
 import { sendAccountOtpEmail } from '../utils/emailService';
 
@@ -527,7 +527,7 @@ router.post('/change-password', authenticate, apiMutationRateLimiter, async (req
 });
 
 // POST /api/auth/forgot-password/send-otp - Send free 6-digit Email OTP for password recovery
-router.post('/forgot-password/send-otp', authRateLimiter, async (req: Request, res: Response): Promise<void> => {
+router.post('/forgot-password/send-otp', otpRequestRateLimiter, async (req: Request, res: Response): Promise<void> => {
   try {
     const rawEmail = String(req.body?.email || '').trim().toLowerCase();
     const domainSetting = await prisma.systemSetting.findUnique({ where: { key: 'allowedEmailDomain' } });
@@ -564,7 +564,11 @@ router.post('/forgot-password/send-otp', authRateLimiter, async (req: Request, r
     });
 
     if (!mailRes.delivered) {
-      res.status(500).json({ error: 'Unable to send OTP email right now. Please contact Master Admin for instant reset.' });
+      res.status(503).json({
+        error:
+          mailRes.error ||
+          'Unable to deliver OTP email right now. Ensure BREVO_API_KEY + BREVO_SENDER_EMAIL or SMTP settings are configured.',
+      });
       return;
     }
 
@@ -638,7 +642,7 @@ router.post('/forgot-password/reset', authRateLimiter, async (req: Request, res:
 });
 
 // POST /api/auth/change-email/send-otp - Send OTP to NEW email address (requires currentPassword)
-router.post('/change-email/send-otp', authenticate, apiMutationRateLimiter, async (req: AuthRequest, res: Response): Promise<void> => {
+router.post('/change-email/send-otp', authenticate, otpRequestRateLimiter, async (req: AuthRequest, res: Response): Promise<void> => {
   try {
     const rawNewEmail = String(req.body?.newEmail || '').trim().toLowerCase();
     const currentPassword = String(req.body?.currentPassword || '');
@@ -699,7 +703,11 @@ router.post('/change-email/send-otp', authenticate, apiMutationRateLimiter, asyn
     });
 
     if (!mailRes.delivered) {
-      res.status(500).json({ error: 'Failed to deliver verification OTP to the new email address.' });
+      res.status(503).json({
+        error:
+          mailRes.error ||
+          'Failed to deliver verification OTP to the new email address. Check server email configuration.',
+      });
       return;
     }
 
@@ -781,6 +789,130 @@ router.post('/change-email/verify', authenticate, apiMutationRateLimiter, async 
     });
   } catch (error) {
     res.status(500).json({ error: 'Failed to update login email.' });
+  }
+});
+
+// POST /api/auth/login-otp/send - Request an on-demand 6-digit sign-in OTP anytime
+router.post('/login-otp/send', otpRequestRateLimiter, async (req: Request, res: Response): Promise<void> => {
+  try {
+    const rawEmail = String(req.body?.email || '').trim().toLowerCase();
+    const domainSetting = await prisma.systemSetting.findUnique({ where: { key: 'allowedEmailDomain' } });
+    const domainCheck = validateAllowedEmail(rawEmail, domainSetting?.value);
+    if (!domainCheck.valid) {
+      res.status(400).json({ error: domainCheck.error });
+      return;
+    }
+
+    const user = await prisma.user.findUnique({ where: { email: domainCheck.normalizedEmail } });
+    if (!user || user.status !== 'ACTIVE') {
+      res.status(404).json({ error: 'No active portal account found for this email address.' });
+      return;
+    }
+
+    const otpCode = String(crypto.randomInt(100000, 999999));
+    const otpHash = await bcrypt.hash(otpCode, 8);
+    const expiresAt = new Date(Date.now() + 10 * 60 * 1000);
+
+    await prisma.accountOtp.updateMany({
+      where: { email: user.email, purpose: 'LOGIN_OTP', usedAt: null },
+      data: { usedAt: new Date() },
+    });
+
+    await prisma.accountOtp.create({
+      data: { email: user.email, userId: user.id, purpose: 'LOGIN_OTP', otpHash, expiresAt },
+    });
+
+    const mailRes = await sendAccountOtpEmail({
+      to: user.email,
+      otpCode,
+      purpose: 'LOGIN_OTP',
+      recipientName: user.name,
+    });
+
+    if (!mailRes.delivered) {
+      res.status(503).json({
+        error:
+          mailRes.error ||
+          'Unable to send login OTP email. Add BREVO_API_KEY + BREVO_SENDER_EMAIL or SMTP credentials on server.',
+      });
+      return;
+    }
+
+    await logActivity(user.id, 'LOGIN_OTP_SENT', 'USER', user.id, `One-time login OTP sent via ${mailRes.channel} to ${user.email}.`);
+
+    res.json({
+      message: `6-digit sign-in OTP sent to ${user.email} (valid 10 minutes).`,
+      ...(process.env.NODE_ENV !== 'production' && mailRes.channel === 'SIMULATED' ? { simulatedOtpPreview: otpCode } : {}),
+    });
+  } catch (error) {
+    res.status(500).json({ error: 'Failed to generate sign-in OTP.' });
+  }
+});
+
+// POST /api/auth/login-otp/verify - Verify 6-digit Email OTP and sign user in
+router.post('/login-otp/verify', authRateLimiter, async (req: Request, res: Response): Promise<void> => {
+  try {
+    const cleanEmail = String(req.body?.email || '').trim().toLowerCase();
+    const otp = String(req.body?.otp || '').trim();
+
+    if (!cleanEmail || !otp) {
+      res.status(400).json({ error: 'Email and 6-digit OTP are required.' });
+      return;
+    }
+
+    const otpRecord = await prisma.accountOtp.findFirst({
+      where: { email: cleanEmail, purpose: 'LOGIN_OTP', usedAt: null },
+      orderBy: { createdAt: 'desc' },
+    });
+
+    if (!otpRecord || otpRecord.expiresAt < new Date()) {
+      res.status(400).json({ error: 'OTP has expired or does not exist. Click Resend OTP for a fresh code.' });
+      return;
+    }
+    if (otpRecord.attempts >= 5) {
+      res.status(429).json({ error: 'Too many invalid OTP attempts. Please click Resend OTP for a fresh code.' });
+      return;
+    }
+
+    const ok = await bcrypt.compare(otp, otpRecord.otpHash);
+    if (!ok) {
+      await prisma.accountOtp.update({ where: { id: otpRecord.id }, data: { attempts: { increment: 1 } } });
+      res.status(400).json({ error: 'Invalid OTP code. Please check your inbox and try again.' });
+      return;
+    }
+
+    const user = await prisma.user.findUnique({
+      where: { email: cleanEmail },
+      include: { department: true },
+    });
+    if (!user || user.status !== 'ACTIVE') {
+      res.status(403).json({ error: 'Account is not active.' });
+      return;
+    }
+
+    await prisma.accountOtp.update({ where: { id: otpRecord.id }, data: { usedAt: new Date() } });
+
+    const token = jwt.sign(
+      { id: user.id, email: user.email, role: user.role, name: user.name },
+      getJwtSecret(),
+      { expiresIn: '7d' }
+    );
+
+    await logActivity(user.id, 'LOGIN_OTP', 'USER', user.id, `User ${user.name} signed in via verified Email OTP.`);
+
+    res.json({
+      token,
+      user: {
+        id: user.id,
+        name: user.name,
+        email: user.email,
+        role: user.role,
+        department: user.department?.name,
+        phone: user.phone,
+      },
+    });
+  } catch (error) {
+    res.status(500).json({ error: 'Failed to verify sign-in OTP.' });
   }
 });
 

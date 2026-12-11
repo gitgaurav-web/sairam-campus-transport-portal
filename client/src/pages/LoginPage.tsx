@@ -20,7 +20,7 @@ import {
 } from 'lucide-react';
 
 export const LoginPage: React.FC = () => {
-  const { user, login, loginWithGoogle, loginDemo } = useAuth();
+  const { user, login, loginWithGoogle, loginDemo, updateSessionUser } = useAuth();
   const { settings } = useSettings();
   const navigate = useNavigate();
   const [searchParams] = useSearchParams();
@@ -41,6 +41,66 @@ export const LoginPage: React.FC = () => {
   const [demoLoginEnabled, setDemoLoginEnabled] = useState(true);
   const [allowedDomains, setAllowedDomains] = useState<string[]>([...DEFAULT_ALLOWED_EMAIL_DOMAINS]);
 
+  // Login via Email OTP Modal State
+  const [loginOtpOpen, setLoginOtpOpen] = useState(false);
+  const [loginOtpStep, setLoginOtpStep] = useState<'EMAIL' | 'OTP'>('EMAIL');
+  const [loginOtpEmail, setLoginOtpEmail] = useState('');
+  const [loginOtpCode, setLoginOtpCode] = useState('');
+  const [loginOtpBusy, setLoginOtpBusy] = useState(false);
+  const [loginOtpMsg, setLoginOtpMsg] = useState<string | null>(null);
+  const [loginOtpErr, setLoginOtpErr] = useState<string | null>(null);
+
+  const requestLoginOtp = async (targetEmail?: string) => {
+    const cleanTarget = (targetEmail ?? loginOtpEmail).trim().toLowerCase();
+    setLoginOtpErr(null);
+    setLoginOtpMsg(null);
+    try {
+      setLoginOtpBusy(true);
+      const res = await apiRequest<{ message: string; simulatedOtpPreview?: string }>('/auth/login-otp/send', {
+        method: 'POST',
+        body: JSON.stringify({ email: cleanTarget }),
+      });
+      setLoginOtpMsg(
+        res.simulatedOtpPreview
+          ? `${res.message} (Dev OTP Preview: ${res.simulatedOtpPreview})`
+          : res.message
+      );
+      setLoginOtpStep('OTP');
+    } catch (err: any) {
+      setLoginOtpErr(err.message || 'Could not send sign-in OTP.');
+    } finally {
+      setLoginOtpBusy(false);
+    }
+  };
+
+  const handleSendLoginOtp = async (e: React.FormEvent) => {
+    e.preventDefault();
+    await requestLoginOtp();
+  };
+
+  const handleVerifyLoginOtp = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setLoginOtpErr(null);
+    setLoginOtpMsg(null);
+    try {
+      setLoginOtpBusy(true);
+      const res = await apiRequest<{ token: string; user: any }>('/auth/login-otp/verify', {
+        method: 'POST',
+        body: JSON.stringify({
+          email: loginOtpEmail.trim().toLowerCase(),
+          otp: loginOtpCode.trim(),
+        }),
+      });
+      updateSessionUser(res.token, res.user);
+      setLoginOtpOpen(false);
+      navigate(redirect);
+    } catch (err: any) {
+      setLoginOtpErr(err.message || 'Invalid or expired OTP.');
+    } finally {
+      setLoginOtpBusy(false);
+    }
+  };
+
   // Forgot Password (Email OTP) Modal State
   const [forgotOpen, setForgotOpen] = useState(false);
   const [forgotStep, setForgotStep] = useState<'EMAIL' | 'OTP'>('EMAIL');
@@ -51,15 +111,15 @@ export const LoginPage: React.FC = () => {
   const [forgotMsg, setForgotMsg] = useState<string | null>(null);
   const [forgotErr, setForgotErr] = useState<string | null>(null);
 
-  const handleSendForgotOtp = async (e: React.FormEvent) => {
-    e.preventDefault();
+  const requestForgotOtp = async (targetEmail?: string) => {
+    const cleanTarget = (targetEmail ?? forgotEmail).trim().toLowerCase();
     setForgotErr(null);
     setForgotMsg(null);
     try {
       setForgotBusy(true);
       const res = await apiRequest<{ message: string; simulatedOtpPreview?: string }>('/auth/forgot-password/send-otp', {
         method: 'POST',
-        body: JSON.stringify({ email: forgotEmail.trim().toLowerCase() }),
+        body: JSON.stringify({ email: cleanTarget }),
       });
       setForgotMsg(
         res.simulatedOtpPreview
@@ -72,6 +132,11 @@ export const LoginPage: React.FC = () => {
     } finally {
       setForgotBusy(false);
     }
+  };
+
+  const handleSendForgotOtp = async (e: React.FormEvent) => {
+    e.preventDefault();
+    await requestForgotOtp();
   };
 
   const handleResetPasswordOtp = async (e: React.FormEvent) => {
@@ -465,6 +530,22 @@ export const LoginPage: React.FC = () => {
               <span>{loading ? 'Verifying Access...' : 'Sign In with Password'}</span>
               <ArrowRight className="w-4 h-4" />
             </button>
+
+            <button
+              type="button"
+              onClick={() => {
+                setLoginOtpEmail(email.trim().toLowerCase());
+                setLoginOtpCode('');
+                setLoginOtpStep('EMAIL');
+                setLoginOtpErr(null);
+                setLoginOtpMsg(null);
+                setLoginOtpOpen(true);
+              }}
+              className="w-full py-2.5 px-4 rounded-xl border border-blue-500/40 bg-blue-950/30 hover:bg-blue-900/40 text-blue-300 font-semibold text-xs transition flex items-center justify-center gap-2 cursor-pointer"
+            >
+              <Mail className="w-3.5 h-3.5" />
+              <span>Sign In with Email OTP (Instant 6-Digit Code)</span>
+            </button>
           </form>
 
           {/* Divider */}
@@ -637,6 +718,17 @@ export const LoginPage: React.FC = () => {
                     className="w-full px-3.5 py-2.5 rounded-xl border border-slate-700 bg-[#131E32] text-xs text-white"
                   />
                 </div>
+                <div className="flex items-center justify-between pt-0.5">
+                  <span className="text-[11px] text-slate-400">Didn&apos;t receive code?</span>
+                  <button
+                    type="button"
+                    disabled={forgotBusy}
+                    onClick={() => requestForgotOtp(forgotEmail)}
+                    className="text-[11px] font-bold text-blue-400 hover:text-blue-300 hover:underline disabled:opacity-50 cursor-pointer"
+                  >
+                    {forgotBusy ? 'Sending...' : 'Resend OTP'}
+                  </button>
+                </div>
                 <div className="flex gap-2">
                   <button
                     type="button"
@@ -651,6 +743,102 @@ export const LoginPage: React.FC = () => {
                     className="flex-1 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 disabled:opacity-50 text-xs font-bold cursor-pointer"
                   >
                     {forgotBusy ? 'Verifying...' : 'Verify OTP & Reset Password'}
+                  </button>
+                </div>
+              </form>
+            )}
+          </div>
+        </div>
+      )}
+
+      {/* Login via On-Demand Email OTP Modal */}
+      {loginOtpOpen && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-950/75 backdrop-blur-sm">
+          <div className="w-full max-w-md rounded-2xl border border-slate-800 bg-[#0D1628] p-6 space-y-4 shadow-2xl text-white">
+            <div className="flex items-center justify-between">
+              <h3 className="text-base font-bold">Sign In with Email OTP</h3>
+              <button
+                type="button"
+                onClick={() => setLoginOtpOpen(false)}
+                className="text-xs text-slate-400 hover:text-white cursor-pointer"
+              >
+                Close ✕
+              </button>
+            </div>
+
+            {loginOtpErr && (
+              <div className="p-2.5 rounded-xl bg-rose-950/60 border border-rose-800/70 text-xs text-rose-200">
+                {loginOtpErr}
+              </div>
+            )}
+            {loginOtpMsg && (
+              <div className="p-2.5 rounded-xl bg-emerald-950/60 border border-emerald-800/70 text-xs text-emerald-200">
+                {loginOtpMsg}
+              </div>
+            )}
+
+            {loginOtpStep === 'EMAIL' ? (
+              <form onSubmit={handleSendLoginOtp} className="space-y-3">
+                <p className="text-xs text-slate-400">
+                  Enter your registered email ({allowedDomains.map((d) => `@${d}`).join(' / ')}) to get a 6-digit login OTP anytime.
+                </p>
+                <input
+                  type="email"
+                  required
+                  value={loginOtpEmail}
+                  onChange={(e) => setLoginOtpEmail(e.target.value)}
+                  placeholder="your.name@sairamce.edu.in"
+                  className="w-full px-3.5 py-2.5 rounded-xl border border-slate-700 bg-[#131E32] text-xs text-white"
+                />
+                <button
+                  type="submit"
+                  disabled={loginOtpBusy}
+                  className="w-full py-2.5 rounded-xl bg-blue-600 hover:bg-blue-700 disabled:opacity-50 text-xs font-bold cursor-pointer"
+                >
+                  {loginOtpBusy ? 'Sending OTP...' : 'Send 6-Digit Login OTP'}
+                </button>
+              </form>
+            ) : (
+              <form onSubmit={handleVerifyLoginOtp} className="space-y-3">
+                <div>
+                  <label className="block text-[11px] font-semibold text-slate-300 mb-1">
+                    6-Digit OTP sent to {loginOtpEmail}
+                  </label>
+                  <input
+                    type="text"
+                    required
+                    maxLength={6}
+                    value={loginOtpCode}
+                    onChange={(e) => setLoginOtpCode(e.target.value)}
+                    placeholder="123456"
+                    className="w-full px-3.5 py-2.5 rounded-xl border border-slate-700 bg-[#131E32] text-xs font-mono tracking-widest text-white"
+                  />
+                </div>
+                <div className="flex items-center justify-between pt-0.5">
+                  <span className="text-[11px] text-slate-400">Need a fresh OTP?</span>
+                  <button
+                    type="button"
+                    disabled={loginOtpBusy}
+                    onClick={() => requestLoginOtp(loginOtpEmail)}
+                    className="text-[11px] font-bold text-blue-400 hover:text-blue-300 hover:underline disabled:opacity-50 cursor-pointer"
+                  >
+                    {loginOtpBusy ? 'Sending...' : 'Resend OTP'}
+                  </button>
+                </div>
+                <div className="flex gap-2">
+                  <button
+                    type="button"
+                    onClick={() => setLoginOtpStep('EMAIL')}
+                    className="px-4 py-2.5 rounded-xl border border-slate-700 text-xs font-semibold cursor-pointer"
+                  >
+                    Change Email
+                  </button>
+                  <button
+                    type="submit"
+                    disabled={loginOtpBusy}
+                    className="flex-1 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 disabled:opacity-50 text-xs font-bold cursor-pointer"
+                  >
+                    {loginOtpBusy ? 'Signing In...' : 'Verify OTP & Sign In'}
                   </button>
                 </div>
               </form>

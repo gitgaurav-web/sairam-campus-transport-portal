@@ -92,8 +92,7 @@ export const Navbar: React.FC = () => {
     }
   };
 
-  const handleSendChangeEmailOtp = async (e: React.FormEvent) => {
-    e.preventDefault();
+  const requestChangeEmailOtp = async () => {
     setSecErr(null);
     setSecMsg(null);
     try {
@@ -113,6 +112,11 @@ export const Navbar: React.FC = () => {
     } finally {
       setSecBusy(false);
     }
+  };
+
+  const handleSendChangeEmailOtp = async (e: React.FormEvent) => {
+    e.preventDefault();
+    await requestChangeEmailOtp();
   };
 
   const handleVerifyChangeEmailOtp = async (e: React.FormEvent) => {
@@ -828,6 +832,17 @@ export const Navbar: React.FC = () => {
                     placeholder="123456"
                     className="w-full px-3 py-2 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 font-mono tracking-widest"
                   />
+                </div>
+                <div className="flex items-center justify-between pt-0.5">
+                  <span className="text-[11px] text-slate-500">Didn&apos;t receive code?</span>
+                  <button
+                    type="button"
+                    disabled={secBusy}
+                    onClick={requestChangeEmailOtp}
+                    className="text-[11px] font-bold text-blue-600 hover:underline disabled:opacity-50 cursor-pointer"
+                  >
+                    {secBusy ? 'Sending...' : 'Resend OTP'}
+                  </button>
                 </div>
                 <div className="flex gap-2">
                   <button

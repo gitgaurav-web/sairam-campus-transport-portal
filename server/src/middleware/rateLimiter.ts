@@ -11,6 +11,17 @@ export const authRateLimiter = rateLimit({
   },
 });
 
+// Generous dedicated limiter for on-demand OTP send & resend requests
+export const otpRequestRateLimiter = rateLimit({
+  windowMs: 60 * 1000, // 1 minute rolling window (never blocks user for 15 minutes)
+  max: 12,
+  standardHeaders: true,
+  legacyHeaders: false,
+  message: {
+    error: 'Too many OTP requests in a short burst. Please wait a few seconds and click Resend OTP.',
+  },
+});
+
 // General API rate limiter for write operations if needed
 export const apiMutationRateLimiter = rateLimit({
   windowMs: 60 * 1000, // 1 minute window
