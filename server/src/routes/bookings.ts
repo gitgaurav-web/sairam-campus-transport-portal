@@ -978,7 +978,7 @@ router.patch('/:id/approve', authenticate, requireRole('PRINCIPAL'), apiMutation
         createNotification(
           tm.id,
           `Principal Approved: ${updated.bookingId}`,
-          `Principal approved trip ${updated.bookingId} (${assignedVehicleName} • ${updated.bookingDate}). Official Gate Pass PDF emailed to Transport Manager, Requester, Principal & IQAC.`,
+          `Principal approved trip ${updated.bookingId} (${assignedVehicleName} • ${updated.bookingDate}). Official Gate Pass PDF emailed to Transport Manager, Requester, Principal, COO & IQAC.`,
           'SUCCESS'
         )
       )
@@ -1094,7 +1094,7 @@ router.patch('/:id/approve', authenticate, requireRole('PRINCIPAL'), apiMutation
       specialRequirements: JSON.parse(updated.specialRequirements || '[]'),
       driverDispatchResult,
       foodSmsDispatchResult,
-      message: `Principal Approved! PDF Gate Pass sent to Requester, Transport Manager, Principal, IQAC${extraCopies.length ? ' & ' + extraCopies.join(' & ') : ''}.`,
+      message: `Principal Approved! PDF Gate Pass sent to Requester, Transport Manager, Principal, COO, IQAC${extraCopies.length ? ' & ' + extraCopies.join(' & ') : ''}.`,
     });
   } catch (error: any) {
     if (error.message && error.message.startsWith('BAD_REQUEST:')) {

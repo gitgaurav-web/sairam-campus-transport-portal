@@ -754,7 +754,7 @@ export const AdminPendingPage: React.FC = () => {
               <div>
                 <strong>Final Approval Dispatch:</strong> Identical Gate Pass PDF + confirmation email goes to{' '}
                 <strong>{selectedBooking.coordinatorName || selectedBooking.requestedBy}</strong>,{' '}
-                <strong>Transport Manager</strong>, <strong>Principal</strong>, and <strong>IQAC</strong>
+                <strong>Transport Manager</strong>, <strong>Principal</strong>, <strong>COO</strong>, and <strong>IQAC</strong>
                 {selectedBooking.foodRequired && selectedBooking.foodDetails ? (
                   <>, plus <strong>Food Manager SMS + Copy</strong></>
                 ) : null}

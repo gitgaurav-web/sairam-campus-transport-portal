@@ -8,6 +8,7 @@ import { validateAllowedEmail } from '../utils/emailDomainPolicy';
 const RECIPIENT_EMAIL_LABELS: Record<string, string> = {
   transportManagerEmail: 'Transport Manager Alert Email',
   principalNotificationEmail: 'Principal Approval Copy Email',
+  cooNotificationEmail: 'COO Approval Copy Email',
   messManagerNotificationEmail: 'Mess / Food Manager Email',
   storeNotificationEmail: 'Store Manager Email',
   iqacNotificationEmail: 'IQAC Archive Email',
@@ -70,6 +71,7 @@ export const ALLOWED_SETTING_KEYS = new Set([
   'customEquipmentCatalog',
   'transportManagerEmail',
   'principalNotificationEmail',
+  'cooNotificationEmail',
   'messManagerNotificationEmail',
   'messManagerPhone',
   'iqacNotificationEmail',
@@ -102,6 +104,7 @@ router.get('/', async (_req: Request, res: Response): Promise<void> => {
       customEquipmentCatalog: '',
       transportManagerEmail: 'estate.admin@sairamce.edu.in',
       principalNotificationEmail: 'principal@sairamce.edu.in',
+      cooNotificationEmail: 'coo@sairamce.edu.in',
       messManagerNotificationEmail: 'mess@sairamce.edu.in',
       messManagerPhone: '',
       iqacNotificationEmail: 'iqac@sairamce.edu.in',

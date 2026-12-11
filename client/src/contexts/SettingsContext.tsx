@@ -22,6 +22,7 @@ export interface SystemSettings {
   transportOfficerEmail?: string;
   transportManagerEmail?: string;
   principalNotificationEmail?: string;
+  cooNotificationEmail?: string;
   messManagerNotificationEmail?: string;
   messManagerPhone?: string;
   iqacNotificationEmail?: string;
@@ -130,6 +131,7 @@ const defaultSettings: SystemSettings = {
   transportOfficerEmail: 'transport@sairamce.edu.in',
   transportManagerEmail: 'estate.admin@sairamce.edu.in',
   principalNotificationEmail: 'principal@sairamce.edu.in',
+  cooNotificationEmail: 'coo@sairamce.edu.in',
   messManagerNotificationEmail: 'mess@sairamce.edu.in',
   messManagerPhone: '9840112233',
   iqacNotificationEmail: 'iqac@sairamce.edu.in',

@@ -153,14 +153,16 @@ async function isEmailNotificationsEnabled(): Promise<boolean> {
 async function getDesignatedNotificationEmails(): Promise<{
   transportManagerEmail: string;
   principalEmail: string;
+  cooEmail: string;
   messManagerEmail: string;
   iqacEmail: string;
   storeEmail: string;
 }> {
   try {
-    const [tmSetting, principalSetting, messSetting, iqacSetting, storeSetting] = await Promise.all([
+    const [tmSetting, principalSetting, cooSetting, messSetting, iqacSetting, storeSetting] = await Promise.all([
       prisma.systemSetting.findUnique({ where: { key: 'transportManagerEmail' } }),
       prisma.systemSetting.findUnique({ where: { key: 'principalNotificationEmail' } }),
+      prisma.systemSetting.findUnique({ where: { key: 'cooNotificationEmail' } }),
       prisma.systemSetting.findUnique({ where: { key: 'messManagerNotificationEmail' } }),
       prisma.systemSetting.findUnique({ where: { key: 'iqacNotificationEmail' } }),
       prisma.systemSetting.findUnique({ where: { key: 'storeNotificationEmail' } }),
@@ -169,6 +171,7 @@ async function getDesignatedNotificationEmails(): Promise<{
     return {
       transportManagerEmail: tmSetting?.value?.trim() || 'estate.admin@sairamce.edu.in',
       principalEmail: principalSetting?.value?.trim() || 'principal@sairamce.edu.in',
+      cooEmail: cooSetting?.value?.trim() || 'coo@sairamce.edu.in',
       messManagerEmail: messSetting?.value?.trim() || 'mess@sairamce.edu.in',
       iqacEmail: iqacSetting?.value?.trim() || 'iqac@sairamce.edu.in',
       storeEmail: storeSetting?.value?.trim() || 'store@sairamce.edu.in',
@@ -177,6 +180,7 @@ async function getDesignatedNotificationEmails(): Promise<{
     return {
       transportManagerEmail: 'estate.admin@sairamce.edu.in',
       principalEmail: 'principal@sairamce.edu.in',
+      cooEmail: 'coo@sairamce.edu.in',
       messManagerEmail: 'mess@sairamce.edu.in',
       iqacEmail: 'iqac@sairamce.edu.in',
       storeEmail: 'store@sairamce.edu.in',
@@ -276,7 +280,7 @@ export async function sendBookingNotificationEmail(payload: BookingEmailPayload)
     facultyEmail,
   } = payload;
 
-  const { transportManagerEmail, principalEmail, messManagerEmail, iqacEmail, storeEmail } =
+  const { transportManagerEmail, principalEmail, cooEmail, messManagerEmail, iqacEmail, storeEmail } =
     await getDesignatedNotificationEmails();
   const hasFoodRequisition = Boolean(foodRequired && foodDetails && foodDetails.trim());
   const hasStoreRequisition = Boolean(storeRequired && storeDetails && storeDetails.trim());
@@ -326,7 +330,7 @@ export async function sendBookingNotificationEmail(payload: BookingEmailPayload)
   // Strict 2-Stage Email Routing Rules:
   // - PENDING: ONLY to Transport Manager (Stage 1: pick Vehicle & Driver)
   // - PENDING_PRINCIPAL: ONLY to Principal (Stage 2: Principal Approves or Rejects)
-  // - APPROVED: Applicant + Transport Manager + Principal + IQAC (+ Mess if Food, + Store if Store), ALL with SAME PDF
+  // - APPROVED: Applicant + Transport Manager + Principal + COO + IQAC (+ Mess if Food, + Store if Store), ALL with SAME PDF
   // - REJECTED: ONLY to Applicant with rejection reason
   // - CANCELLED: Applicant + Transport Manager (+ Mess if Food, + Store if Store)
   const recipientList: { email: string; roleTag: string }[] = [];
@@ -350,6 +354,7 @@ export async function sendBookingNotificationEmail(payload: BookingEmailPayload)
     addUniqueRecipient(facultyEmail, 'FACULTY_USER');
     addUniqueRecipient(transportManagerEmail, 'TRANSPORT_MANAGER');
     addUniqueRecipient(principalEmail, 'PRINCIPAL');
+    addUniqueRecipient(cooEmail, 'COO');
     addUniqueRecipient(iqacEmail, 'IQAC');
     if (hasFoodRequisition) {
       addUniqueRecipient(messManagerEmail, 'MESS_MANAGER');

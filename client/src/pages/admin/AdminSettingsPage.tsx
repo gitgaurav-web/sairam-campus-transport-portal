@@ -516,6 +516,15 @@ export const AdminSettingsPage: React.FC = () => {
                     descText: 'Automatically receives the identical confirmation email & Gate Pass PDF copy for institutional IQAC records.',
                   },
                   {
+                    key: 'cooNotificationEmail',
+                    label: 'COO Approval Copy Email *',
+                    placeholder: 'coo@sairamce.edu.in',
+                    fallback: 'coo@sairamce.edu.in',
+                    required: true,
+                    descBold: 'On Principal Approval:',
+                    descText: 'Automatically receives confirmed vehicle/driver copy & identical official Gate Pass PDF.',
+                  },
+                  {
                     key: 'messManagerNotificationEmail',
                     label: 'Mess / Food Manager Email (Optional)',
                     placeholder: 'mess@sairamce.edu.in',

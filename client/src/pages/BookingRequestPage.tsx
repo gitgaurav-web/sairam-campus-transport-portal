@@ -386,7 +386,7 @@ export const BookingRequestPage: React.FC = () => {
           </span>
           <p className="text-xs text-slate-500">
             Route: <strong>{pickupLocation}</strong> ➔ <strong>{dropLocation}</strong> on <strong>{startDate}</strong>.
-            Stage 1: <strong>Transport Manager</strong> assigns vehicle &amp; driver, then forwards to <strong>Principal</strong>. Upon Principal approval, Gate Pass PDFs go to you, Transport Manager, Principal, and IQAC{foodRequired && foodDetails.trim() ? ', plus SMS to Food Manager' : ''}{storeRequired && storeDetails.trim() ? ', plus Store copy' : ''}.
+            Stage 1: <strong>Transport Manager</strong> assigns vehicle &amp; driver, then forwards to <strong>Principal</strong>. Upon Principal approval, Gate Pass PDFs go to you, Transport Manager, Principal, COO, and IQAC{foodRequired && foodDetails.trim() ? ', plus SMS to Food Manager' : ''}{storeRequired && storeDetails.trim() ? ', plus Store copy' : ''}.
           </p>
         </div>
 

@@ -592,7 +592,7 @@ export const TrackStatusPage: React.FC = () => {
                               <div className="p-2.5 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 flex items-center justify-between gap-2">
                                 <span className="flex items-center gap-1.5 font-semibold text-slate-700 dark:text-slate-200">
                                   <FileText className="w-3.5 h-3.5 text-blue-500" />
-                                  <span>Requester + Transport Mgr + Principal + IQAC PDFs</span>
+                                  <span>Requester + Transport Mgr + Principal + COO + IQAC PDFs</span>
                                 </span>
                                 <span
                                   className={`font-bold shrink-0 ${
