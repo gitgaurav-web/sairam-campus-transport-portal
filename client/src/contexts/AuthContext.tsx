@@ -10,6 +10,7 @@ interface AuthContextType {
   loginDemo: (email: string) => Promise<void>;
   register: (data: { name: string; email: string; password: string; phone?: string; departmentId?: string }) => Promise<void>;
   logout: () => void;
+  updateSessionUser: (token: string, updatedUser: User) => void;
   isAdmin: boolean;
   isSuperAdmin: boolean;
   isPrincipal: boolean;
@@ -80,13 +81,18 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     setUser(null);
   };
 
+  const updateSessionUser = (nextToken: string, updatedUser: User) => {
+    setAuthToken(nextToken);
+    setUser(updatedUser);
+  };
+
   const isAdmin = !!user && (user.role === 'ADMIN' || user.role === 'SUPER_ADMIN');
   const isSuperAdmin = !!user && user.role === 'SUPER_ADMIN';
   const isPrincipal = !!user && user.role === 'PRINCIPAL';
   const isExecutive = !!user && user.role === 'EXECUTIVE';
 
   return (
-    <AuthContext.Provider value={{ user, loading, login, loginWithGoogle, loginDemo, register, logout, isAdmin, isSuperAdmin, isPrincipal, isExecutive }}>
+    <AuthContext.Provider value={{ user, loading, login, loginWithGoogle, loginDemo, register, logout, updateSessionUser, isAdmin, isSuperAdmin, isPrincipal, isExecutive }}>
       {children}
     </AuthContext.Provider>
   );

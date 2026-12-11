@@ -1,12 +1,14 @@
 import { Router, Request, Response } from 'express';
+import crypto from 'crypto';
 import bcrypt from 'bcryptjs';
 import jwt from 'jsonwebtoken';
 import { prisma } from '../prisma';
 import { authenticate, AuthRequest } from '../middleware/auth';
 import { logActivity } from '../utils/helpers';
 import { getJwtSecret } from '../utils/jwt';
-import { authRateLimiter } from '../middleware/rateLimiter';
+import { authRateLimiter, apiMutationRateLimiter } from '../middleware/rateLimiter';
 import { validateAllowedEmail } from '../utils/emailDomainPolicy';
+import { sendAccountOtpEmail } from '../utils/emailService';
 
 const router = Router();
 
@@ -480,6 +482,305 @@ router.post('/demo-login', authRateLimiter, async (req: Request, res: Response):
   } catch (error) {
     console.error('Demo login error:', error);
     res.status(500).json({ error: 'Failed to process demo login.' });
+  }
+});
+
+// =========================================================================
+// ACCOUNT SECURITY: Change Password (No OTP), Forgot Password (Email OTP),
+// and Change Email Address (Email OTP Verified)
+// =========================================================================
+
+// POST /api/auth/change-password - Logged-in instant password update (Current Password check)
+router.post('/change-password', authenticate, apiMutationRateLimiter, async (req: AuthRequest, res: Response): Promise<void> => {
+  try {
+    const { currentPassword, newPassword } = req.body;
+    if (!currentPassword || !newPassword) {
+      res.status(400).json({ error: 'Current password and new password are required.' });
+      return;
+    }
+    if (String(newPassword).length < 8) {
+      res.status(400).json({ error: 'New password must be at least 8 characters long.' });
+      return;
+    }
+
+    const user = await prisma.user.findUnique({ where: { id: req.user!.id } });
+    if (!user) {
+      res.status(404).json({ error: 'User account not found.' });
+      return;
+    }
+
+    const valid = await bcrypt.compare(String(currentPassword), user.passwordHash);
+    if (!valid) {
+      res.status(401).json({ error: 'Current password is incorrect.' });
+      return;
+    }
+
+    const salt = await bcrypt.genSalt(10);
+    const passwordHash = await bcrypt.hash(String(newPassword), salt);
+    await prisma.user.update({ where: { id: user.id }, data: { passwordHash } });
+
+    await logActivity(user.id, 'CHANGE_PASSWORD', 'USER', user.id, `User ${user.email} changed their own password.`);
+    res.json({ message: 'Password updated successfully.' });
+  } catch (error) {
+    res.status(500).json({ error: 'Failed to update password.' });
+  }
+});
+
+// POST /api/auth/forgot-password/send-otp - Send free 6-digit Email OTP for password recovery
+router.post('/forgot-password/send-otp', authRateLimiter, async (req: Request, res: Response): Promise<void> => {
+  try {
+    const rawEmail = String(req.body?.email || '').trim().toLowerCase();
+    const domainSetting = await prisma.systemSetting.findUnique({ where: { key: 'allowedEmailDomain' } });
+    const domainCheck = validateAllowedEmail(rawEmail, domainSetting?.value);
+    if (!domainCheck.valid) {
+      res.status(400).json({ error: domainCheck.error });
+      return;
+    }
+
+    const user = await prisma.user.findUnique({ where: { email: domainCheck.normalizedEmail } });
+    if (!user || user.status !== 'ACTIVE') {
+      res.json({ message: 'If an active campus account matches this email, a 6-digit verification OTP has been sent.' });
+      return;
+    }
+
+    const otpCode = String(crypto.randomInt(100000, 999999));
+    const otpHash = await bcrypt.hash(otpCode, 8);
+    const expiresAt = new Date(Date.now() + 10 * 60 * 1000);
+
+    await prisma.accountOtp.updateMany({
+      where: { email: user.email, purpose: 'FORGOT_PASSWORD', usedAt: null },
+      data: { usedAt: new Date() },
+    });
+
+    await prisma.accountOtp.create({
+      data: { email: user.email, userId: user.id, purpose: 'FORGOT_PASSWORD', otpHash, expiresAt },
+    });
+
+    const mailRes = await sendAccountOtpEmail({
+      to: user.email,
+      otpCode,
+      purpose: 'FORGOT_PASSWORD',
+      recipientName: user.name,
+    });
+
+    if (!mailRes.delivered) {
+      res.status(500).json({ error: 'Unable to send OTP email right now. Please contact Master Admin for instant reset.' });
+      return;
+    }
+
+    await logActivity(user.id, 'FORGOT_PASSWORD_OTP_SENT', 'USER', user.id, `Password reset OTP sent via ${mailRes.channel} to ${user.email}.`);
+
+    res.json({
+      message: `6-digit verification OTP sent to ${user.email} (valid 10 minutes).`,
+      ...(process.env.NODE_ENV !== 'production' && mailRes.channel === 'SIMULATED' ? { simulatedOtpPreview: otpCode } : {}),
+    });
+  } catch (error) {
+    res.status(500).json({ error: 'Failed to generate password reset OTP.' });
+  }
+});
+
+// POST /api/auth/forgot-password/reset - Verify 6-digit OTP & set new password
+router.post('/forgot-password/reset', authRateLimiter, async (req: Request, res: Response): Promise<void> => {
+  try {
+    const cleanEmail = String(req.body?.email || '').trim().toLowerCase();
+    const otp = String(req.body?.otp || '').trim();
+    const newPassword = String(req.body?.newPassword || '');
+
+    if (!cleanEmail || !otp || !newPassword) {
+      res.status(400).json({ error: 'Email, 6-digit OTP, and new password are required.' });
+      return;
+    }
+    if (newPassword.length < 8) {
+      res.status(400).json({ error: 'New password must be at least 8 characters long.' });
+      return;
+    }
+
+    const otpRecord = await prisma.accountOtp.findFirst({
+      where: { email: cleanEmail, purpose: 'FORGOT_PASSWORD', usedAt: null },
+      orderBy: { createdAt: 'desc' },
+    });
+
+    if (!otpRecord || otpRecord.expiresAt < new Date()) {
+      res.status(400).json({ error: 'OTP has expired or does not exist. Please request a fresh OTP.' });
+      return;
+    }
+    if (otpRecord.attempts >= 5) {
+      res.status(429).json({ error: 'Too many invalid OTP attempts. Please request a new OTP.' });
+      return;
+    }
+
+    const ok = await bcrypt.compare(otp, otpRecord.otpHash);
+    if (!ok) {
+      await prisma.accountOtp.update({ where: { id: otpRecord.id }, data: { attempts: { increment: 1 } } });
+      res.status(400).json({ error: 'Invalid OTP code. Please check your inbox and try again.' });
+      return;
+    }
+
+    const user = await prisma.user.findUnique({ where: { email: cleanEmail } });
+    if (!user) {
+      res.status(404).json({ error: 'Account not found.' });
+      return;
+    }
+
+    const salt = await bcrypt.genSalt(10);
+    const passwordHash = await bcrypt.hash(newPassword, salt);
+
+    await prisma.$transaction([
+      prisma.accountOtp.update({ where: { id: otpRecord.id }, data: { usedAt: new Date() } }),
+      prisma.user.update({ where: { id: user.id }, data: { passwordHash } }),
+    ]);
+
+    await logActivity(user.id, 'RESET_PASSWORD_OTP', 'USER', user.id, `Password reset via verified Email OTP for ${user.email}.`);
+    res.json({ message: 'Password reset successfully! You can now sign in with your new password.' });
+  } catch (error) {
+    res.status(500).json({ error: 'Failed to verify OTP and reset password.' });
+  }
+});
+
+// POST /api/auth/change-email/send-otp - Send OTP to NEW email address (requires currentPassword)
+router.post('/change-email/send-otp', authenticate, apiMutationRateLimiter, async (req: AuthRequest, res: Response): Promise<void> => {
+  try {
+    const rawNewEmail = String(req.body?.newEmail || '').trim().toLowerCase();
+    const currentPassword = String(req.body?.currentPassword || '');
+
+    if (!rawNewEmail || !currentPassword) {
+      res.status(400).json({ error: 'New email address and current password are required.' });
+      return;
+    }
+
+    const domainSetting = await prisma.systemSetting.findUnique({ where: { key: 'allowedEmailDomain' } });
+    const domainCheck = validateAllowedEmail(rawNewEmail, domainSetting?.value);
+    if (!domainCheck.valid) {
+      res.status(400).json({ error: domainCheck.error });
+      return;
+    }
+
+    const user = await prisma.user.findUnique({ where: { id: req.user!.id } });
+    if (!user) {
+      res.status(404).json({ error: 'Account not found.' });
+      return;
+    }
+
+    const pwdOk = await bcrypt.compare(currentPassword, user.passwordHash);
+    if (!pwdOk) {
+      res.status(401).json({ error: 'Current password is incorrect.' });
+      return;
+    }
+
+    if (domainCheck.normalizedEmail === user.email.toLowerCase()) {
+      res.status(400).json({ error: 'New email must be different from your current email.' });
+      return;
+    }
+
+    const collision = await prisma.user.findUnique({ where: { email: domainCheck.normalizedEmail } });
+    if (collision) {
+      res.status(409).json({ error: 'This email address is already registered to another account.' });
+      return;
+    }
+
+    const otpCode = String(crypto.randomInt(100000, 999999));
+    const otpHash = await bcrypt.hash(otpCode, 8);
+    const expiresAt = new Date(Date.now() + 10 * 60 * 1000);
+
+    await prisma.accountOtp.updateMany({
+      where: { userId: user.id, purpose: 'CHANGE_EMAIL', usedAt: null },
+      data: { usedAt: new Date() },
+    });
+
+    await prisma.accountOtp.create({
+      data: { email: domainCheck.normalizedEmail, userId: user.id, purpose: 'CHANGE_EMAIL', otpHash, expiresAt },
+    });
+
+    const mailRes = await sendAccountOtpEmail({
+      to: domainCheck.normalizedEmail,
+      otpCode,
+      purpose: 'CHANGE_EMAIL',
+      recipientName: user.name,
+    });
+
+    if (!mailRes.delivered) {
+      res.status(500).json({ error: 'Failed to deliver verification OTP to the new email address.' });
+      return;
+    }
+
+    res.json({
+      message: `Verification OTP sent to ${domainCheck.normalizedEmail} (valid 10 minutes).`,
+      ...(process.env.NODE_ENV !== 'production' && mailRes.channel === 'SIMULATED' ? { simulatedOtpPreview: otpCode } : {}),
+    });
+  } catch (error) {
+    res.status(500).json({ error: 'Failed to send email verification OTP.' });
+  }
+});
+
+// POST /api/auth/change-email/verify - Verify OTP & update user's login email + refresh JWT
+router.post('/change-email/verify', authenticate, apiMutationRateLimiter, async (req: AuthRequest, res: Response): Promise<void> => {
+  try {
+    const cleanNewEmail = String(req.body?.newEmail || '').trim().toLowerCase();
+    const otp = String(req.body?.otp || '').trim();
+
+    if (!cleanNewEmail || !otp) {
+      res.status(400).json({ error: 'New email and 6-digit OTP are required.' });
+      return;
+    }
+
+    const otpRecord = await prisma.accountOtp.findFirst({
+      where: { userId: req.user!.id, email: cleanNewEmail, purpose: 'CHANGE_EMAIL', usedAt: null },
+      orderBy: { createdAt: 'desc' },
+    });
+
+    if (!otpRecord || otpRecord.expiresAt < new Date()) {
+      res.status(400).json({ error: 'OTP expired or invalid. Please request a fresh OTP.' });
+      return;
+    }
+    if (otpRecord.attempts >= 5) {
+      res.status(429).json({ error: 'Too many invalid OTP attempts. Please request a new OTP.' });
+      return;
+    }
+
+    const ok = await bcrypt.compare(otp, otpRecord.otpHash);
+    if (!ok) {
+      await prisma.accountOtp.update({ where: { id: otpRecord.id }, data: { attempts: { increment: 1 } } });
+      res.status(400).json({ error: 'Invalid verification OTP.' });
+      return;
+    }
+
+    const collision = await prisma.user.findUnique({ where: { email: cleanNewEmail } });
+    if (collision && collision.id !== req.user!.id) {
+      res.status(409).json({ error: 'Email already claimed by another account.' });
+      return;
+    }
+
+    const [, updatedUser] = await prisma.$transaction([
+      prisma.accountOtp.update({ where: { id: otpRecord.id }, data: { usedAt: new Date() } }),
+      prisma.user.update({
+        where: { id: req.user!.id },
+        data: { email: cleanNewEmail },
+        include: { department: true },
+      }),
+    ]);
+
+    const token = jwt.sign(
+      { id: updatedUser.id, email: updatedUser.email, role: updatedUser.role, name: updatedUser.name },
+      getJwtSecret(),
+      { expiresIn: '7d' }
+    );
+
+    await logActivity(updatedUser.id, 'CHANGE_EMAIL_OTP', 'USER', updatedUser.id, `User updated login email to ${updatedUser.email} via verified OTP.`);
+
+    res.json({
+      message: `Login email updated to ${updatedUser.email} successfully!`,
+      token,
+      user: {
+        id: updatedUser.id,
+        name: updatedUser.name,
+        email: updatedUser.email,
+        role: updatedUser.role,
+        department: updatedUser.department?.name,
+        phone: updatedUser.phone,
+      },
+    });
+  } catch (error) {
+    res.status(500).json({ error: 'Failed to update login email.' });
   }
 });
 

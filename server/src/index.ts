@@ -26,6 +26,7 @@ import { globalApiRateLimiter } from './middleware/rateLimiter';
 import { ensureDatabaseInitialized } from './utils/initDb';
 import { getAllowedEmailDomains } from './utils/emailDomainPolicy';
 import { startApprovalReminderScheduler, runDueApprovalReminders } from './utils/reminderService';
+import { isLiveEmailConfigured } from './utils/emailService';
 
 // Validate JWT configuration
 getJwtSecret();
@@ -118,11 +119,7 @@ app.get('/api/health', (_req, res) => {
     portal: 'Sri Sairam College of Engineering - Central Transport & Vehicle Reservation Portal',
     demoLoginEnabled: process.env.NODE_ENV !== 'production' || process.env.ALLOW_DEMO_LOGIN === 'true',
     allowedEmailDomains: getAllowedEmailDomains(),
-    smtpConfigured: Boolean(
-      process.env.SMTP_HOST?.trim() &&
-      process.env.SMTP_USER?.trim() &&
-      process.env.SMTP_PASS?.trim()
-    ),
+    ...isLiveEmailConfigured(),
     timestamp: new Date().toISOString(),
     version: '2.0.0-PROD',
   });

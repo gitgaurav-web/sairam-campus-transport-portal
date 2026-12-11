@@ -41,6 +41,68 @@ export const LoginPage: React.FC = () => {
   const [demoLoginEnabled, setDemoLoginEnabled] = useState(true);
   const [allowedDomains, setAllowedDomains] = useState<string[]>([...DEFAULT_ALLOWED_EMAIL_DOMAINS]);
 
+  // Forgot Password (Email OTP) Modal State
+  const [forgotOpen, setForgotOpen] = useState(false);
+  const [forgotStep, setForgotStep] = useState<'EMAIL' | 'OTP'>('EMAIL');
+  const [forgotEmail, setForgotEmail] = useState('');
+  const [forgotOtp, setForgotOtp] = useState('');
+  const [forgotNewPassword, setForgotNewPassword] = useState('');
+  const [forgotBusy, setForgotBusy] = useState(false);
+  const [forgotMsg, setForgotMsg] = useState<string | null>(null);
+  const [forgotErr, setForgotErr] = useState<string | null>(null);
+
+  const handleSendForgotOtp = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setForgotErr(null);
+    setForgotMsg(null);
+    try {
+      setForgotBusy(true);
+      const res = await apiRequest<{ message: string; simulatedOtpPreview?: string }>('/auth/forgot-password/send-otp', {
+        method: 'POST',
+        body: JSON.stringify({ email: forgotEmail.trim().toLowerCase() }),
+      });
+      setForgotMsg(
+        res.simulatedOtpPreview
+          ? `${res.message} (Dev OTP Preview: ${res.simulatedOtpPreview})`
+          : res.message
+      );
+      setForgotStep('OTP');
+    } catch (err: any) {
+      setForgotErr(err.message || 'Could not send OTP.');
+    } finally {
+      setForgotBusy(false);
+    }
+  };
+
+  const handleResetPasswordOtp = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setForgotErr(null);
+    setForgotMsg(null);
+    try {
+      setForgotBusy(true);
+      const res = await apiRequest<{ message: string }>('/auth/forgot-password/reset', {
+        method: 'POST',
+        body: JSON.stringify({
+          email: forgotEmail.trim().toLowerCase(),
+          otp: forgotOtp.trim(),
+          newPassword: forgotNewPassword,
+        }),
+      });
+      setForgotMsg(res.message);
+      setEmail(forgotEmail.trim().toLowerCase());
+      setTimeout(() => {
+        setForgotOpen(false);
+        setForgotStep('EMAIL');
+        setForgotOtp('');
+        setForgotNewPassword('');
+      }, 1500);
+    } catch (err: any) {
+      setForgotErr(err.message || 'OTP verification failed.');
+    } finally {
+      setForgotBusy(false);
+    }
+  };
+
   useEffect(() => {
     apiRequest<{ demoLoginEnabled?: boolean; allowedEmailDomains?: string[] }>('/health')
       .then((res) => {
@@ -355,9 +417,24 @@ export const LoginPage: React.FC = () => {
 
             {/* Field: Password */}
             <div className="space-y-1.5">
-              <label className="block text-xs font-semibold text-slate-300">
-                Password
-              </label>
+              <div className="flex items-center justify-between">
+                <label className="block text-xs font-semibold text-slate-300">
+                  Password
+                </label>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setForgotEmail(email.trim().toLowerCase());
+                    setForgotStep('EMAIL');
+                    setForgotErr(null);
+                    setForgotMsg(null);
+                    setForgotOpen(true);
+                  }}
+                  className="text-[11px] font-semibold text-blue-400 hover:text-blue-300 hover:underline cursor-pointer"
+                >
+                  Forgot Password (Email OTP)?
+                </button>
+              </div>
               <div className="relative group">
                 <Lock className="w-4 h-4 text-slate-400 absolute left-3.5 top-3.5 transition group-focus-within:text-blue-400" />
                 <input
@@ -486,6 +563,101 @@ export const LoginPage: React.FC = () => {
           Sri Sairam College of Engineering • Central Fleet &amp; Transport Management
         </p>
       </div>
+
+      {/* Forgot Password via Free Email OTP Modal */}
+      {forgotOpen && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-950/75 backdrop-blur-sm">
+          <div className="w-full max-w-md rounded-2xl border border-slate-800 bg-[#0D1628] p-6 space-y-4 shadow-2xl text-white">
+            <div className="flex items-center justify-between">
+              <h3 className="text-base font-bold">Reset Password via Email OTP</h3>
+              <button
+                type="button"
+                onClick={() => setForgotOpen(false)}
+                className="text-xs text-slate-400 hover:text-white cursor-pointer"
+              >
+                Close ✕
+              </button>
+            </div>
+
+            {forgotErr && (
+              <div className="p-2.5 rounded-xl bg-rose-950/60 border border-rose-800/70 text-xs text-rose-200">
+                {forgotErr}
+              </div>
+            )}
+            {forgotMsg && (
+              <div className="p-2.5 rounded-xl bg-emerald-950/60 border border-emerald-800/70 text-xs text-emerald-200">
+                {forgotMsg}
+              </div>
+            )}
+
+            {forgotStep === 'EMAIL' ? (
+              <form onSubmit={handleSendForgotOtp} className="space-y-3">
+                <p className="text-xs text-slate-400">
+                  Enter your registered <code>@sairamce.edu.in</code> (or testing <code>@gmail.com</code>) email to receive a 6-digit recovery OTP.
+                </p>
+                <input
+                  type="email"
+                  required
+                  value={forgotEmail}
+                  onChange={(e) => setForgotEmail(e.target.value)}
+                  placeholder="your.name@sairamce.edu.in"
+                  className="w-full px-3.5 py-2.5 rounded-xl border border-slate-700 bg-[#131E32] text-xs text-white"
+                />
+                <button
+                  type="submit"
+                  disabled={forgotBusy}
+                  className="w-full py-2.5 rounded-xl bg-blue-600 hover:bg-blue-700 disabled:opacity-50 text-xs font-bold cursor-pointer"
+                >
+                  {forgotBusy ? 'Sending OTP...' : 'Send 6-Digit Recovery OTP'}
+                </button>
+              </form>
+            ) : (
+              <form onSubmit={handleResetPasswordOtp} className="space-y-3">
+                <div>
+                  <label className="block text-[11px] font-semibold text-slate-300 mb-1">6-Digit OTP</label>
+                  <input
+                    type="text"
+                    required
+                    maxLength={6}
+                    value={forgotOtp}
+                    onChange={(e) => setForgotOtp(e.target.value)}
+                    placeholder="123456"
+                    className="w-full px-3.5 py-2.5 rounded-xl border border-slate-700 bg-[#131E32] text-xs font-mono tracking-widest text-white"
+                  />
+                </div>
+                <div>
+                  <label className="block text-[11px] font-semibold text-slate-300 mb-1">New Password (Min 8 chars)</label>
+                  <input
+                    type="password"
+                    required
+                    minLength={8}
+                    value={forgotNewPassword}
+                    onChange={(e) => setForgotNewPassword(e.target.value)}
+                    placeholder="••••••••"
+                    className="w-full px-3.5 py-2.5 rounded-xl border border-slate-700 bg-[#131E32] text-xs text-white"
+                  />
+                </div>
+                <div className="flex gap-2">
+                  <button
+                    type="button"
+                    onClick={() => setForgotStep('EMAIL')}
+                    className="px-4 py-2.5 rounded-xl border border-slate-700 text-xs font-semibold cursor-pointer"
+                  >
+                    Back
+                  </button>
+                  <button
+                    type="submit"
+                    disabled={forgotBusy}
+                    className="flex-1 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 disabled:opacity-50 text-xs font-bold cursor-pointer"
+                  >
+                    {forgotBusy ? 'Verifying...' : 'Verify OTP & Reset Password'}
+                  </button>
+                </div>
+              </form>
+            )}
+          </div>
+        </div>
+      )}
     </div>
   );
 };

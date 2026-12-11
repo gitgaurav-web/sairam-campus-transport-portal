@@ -36,6 +36,126 @@ function getTransporter(): Transporter | null {
   return null;
 }
 
+export function isLiveEmailConfigured(): { brevoConfigured: boolean; smtpConfigured: boolean; anyConfigured: boolean } {
+  const brevoConfigured = Boolean(process.env.BREVO_API_KEY?.trim());
+  const smtpConfigured = Boolean(
+    process.env.SMTP_HOST?.trim() &&
+    process.env.SMTP_USER?.trim() &&
+    process.env.SMTP_PASS?.trim()
+  );
+  return {
+    brevoConfigured,
+    smtpConfigured,
+    anyConfigured: brevoConfigured || smtpConfigured,
+  };
+}
+
+function parseFromHeader(fromHeader: string): { name: string; email: string } {
+  const match = fromHeader.match(/^(.*?)<([^>]+)>/);
+  if (match) {
+    return {
+      name: match[1].trim().replace(/^"|"$/g, '') || 'Sri Sairam Transport Desk',
+      email: match[2].trim(),
+    };
+  }
+  return {
+    name: 'Sri Sairam Transport Desk',
+    email: process.env.BREVO_SENDER_EMAIL?.trim() || process.env.SMTP_USER?.trim() || 'transport@sairamce.edu.in',
+  };
+}
+
+/**
+ * Dual Free Email Delivery:
+ * 1) Brevo HTTPS REST API (Port 443 — 300/day FREE, never blocked on Render Free Plan)
+ * 2) Gmail / Custom Nodemailer SMTP fallback
+ */
+export async function deliverOutboundEmail(opts: {
+  to: string;
+  subject: string;
+  html: string;
+  text?: string;
+  attachments?: any[];
+}): Promise<{ delivered: boolean; channel: 'BREVO' | 'SMTP' | 'SIMULATED' }> {
+  const fromAddress =
+    process.env.SMTP_FROM?.trim() ||
+    (process.env.BREVO_SENDER_EMAIL?.trim()
+      ? `Sri Sairam Transport Desk <${process.env.BREVO_SENDER_EMAIL.trim()}>`
+      : 'Sri Sairam Transport Desk <transport@sairamce.edu.in>');
+
+  const brevoKey = process.env.BREVO_API_KEY?.trim();
+  if (brevoKey) {
+    try {
+      const sender = parseFromHeader(fromAddress);
+      if (process.env.BREVO_SENDER_EMAIL?.trim()) {
+        sender.email = process.env.BREVO_SENDER_EMAIL.trim();
+      }
+      const toList = opts.to
+        .split(',')
+        .map((e) => e.trim())
+        .filter(Boolean)
+        .map((email) => ({ email }));
+
+      const brevoAttachments = (opts.attachments || [])
+        .filter((a) => Buffer.isBuffer(a?.content) && a?.filename)
+        .map((a) => ({
+          name: a.filename,
+          content: (a.content as Buffer).toString('base64'),
+        }));
+
+      const payload: any = {
+        sender,
+        to: toList,
+        subject: opts.subject,
+        htmlContent: opts.html,
+      };
+      if (opts.text) payload.textContent = opts.text;
+      if (brevoAttachments.length > 0) payload.attachment = brevoAttachments;
+
+      const resp = await fetch('https://api.brevo.com/v3/smtp/email', {
+        method: 'POST',
+        headers: {
+          'api-key': brevoKey,
+          'Content-Type': 'application/json',
+          Accept: 'application/json',
+        },
+        body: JSON.stringify(payload),
+      });
+
+      if (resp.ok) {
+        console.log(`[EmailService:BREVO] Delivered "${opts.subject}" to [${opts.to}]`);
+        return { delivered: true, channel: 'BREVO' };
+      } else {
+        const errBody = await resp.text().catch(() => '');
+        console.warn(`[EmailService:BREVO] Non-OK (${resp.status}): ${errBody}`);
+      }
+    } catch (brevoErr) {
+      console.warn('[EmailService:BREVO] Request failed, trying SMTP fallback:', brevoErr);
+    }
+  }
+
+  const activeTransporter = getTransporter();
+  if (activeTransporter) {
+    try {
+      await activeTransporter.sendMail({
+        from: fromAddress,
+        to: opts.to,
+        subject: opts.subject,
+        text: opts.text,
+        html: opts.html,
+        attachments: opts.attachments,
+      });
+      console.log(`[EmailService:SMTP] Delivered "${opts.subject}" to [${opts.to}]`);
+      return { delivered: true, channel: 'SMTP' };
+    } catch (smtpErr) {
+      console.error(`[EmailService:SMTP] Failed sending to [${opts.to}]:`, smtpErr);
+      return { delivered: false, channel: 'SMTP' };
+    }
+  }
+
+  console.log(`[EmailService:SIMULATED] To: ${opts.to} | Subject: ${opts.subject}`);
+  return { delivered: true, channel: 'SIMULATED' };
+}
+
 export function getSealImagePath(): string | null {
   const possiblePaths = [
     path.resolve(__dirname, '../../assets/seal.png'),
@@ -657,9 +777,7 @@ export async function sendBookingNotificationEmail(payload: BookingEmailPayload)
     </div>
   `;
 
-  const activeTransporter = getTransporter();
   const mailAttachments: any[] = [];
-
   if (sealPath) {
     mailAttachments.push({
       filename: 'sairam-seal.png',
@@ -667,7 +785,6 @@ export async function sendBookingNotificationEmail(payload: BookingEmailPayload)
       cid: 'college-seal-logo',
     });
   }
-
   if (pdfBuffer) {
     mailAttachments.push({
       filename: `Gate-Pass-${safeBookingId}.pdf`,
@@ -678,32 +795,13 @@ export async function sendBookingNotificationEmail(payload: BookingEmailPayload)
 
   const recipientEmails = recipientList.map((r) => r.email).join(', ');
 
-  if (activeTransporter) {
-    try {
-      await activeTransporter.sendMail({
-        from: fromAddress,
-        to: recipientEmails,
-        subject,
-        html: htmlContent,
-        attachments: mailAttachments,
-      });
-      console.log(`[EmailService] Dispatched ${status} email with attachments to [${recipientEmails}] for booking ${bookingId}`);
-      return true;
-    } catch (err) {
-      console.error(`[EmailService] Failed to send email via SMTP to [${recipientEmails}]:`, err);
-      return false;
-    }
-  } else {
-    // Development fallback / preview logging
-    console.log(`[EmailService - Simulated Outbound Delivery with PDF Attachment]`);
-    console.log(`  To: ${recipientEmails} (${recipientList.map(r => `${r.roleTag}: ${r.email}`).join(' | ')})`);
-    console.log(`  Subject: ${subject}`);
-    console.log(`  Event: ${eventName} (${hallName})`);
-    console.log(`  Status: ${status}`);
-    console.log(`  Attachments: ${mailAttachments.map(a => a.filename).join(', ')}`);
-    console.log(`  Logistics: Attendees=${participantCount}, VIP Guests=${guestCount}, Mementos=${mementoCount}`);
-    return true;
-  }
+  const { delivered } = await deliverOutboundEmail({
+    to: recipientEmails,
+    subject,
+    html: htmlContent,
+    attachments: mailAttachments,
+  });
+  return delivered;
 }
 
 export interface UrgentReminderEmailPayload {
@@ -724,8 +822,6 @@ export async function sendUrgentReminderEmail(payload: UrgentReminderEmailPayloa
   const enabled = await isEmailNotificationsEnabled();
   if (!enabled || !payload.to?.trim()) return false;
 
-  const fromAddress = process.env.SMTP_FROM || 'Sri Sairam Transport Desk <transport@sairamce.edu.in>';
-  const activeTransporter = getTransporter();
   const safeMsgHtml = escapeHtml(payload.messageText).replace(/\n/g, '<br />');
   const safeUrl = escapeHtml(payload.reviewUrl);
   const safeWaUrl = payload.waMeUrl ? escapeHtml(payload.waMeUrl) : '';
@@ -763,23 +859,57 @@ export async function sendUrgentReminderEmail(payload: UrgentReminderEmailPayloa
     </div>
   `;
 
-  if (activeTransporter) {
-    try {
-      await activeTransporter.sendMail({
-        from: fromAddress,
-        to: payload.to.trim(),
-        subject: payload.subject,
-        text: payload.messageText,
-        html: htmlContent,
-      });
-      console.log(`[ReminderEmail] Sent SLA alert to ${payload.to} for booking ${payload.bookingId}`);
-      return true;
-    } catch (err) {
-      console.error(`[ReminderEmail] SMTP failed for ${payload.bookingId}:`, err);
-      return false;
-    }
-  } else {
-    console.log(`[ReminderEmail - Simulated] To: ${payload.to} | Subject: ${payload.subject} | Booking: ${payload.bookingId}`);
-    return true;
-  }
+  const { delivered } = await deliverOutboundEmail({
+    to: payload.to.trim(),
+    subject: payload.subject,
+    text: payload.messageText,
+    html: htmlContent,
+  });
+  return delivered;
+}
+
+/**
+ * Send 100% Free 6-Digit Security OTP for Forgot Password or Email Change Verification.
+ */
+export async function sendAccountOtpEmail(opts: {
+  to: string;
+  otpCode: string;
+  purpose: 'FORGOT_PASSWORD' | 'CHANGE_EMAIL';
+  recipientName?: string;
+}): Promise<{ delivered: boolean; channel: 'BREVO' | 'SMTP' | 'SIMULATED' }> {
+  const isReset = opts.purpose === 'FORGOT_PASSWORD';
+  const title = isReset ? 'Password Reset Verification OTP' : 'New Email Verification OTP';
+  const desc = isReset
+    ? 'Use this 6-digit verification code to reset your Sri Sairam Campus Transport Portal password.'
+    : 'Use this 6-digit verification code to confirm and switch your portal login email address.';
+
+  const html = `
+    <div style="font-family: 'Segoe UI', Arial, sans-serif; max-width: 520px; margin: 0 auto; border: 1px solid #cbd5e1; border-radius: 14px; overflow: hidden; background: #ffffff; color: #0f172a;">
+      <div style="background: #1e3a8a; color: #ffffff; padding: 18px 24px;">
+        <div style="font-size: 11px; text-transform: uppercase; letter-spacing: 1px; opacity: 0.85;">
+          Sri Sairam College of Engineering • Transport Portal
+        </div>
+        <h2 style="margin: 6px 0 0; font-size: 18px;">${escapeHtml(title)}</h2>
+      </div>
+      <div style="padding: 24px; text-align: center;">
+        <p style="font-size: 13px; color: #475569; margin: 0 0 18px;">
+          Hello <strong>${escapeHtml(opts.recipientName || 'Campus User')}</strong>,<br />
+          ${escapeHtml(desc)}
+        </p>
+        <div style="display: inline-block; padding: 14px 28px; background: #eff6ff; border: 2px dashed #3b82f6; border-radius: 12px; font-family: monospace; font-size: 28px; font-weight: 800; letter-spacing: 6px; color: #1d4ed8;">
+          ${escapeHtml(opts.otpCode)}
+        </div>
+        <p style="font-size: 11.5px; color: #64748b; margin: 18px 0 0;">
+          This OTP expires in <strong>10 minutes</strong>. Do not share it with anyone.
+        </p>
+      </div>
+    </div>
+  `;
+
+  return deliverOutboundEmail({
+    to: opts.to,
+    subject: `[${opts.otpCode}] ${title} — Sri Sairam Transport Portal`,
+    text: `${title}: Your 6-digit OTP is ${opts.otpCode} (valid for 10 minutes).`,
+    html,
+  });
 }

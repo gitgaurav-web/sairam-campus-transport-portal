@@ -166,9 +166,13 @@ export const AdminDashboardPage: React.FC = () => {
                   System Health &amp; Email Dispatch Status {isExecutive ? '(COO Read-Only)' : '(College Handover Monitor)'}
                 </h3>
                 <p className="text-[11px] text-slate-500 dark:text-slate-400">
-                  DB: <strong className="text-emerald-600">Connected</strong> ({health.counts?.usersCount || 0} Users, {health.counts?.bookingsCount || 0} Trips, {health.counts?.driversCount || 0} Drivers) • Gmail SMTP:{' '}
-                  <strong className={health.smtpConfigured ? 'text-emerald-600' : 'text-amber-600'}>
-                    {health.smtpConfigured ? `Live (${health.smtpUser})` : 'Simulation Mode'}
+                  DB: <strong className="text-emerald-600">{health.dbProvider || 'Connected'}</strong> ({health.counts?.usersCount || 0} Users, {health.counts?.bookingsCount || 0} Trips, {health.counts?.driversCount || 0} Drivers) • Email Engine:{' '}
+                  <strong className={health.anyConfigured || health.smtpConfigured ? 'text-emerald-600' : 'text-amber-600'}>
+                    {health.brevoConfigured
+                      ? `Brevo HTTPS Active (${health.smtpUser || 'Free 300/day'})`
+                      : health.smtpConfigured
+                      ? `Gmail SMTP (${health.smtpUser})`
+                      : 'Simulation Mode'}
                   </strong>{' '}
                   • 24h/12h SLA Alerts: <strong>{health.slaRemindersEnabled ? 'Active' : 'Paused'}</strong>
                 </p>

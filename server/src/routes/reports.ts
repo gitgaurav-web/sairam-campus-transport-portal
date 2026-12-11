@@ -7,6 +7,7 @@ import { getLocalIsoDate, isValidStrictIsoDate } from '../utils/dateValidation';
 import { getUploadDirectory } from './upload';
 import { logActivity } from '../utils/helpers';
 import { apiMutationRateLimiter } from '../middleware/rateLimiter';
+import { isLiveEmailConfigured } from '../utils/emailService';
 
 const router = Router();
 
@@ -296,17 +297,16 @@ router.get('/system-health', authenticate, requireRole('ADMIN', 'SUPER_ADMIN', '
       prisma.systemSetting.findUnique({ where: { key: 'slaRemindersEnabled' } }),
     ]);
 
-    const smtpConfigured = Boolean(
-      process.env.SMTP_HOST?.trim() &&
-      process.env.SMTP_USER?.trim() &&
-      process.env.SMTP_PASS?.trim()
-    );
+    const emailStatus = isLiveEmailConfigured();
+    const dbUrl = (process.env.DATABASE_URL || '').trim();
+    const dbProvider = /^postgres(ql)?:\/\//i.test(dbUrl) ? 'PostgreSQL (Supabase/Cloud)' : 'Local SQLite';
 
     res.json({
       status: 'HEALTHY',
       dbConnected: true,
-      smtpConfigured,
-      smtpUser: process.env.SMTP_USER?.trim() || null,
+      dbProvider,
+      ...emailStatus,
+      smtpUser: process.env.BREVO_SENDER_EMAIL?.trim() || process.env.SMTP_USER?.trim() || null,
       whatsappApiConfigured: Boolean(process.env.WHATSAPP_API_URL?.trim() && process.env.WHATSAPP_API_TOKEN?.trim()),
       slaRemindersEnabled: slaSetting ? slaSetting.value !== 'false' : true,
       uptimeSeconds: Math.round(process.uptime()),

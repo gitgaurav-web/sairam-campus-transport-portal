@@ -4,7 +4,7 @@ import { authenticate, requireRole, AuthRequest } from '../middleware/auth';
 import { logActivity } from '../utils/helpers';
 import { apiMutationRateLimiter } from '../middleware/rateLimiter';
 import { validateAllowedEmail } from '../utils/emailDomainPolicy';
-import { sendUrgentReminderEmail } from '../utils/emailService';
+import { sendUrgentReminderEmail, isLiveEmailConfigured } from '../utils/emailService';
 
 const RECIPIENT_EMAIL_LABELS: Record<string, string> = {
   transportManagerEmail: 'Transport Manager Alert Email',
@@ -427,30 +427,26 @@ router.post('/test-email', authenticate, requireRole('ADMIN', 'SUPER_ADMIN'), ap
       return;
     }
 
-    const smtpConfigured = Boolean(
-      process.env.SMTP_HOST?.trim() &&
-      process.env.SMTP_USER?.trim() &&
-      process.env.SMTP_PASS?.trim()
-    );
+    const emailStatus = isLiveEmailConfigured();
 
     const sent = await sendUrgentReminderEmail({
       to: check.normalizedEmail,
       recipientRoleLabel: req.user?.name || 'System Administrator',
       bookingId: 'SMTP-TEST',
-      subject: 'Sri Sairam Transport Portal — System Handover SMTP Health Test',
-      messageText: `Hello ${req.user?.name || 'Admin'},\n\nThis is a live verification test sent from the Sri Sairam Campus Transport Portal Admin Control Center.\n\nSMTP Configured: ${smtpConfigured ? 'YES (Live Gmail SMTP Active)' : 'NO (Simulation Mode — set SMTP_HOST, SMTP_USER, SMTP_PASS in Render env)'}\nTested By: ${req.user?.email}\nTimestamp: ${new Date().toISOString()}`,
+      subject: 'Sri Sairam Transport Portal — System Handover Email Health Test',
+      messageText: `Hello ${req.user?.name || 'Admin'},\n\nThis is a live verification test sent from the Sri Sairam Campus Transport Portal Admin Control Center.\n\nBrevo HTTPS API: ${emailStatus.brevoConfigured ? 'ACTIVE (Free 300/day)' : 'Not Configured'}\nGmail SMTP: ${emailStatus.smtpConfigured ? 'ACTIVE' : 'Not Configured'}\nTested By: ${req.user?.email}\nTimestamp: ${new Date().toISOString()}`,
       reviewUrl: (process.env.RENDER_EXTERNAL_URL || process.env.CLIENT_URL || 'https://sairam-campus-transport-portal.onrender.com').split(',')[0].trim(),
     });
 
-    await logActivity(req.user!.id, 'TEST_SMTP_EMAIL', 'SYSTEM_SETTING', null, `Tested email dispatch to ${check.normalizedEmail} (smtpConfigured=${smtpConfigured})`);
+    await logActivity(req.user!.id, 'TEST_SMTP_EMAIL', 'SYSTEM_SETTING', null, `Tested email dispatch to ${check.normalizedEmail} (brevo=${emailStatus.brevoConfigured}, smtp=${emailStatus.smtpConfigured})`);
 
     res.json({
       success: sent,
-      smtpConfigured,
+      ...emailStatus,
       to: check.normalizedEmail,
-      message: smtpConfigured
-        ? `Live SMTP test email dispatched to ${check.normalizedEmail}.`
-        : `SMTP env credentials not configured on server (simulated log written for ${check.normalizedEmail}).`,
+      message: emailStatus.anyConfigured
+        ? `Live test email dispatched via ${emailStatus.brevoConfigured ? 'Brevo HTTPS API' : 'SMTP'} to ${check.normalizedEmail}.`
+        : `Neither BREVO_API_KEY nor SMTP credentials configured on server (simulated log written for ${check.normalizedEmail}).`,
     });
   } catch (error: any) {
     res.status(500).json({ error: error.message || 'Failed to run SMTP test.' });

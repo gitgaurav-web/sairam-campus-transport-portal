@@ -248,3 +248,15 @@ model RouteStop {
   isCollege   Boolean     @default(false)
   createdAt   DateTime    @default(now())
 }
+
+model AccountOtp {
+  id        String    @id @default(uuid())
+  email     String
+  userId    String?
+  purpose   String    // FORGOT_PASSWORD, CHANGE_EMAIL
+  otpHash   String
+  attempts  Int       @default(0)
+  expiresAt DateTime
+  usedAt    DateTime?
+  createdAt DateTime  @default(now())
+}

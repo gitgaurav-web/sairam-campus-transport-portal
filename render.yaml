@@ -4,8 +4,8 @@ services:
     env: node
     plan: free
     region: oregon
-    buildCommand: npm install --include=dev && cd server && npx prisma generate && cd .. && npm run build
-    startCommand: cd server && npx prisma db push --accept-data-loss && node dist/index.js
+    buildCommand: npm install --include=dev && cd server && node scripts/prepare-prisma.js && npx prisma generate && cd .. && npm run build
+    startCommand: cd server && node scripts/prepare-prisma.js && npx prisma db push --accept-data-loss && node dist/index.js
     healthCheckPath: /api/health
     envVars:
       - key: NODE_ENV
@@ -27,4 +27,8 @@ services:
       - key: SMTP_PASS
         sync: false
       - key: SMTP_FROM
+        sync: false
+      - key: BREVO_API_KEY
+        sync: false
+      - key: BREVO_SENDER_EMAIL
         sync: false
