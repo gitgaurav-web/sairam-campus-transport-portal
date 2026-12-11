@@ -87,13 +87,14 @@ export const AdminDashboardPage: React.FC = () => {
     { label: 'Campus Fleet Vehicles', value: metrics.totalVehicles || metrics.totalHalls, icon: Bus, color: 'text-blue-600', bg: 'bg-blue-50 dark:bg-blue-950/60' },
     { label: 'Available Today', value: metrics.availableToday, icon: CheckCircle2, color: 'text-emerald-600', bg: 'bg-emerald-50 dark:bg-emerald-950/60' },
     { label: 'Booked Today', value: metrics.bookedToday, icon: Calendar, color: 'text-rose-600', bg: 'bg-rose-50 dark:bg-rose-950/60' },
-    { label: 'Pending Requests', value: metrics.pendingBookings, icon: Clock, color: 'text-amber-600', bg: 'bg-amber-50 dark:bg-amber-950/60', highlight: metrics.pendingBookings > 0 },
+    { label: 'Stage 1 Pending', value: metrics.pendingBookings, icon: Clock, color: 'text-amber-600', bg: 'bg-amber-50 dark:bg-amber-950/60', highlight: metrics.pendingBookings > 0 },
+    { label: 'Awaiting Principal', value: metrics.pendingPrincipalBookings || 0, icon: Clock, color: 'text-indigo-600', bg: 'bg-indigo-50 dark:bg-indigo-950/60', highlight: (metrics.pendingPrincipalBookings || 0) > 0 },
     { label: 'Upcoming Bookings', value: metrics.upcomingBookings, icon: TrendingUp, color: 'text-indigo-600', bg: 'bg-indigo-50 dark:bg-indigo-950/60' },
     { label: 'Blocked Periods', value: metrics.blockedDatesCount, icon: Ban, color: 'text-slate-600', bg: 'bg-slate-100 dark:bg-slate-800' },
     { label: 'Cancelled Bookings', value: metrics.cancelledBookings, icon: XCircle, color: 'text-red-500', bg: 'bg-red-50 dark:bg-red-950/60' },
   ];
 
-  const PIE_COLORS = ['#10B981', '#F59E0B', '#EF4444', '#64748B'];
+  const PIE_COLORS = ['#10B981', '#F59E0B', '#6366F1', '#EF4444', '#64748B'];
 
   return (
     <div className="space-y-8">

@@ -225,6 +225,8 @@ export const Navbar: React.FC = () => {
     if (text.includes('booking') || text.includes('requisition') || text.includes('trip') || bookingId) {
       if (isPrincipal) {
         navigate('/admin/pending');
+      } else if (isExecutive) {
+        navigate(bookingId ? `/admin/bookings?search=${encodeURIComponent(bookingId)}` : '/admin/bookings');
       } else if (isAdmin) {
         if (
           text.includes('new request') ||

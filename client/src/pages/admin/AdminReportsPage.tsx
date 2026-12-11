@@ -362,8 +362,8 @@ export const AdminReportsPage: React.FC = () => {
             </div>
 
             {/* Quick Status Filter Tabs */}
-            <div className="bg-slate-200/70 dark:bg-slate-800 p-0.5 rounded-xl flex items-center text-xs font-semibold">
-              {['ALL', 'APPROVED', 'PENDING', 'CANCELLED'].map((st) => (
+            <div className="bg-slate-200/70 dark:bg-slate-800 p-0.5 rounded-xl flex flex-wrap items-center text-xs font-semibold">
+              {['ALL', 'APPROVED', 'PENDING', 'PENDING_PRINCIPAL', 'CANCELLED', 'REJECTED'].map((st) => (
                 <button
                   key={st}
                   type="button"
@@ -374,7 +374,7 @@ export const AdminReportsPage: React.FC = () => {
                       : 'text-slate-600 dark:text-slate-400 hover:text-slate-900'
                   }`}
                 >
-                  {st === 'ALL' ? `All (${bookings.length})` : st}
+                  {st === 'ALL' ? `All (${bookings.length})` : st === 'PENDING_PRINCIPAL' ? 'Awaiting Principal' : st}
                 </button>
               ))}
             </div>
@@ -463,10 +463,12 @@ export const AdminReportsPage: React.FC = () => {
                             ? 'bg-emerald-50 text-emerald-700 border-emerald-300 dark:bg-emerald-950/60 dark:text-emerald-300 dark:border-emerald-800'
                             : b.status === 'PENDING'
                             ? 'bg-amber-50 text-amber-700 border-amber-300 dark:bg-amber-950/60 dark:text-amber-300 dark:border-amber-800'
+                            : b.status === 'PENDING_PRINCIPAL'
+                            ? 'bg-indigo-50 text-indigo-700 border-indigo-300 dark:bg-indigo-950/60 dark:text-indigo-300 dark:border-indigo-800'
                             : 'bg-rose-50 text-rose-700 border-rose-300 dark:bg-rose-950/60 dark:text-rose-300 dark:border-rose-800'
                         }`}
                       >
-                        {b.status}
+                        {b.status === 'PENDING_PRINCIPAL' ? 'AWAITING PRINCIPAL' : b.status}
                       </span>
                     </td>
                   </tr>

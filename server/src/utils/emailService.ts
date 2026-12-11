@@ -75,7 +75,7 @@ export async function deliverOutboundEmail(opts: {
   html: string;
   text?: string;
   attachments?: any[];
-}): Promise<{ delivered: boolean; channel: 'BREVO' | 'SMTP' | 'SIMULATED' }> {
+}): Promise<{ delivered: boolean; channel: 'BREVO' | 'SMTP' | 'SIMULATED'; error?: string }> {
   const fromAddress =
     process.env.SMTP_FROM?.trim() ||
     (process.env.BREVO_SENDER_EMAIL?.trim()
@@ -146,9 +146,9 @@ export async function deliverOutboundEmail(opts: {
       });
       console.log(`[EmailService:SMTP] Delivered "${opts.subject}" to [${opts.to}]`);
       return { delivered: true, channel: 'SMTP' };
-    } catch (smtpErr) {
+    } catch (smtpErr: any) {
       console.error(`[EmailService:SMTP] Failed sending to [${opts.to}]:`, smtpErr);
-      return { delivered: false, channel: 'SMTP' };
+      return { delivered: false, channel: 'SMTP', error: smtpErr?.message || 'SMTP delivery failed' };
     }
   }
 
@@ -876,7 +876,7 @@ export async function sendAccountOtpEmail(opts: {
   otpCode: string;
   purpose: 'FORGOT_PASSWORD' | 'CHANGE_EMAIL';
   recipientName?: string;
-}): Promise<{ delivered: boolean; channel: 'BREVO' | 'SMTP' | 'SIMULATED' }> {
+}): Promise<{ delivered: boolean; channel: 'BREVO' | 'SMTP' | 'SIMULATED'; error?: string }> {
   const isReset = opts.purpose === 'FORGOT_PASSWORD';
   const title = isReset ? 'Password Reset Verification OTP' : 'New Email Verification OTP';
   const desc = isReset

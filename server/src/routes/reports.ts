@@ -28,6 +28,7 @@ router.get('/summary', authenticate, requireRole('ADMIN', 'SUPER_ADMIN', 'EXECUT
     // Counts
     const totalVehicles = await prisma.vehicle.count();
     const pendingBookings = await prisma.booking.count({ where: { status: 'PENDING' } });
+    const pendingPrincipalBookings = await prisma.booking.count({ where: { status: 'PENDING_PRINCIPAL' } });
     const approvedBookings = await prisma.booking.count({ where: { status: 'APPROVED' } });
     const rejectedBookings = await prisma.booking.count({ where: { status: 'REJECTED' } });
     const cancelledBookings = await prisma.booking.count({ where: { status: 'CANCELLED' } });
@@ -149,6 +150,7 @@ router.get('/summary', authenticate, requireRole('ADMIN', 'SUPER_ADMIN', 'EXECUT
         availableToday,
         bookedToday,
         pendingBookings,
+        pendingPrincipalBookings,
         upcomingBookings,
         blockedDatesCount,
         cancelledBookings,
@@ -162,7 +164,8 @@ router.get('/summary', authenticate, requireRole('ADMIN', 'SUPER_ADMIN', 'EXECUT
       monthlyTrends,
       statusDistribution: [
         { name: 'Approved', count: approvedBookings, color: '#10B981' },
-        { name: 'Pending', count: pendingBookings, color: '#F59E0B' },
+        { name: 'Pending (Stage 1)', count: pendingBookings, color: '#F59E0B' },
+        { name: 'Awaiting Principal', count: pendingPrincipalBookings, color: '#6366F1' },
         { name: 'Cancelled', count: cancelledBookings, color: '#EF4444' },
         { name: 'Rejected', count: rejectedBookings, color: '#6B7280' },
       ],
@@ -399,8 +402,8 @@ router.get('/storage-metrics', authenticate, requireRole('ADMIN', 'SUPER_ADMIN')
   }
 });
 
-// GET /api/reports/range-preview (Super Admin Only)
-router.get('/range-preview', authenticate, requireRole('SUPER_ADMIN'), async (req: AuthRequest, res: Response): Promise<void> => {
+// GET /api/reports/range-preview (Master Admin & Transport Manager)
+router.get('/range-preview', authenticate, requireRole('ADMIN', 'SUPER_ADMIN'), async (req: AuthRequest, res: Response): Promise<void> => {
   try {
     const { startDate, endDate, status } = req.query as { startDate?: string; endDate?: string; status?: string };
 
@@ -577,8 +580,8 @@ router.get('/export-range', authenticate, requireRole('ADMIN', 'SUPER_ADMIN', 'E
   }
 });
 
-// POST /api/reports/purge-range (Super Admin Only)
-router.post('/purge-range', authenticate, requireRole('SUPER_ADMIN'), apiMutationRateLimiter, async (req: AuthRequest, res: Response): Promise<void> => {
+// POST /api/reports/purge-range (Master Admin & Transport Manager)
+router.post('/purge-range', authenticate, requireRole('ADMIN', 'SUPER_ADMIN'), apiMutationRateLimiter, async (req: AuthRequest, res: Response): Promise<void> => {
   try {
     const { startDate, endDate, status, confirmationKeyword } = req.body || {};
 
@@ -680,8 +683,8 @@ router.post('/purge-range', authenticate, requireRole('SUPER_ADMIN'), apiMutatio
   }
 });
 
-// POST /api/reports/purge-orphans (Super Admin Only)
-router.post('/purge-orphans', authenticate, requireRole('SUPER_ADMIN'), apiMutationRateLimiter, async (req: AuthRequest, res: Response): Promise<void> => {
+// POST /api/reports/purge-orphans (Master Admin & Transport Manager)
+router.post('/purge-orphans', authenticate, requireRole('ADMIN', 'SUPER_ADMIN'), apiMutationRateLimiter, async (req: AuthRequest, res: Response): Promise<void> => {
   try {
     const { confirmationKeyword } = req.body || {};
 

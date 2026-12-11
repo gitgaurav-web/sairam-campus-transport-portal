@@ -18,7 +18,7 @@ import { StatusBadge } from '../components/StatusBadge';
 import { CampusTransitExplorer } from '../components/CampusTransitExplorer';
 
 export const HomePage: React.FC = () => {
-  const { isAdmin } = useAuth();
+  const { isAdmin, isExecutive } = useAuth();
   const [vehicles, setVehicles] = useState<Vehicle[]>([]);
   const [routes, setRoutes] = useState<CampusRoute[]>([]);
   const [selectedRouteId, setSelectedRouteId] = useState<string>('route-101');
@@ -28,7 +28,7 @@ export const HomePage: React.FC = () => {
     const loadHomeData = async () => {
       try {
         const [vehiclesData, routesData] = await Promise.all([
-          isAdmin ? apiRequest<Vehicle[]>('/vehicles').catch(() => []) : Promise.resolve([]),
+          isAdmin || isExecutive ? apiRequest<Vehicle[]>('/vehicles').catch(() => []) : Promise.resolve([]),
           apiRequest<CampusRoute[]>('/routes').catch(() => []),
         ]);
         setVehicles(vehiclesData);
@@ -41,7 +41,7 @@ export const HomePage: React.FC = () => {
       }
     };
     loadHomeData();
-  }, [isAdmin]);
+  }, [isAdmin, isExecutive]);
 
   const handleSelectRouteForMap = (routeId: string, stopName?: string) => {
     setSelectedRouteId(routeId);
@@ -93,7 +93,7 @@ export const HomePage: React.FC = () => {
                 <span>All Bus Routes</span>
                 <ChevronRight className="h-4 w-4" />
               </Link>
-              {isAdmin ? (
+              {isAdmin || isExecutive ? (
                 <Link
                   to="/calendar"
                   className="inline-flex items-center gap-2 px-5 py-3 rounded-xl border border-slate-700 bg-white/10 hover:bg-white/20 text-white font-bold text-xs backdrop-blur-sm transition"

@@ -618,14 +618,17 @@ router.get('/', authenticate, requireRole('ADMIN', 'SUPER_ADMIN', 'PRINCIPAL', '
     }
     if (search && search.trim()) {
       const q = search.trim();
+      const isPg = /^postgres(ql)?:\/\//i.test(process.env.DATABASE_URL || '');
+      const ciContains = (val: string) =>
+        isPg ? ({ contains: val, mode: 'insensitive' } as any) : { contains: val };
       whereClause.OR = [
-        { bookingId: { contains: q } },
-        { eventName: { contains: q } },
-        { requestedBy: { contains: q } },
-        { coordinatorName: { contains: q } },
-        { pickupLocation: { contains: q } },
-        { dropLocation: { contains: q } },
-        { user: { name: { contains: q } } },
+        { bookingId: ciContains(q) },
+        { eventName: ciContains(q) },
+        { requestedBy: ciContains(q) },
+        { coordinatorName: ciContains(q) },
+        { pickupLocation: ciContains(q) },
+        { dropLocation: ciContains(q) },
+        { user: { name: ciContains(q) } },
       ];
     }
 

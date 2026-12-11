@@ -28,6 +28,27 @@ export const AdminLayout: React.FC = () => {
     }
   }
 
+  // COO Executive (Read-Only) can ONLY access read-only views (never Pending action queue or mutation pages)
+  if (isExecutive) {
+    const allowedExecSubpaths = [
+      '/admin/bookings',
+      '/admin/calendar',
+      '/admin/vehicles',
+      '/admin/drivers',
+      '/admin/reports',
+      '/admin/logs',
+      '/admin/users',
+      '/admin/settings',
+    ];
+    const isExecAllowed =
+      location.pathname === '/admin' ||
+      location.pathname === '/admin/' ||
+      allowedExecSubpaths.some((p) => location.pathname.startsWith(p));
+    if (!isExecAllowed) {
+      return <Navigate to="/admin" replace />;
+    }
+  }
+
   return (
     <div className="max-w-[1440px] 2xl:max-w-screen-2xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
       <div className="flex flex-col md:flex-row gap-6 items-start">

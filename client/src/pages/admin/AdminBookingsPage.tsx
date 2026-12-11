@@ -465,7 +465,8 @@ export const AdminBookingsPage: React.FC = () => {
         >
           <option value="ALL">All Statuses</option>
           <option value="APPROVED">Approved / Booked</option>
-          <option value="PENDING">Pending</option>
+          <option value="PENDING">Pending (Transport Desk)</option>
+          <option value="PENDING_PRINCIPAL">Awaiting Principal</option>
           <option value="CANCELLED">Cancelled</option>
           <option value="REJECTED">Rejected</option>
         </select>
