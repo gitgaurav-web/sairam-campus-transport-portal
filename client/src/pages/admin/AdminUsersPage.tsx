@@ -28,7 +28,8 @@ import { useAuth } from '../../contexts/AuthContext';
 import { useSettings } from '../../contexts/SettingsContext';
 
 export const AdminUsersPage: React.FC = () => {
-  const { isSuperAdmin, user: currentUser } = useAuth();
+  const { isAdmin, user: currentUser } = useAuth();
+  const canManageUsers = isAdmin;
   const { settings } = useSettings();
   const [users, setUsers] = useState<User[]>([]);
   const [departments, setDepartments] = useState<Department[]>([]);
@@ -121,8 +122,8 @@ export const AdminUsersPage: React.FC = () => {
   };
 
   const handleRoleChange = async (userId: string, newRole: string) => {
-    if (!isSuperAdmin) {
-      alert('Only Super Administrator has authorization to alter user privileges.');
+    if (!canManageUsers) {
+      alert('Only Master Admin / Transport Manager has authorization to alter user privileges.');
       return;
     }
 
@@ -138,8 +139,8 @@ export const AdminUsersPage: React.FC = () => {
   };
 
   const handleDepartmentChange = async (userId: string, newDeptId: string) => {
-    if (!isSuperAdmin) {
-      alert('Only Super Administrator can reassign faculty departments.');
+    if (!canManageUsers) {
+      alert('Only Master Admin / Transport Manager can reassign faculty departments.');
       return;
     }
 
@@ -155,8 +156,8 @@ export const AdminUsersPage: React.FC = () => {
   };
 
   const handleStatusChange = async (userId: string, newStatus: string) => {
-    if (!isSuperAdmin) {
-      alert('Only Super Administrator can alter user account activation status.');
+    if (!canManageUsers) {
+      alert('Only Master Admin / Transport Manager can alter user account activation status.');
       return;
     }
 
@@ -331,6 +332,10 @@ export const AdminUsersPage: React.FC = () => {
         return 'bg-purple-100 text-purple-800 dark:bg-purple-950/60 dark:text-purple-300 border border-purple-200 dark:border-purple-800';
       case 'ADMIN':
         return 'bg-blue-100 text-blue-800 dark:bg-blue-950/60 dark:text-blue-300 border border-blue-200 dark:border-blue-800';
+      case 'PRINCIPAL':
+        return 'bg-indigo-100 text-indigo-800 dark:bg-indigo-950/60 dark:text-indigo-300 border border-indigo-200 dark:border-indigo-800';
+      case 'EXECUTIVE':
+        return 'bg-cyan-100 text-cyan-800 dark:bg-cyan-950/60 dark:text-cyan-300 border border-cyan-200 dark:border-cyan-800';
       case 'FACULTY':
         return 'bg-emerald-100 text-emerald-800 dark:bg-emerald-950/60 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-800';
       default:
@@ -368,7 +373,7 @@ export const AdminUsersPage: React.FC = () => {
             <RefreshCw className={`w-4 h-4 ${loading ? 'animate-spin' : ''}`} />
           </button>
 
-          {isSuperAdmin && (
+          {canManageUsers && (
             <button
               onClick={() => setShowAddModal(true)}
               className="flex items-center gap-2 px-4 py-2.5 bg-blue-600 hover:bg-blue-700 text-white font-bold text-xs rounded-xl shadow-sm shadow-blue-500/20 transition"
@@ -587,9 +592,9 @@ export const AdminUsersPage: React.FC = () => {
 
         <div className="flex items-center justify-between text-[11px] text-slate-500 dark:text-slate-400 pt-1 border-t border-slate-100 dark:border-slate-800">
           <span>Showing {filteredUsers.length} of {users.length} registered accounts</span>
-          {isSuperAdmin && (
+          {canManageUsers && (
             <span className="text-purple-600 dark:text-purple-400 font-semibold">
-              Super Admin Mode: Role & Department dropdowns active
+              Admin Mode: Role, Password Reset &amp; Department controls active
             </span>
           )}
         </div>
@@ -621,7 +626,7 @@ export const AdminUsersPage: React.FC = () => {
                   <th className="py-3 px-4">Role Privileges</th>
                   <th className="py-3 px-4">Account Status</th>
                   <th className="py-3 px-4 text-center">Bookings</th>
-                  {isSuperAdmin && <th className="py-3 px-4 text-center">Action</th>}
+                  {canManageUsers && <th className="py-3 px-4 text-center">Action</th>}
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
@@ -657,7 +662,7 @@ export const AdminUsersPage: React.FC = () => {
 
                       {/* Department */}
                       <td className="py-3.5 px-4">
-                        {isSuperAdmin ? (
+                        {canManageUsers ? (
                           <div className={`relative inline-block text-left ${openDropdownId === `dept-${u.id}` ? 'z-40' : ''}`}>
                             <button
                               type="button"
@@ -724,7 +729,7 @@ export const AdminUsersPage: React.FC = () => {
 
                       {/* Role Privileges */}
                       <td className="py-3.5 px-4">
-                        {isSuperAdmin ? (
+                        {canManageUsers ? (
                           <div className={`relative inline-block text-left ${openDropdownId === `role-${u.id}` ? 'z-40' : ''}`}>
                             <button
                               type="button"
@@ -753,8 +758,10 @@ export const AdminUsersPage: React.FC = () => {
                                     Set Role Privilege
                                   </div>
                                   {[
-                                    { role: 'SUPER_ADMIN', badge: 'bg-purple-100 text-purple-800 dark:bg-purple-950/70 dark:text-purple-300', desc: 'Full control & settings' },
-                                    { role: 'ADMIN', badge: 'bg-blue-100 text-blue-800 dark:bg-blue-950/70 dark:text-blue-300', desc: 'Approve & manage fleet' },
+                                    { role: 'SUPER_ADMIN', badge: 'bg-purple-100 text-purple-800 dark:bg-purple-950/70 dark:text-purple-300', desc: 'Master Admin (Full Control)' },
+                                    { role: 'ADMIN', badge: 'bg-blue-100 text-blue-800 dark:bg-blue-950/70 dark:text-blue-300', desc: 'Transport Manager' },
+                                    { role: 'PRINCIPAL', badge: 'bg-indigo-100 text-indigo-800 dark:bg-indigo-950/70 dark:text-indigo-300', desc: 'Stage 2 Final Approver' },
+                                    { role: 'EXECUTIVE', badge: 'bg-cyan-100 text-cyan-800 dark:bg-cyan-950/70 dark:text-cyan-300', desc: 'COO Read-Only + Downloads' },
                                     { role: 'FACULTY', badge: 'bg-emerald-100 text-emerald-800 dark:bg-emerald-950/70 dark:text-emerald-300', desc: 'Request vehicle requisitions' },
                                     { role: 'USER', badge: 'bg-slate-100 text-slate-800 dark:bg-slate-800 dark:text-slate-200', desc: 'Standard viewing access' },
                                   ].map((r) => (
@@ -791,7 +798,7 @@ export const AdminUsersPage: React.FC = () => {
                       {/* Account Status */}
                       <td className="py-3.5 px-4">
                         <div className={`relative inline-block text-left ${openDropdownId === `status-${u.id}` ? 'z-40' : ''}`}>
-                          {isSuperAdmin && !isCurrentSuper ? (
+                          {canManageUsers && !isCurrentSuper ? (
                             <>
                               <button
                                 type="button"
@@ -912,8 +919,8 @@ export const AdminUsersPage: React.FC = () => {
                         </span>
                       </td>
 
-                      {/* Action: Edit Profile & Delete User (Super Admin only) */}
-                      {isSuperAdmin && (
+                      {/* Action: Edit Profile & Reset Password (Admin & Master Admin only) */}
+                      {canManageUsers && (
                         <td className="py-3.5 px-4 text-center">
                           <div className="flex items-center justify-center gap-1.5">
                             <button
@@ -927,7 +934,7 @@ export const AdminUsersPage: React.FC = () => {
 
                             {u.id === currentUser?.id ? (
                               <span className="text-[10px] text-blue-600 dark:text-blue-400 font-bold px-1.5 py-0.5 rounded bg-blue-50 dark:bg-blue-950/40">You</span>
-                            ) : ['iqac@sairamce.edu.in', 'coo@sairamce.edu.in'].includes(u.email.toLowerCase()) ? (
+                            ) : ['admin@sairamce.edu.in', 'iqac@sairamce.edu.in', 'coo@sairamce.edu.in', 'estate.admin@sairamce.edu.in'].includes(u.email.toLowerCase()) ? (
                               <span className="text-[10px] text-slate-400 font-medium italic">Root</span>
                             ) : (
                               <button
@@ -1080,8 +1087,10 @@ export const AdminUsersPage: React.FC = () => {
                     className="w-full px-3 py-2 text-xs rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-slate-900 dark:text-white font-semibold focus:outline-none focus:ring-1 focus:ring-blue-500"
                   >
                     <option value="FACULTY" className="bg-white dark:bg-slate-900 text-slate-900 dark:text-white">FACULTY (Request Bookings)</option>
-                    <option value="ADMIN" className="bg-white dark:bg-slate-900 text-slate-900 dark:text-white">ADMIN (Approve Bookings)</option>
-                    <option value="SUPER_ADMIN" className="bg-white dark:bg-slate-900 text-slate-900 dark:text-white">SUPER_ADMIN (Full Control)</option>
+                    <option value="ADMIN" className="bg-white dark:bg-slate-900 text-slate-900 dark:text-white">ADMIN (Transport Manager)</option>
+                    <option value="SUPER_ADMIN" className="bg-white dark:bg-slate-900 text-slate-900 dark:text-white">SUPER_ADMIN (Master Admin)</option>
+                    <option value="PRINCIPAL" className="bg-white dark:bg-slate-900 text-slate-900 dark:text-white">PRINCIPAL (Stage 2 Approver)</option>
+                    <option value="EXECUTIVE" className="bg-white dark:bg-slate-900 text-slate-900 dark:text-white">EXECUTIVE (COO Read-Only)</option>
                     <option value="USER" className="bg-white dark:bg-slate-900 text-slate-900 dark:text-white">USER (Student / Staff)</option>
                   </select>
                 </div>
@@ -1219,8 +1228,10 @@ export const AdminUsersPage: React.FC = () => {
                   >
                     <option value="USER">USER (Student / Staff)</option>
                     <option value="FACULTY">FACULTY (Request Bookings)</option>
-                    <option value="ADMIN">ADMIN (Approve Bookings)</option>
-                    <option value="SUPER_ADMIN">SUPER_ADMIN (Full Control)</option>
+                    <option value="ADMIN">ADMIN (Transport Manager)</option>
+                    <option value="SUPER_ADMIN">SUPER_ADMIN (Master Admin)</option>
+                    <option value="PRINCIPAL">PRINCIPAL (Stage 2 Approver)</option>
+                    <option value="EXECUTIVE">EXECUTIVE (COO Read-Only)</option>
                   </select>
                 </div>
 

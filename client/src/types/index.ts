@@ -2,7 +2,7 @@ export interface User {
   id: string;
   name: string;
   email: string;
-  role: 'USER' | 'FACULTY' | 'ADMIN' | 'SUPER_ADMIN' | 'PRINCIPAL';
+  role: 'USER' | 'FACULTY' | 'ADMIN' | 'SUPER_ADMIN' | 'PRINCIPAL' | 'EXECUTIVE';
   phone?: string;
   department?: Department | string | null;
   departmentId?: string | null;

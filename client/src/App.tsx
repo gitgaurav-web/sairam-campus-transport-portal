@@ -86,7 +86,7 @@ export function App() {
                     <Route
                       path="/vehicles"
                       element={
-                        <ProtectedRoute allowedRoles={['ADMIN', 'SUPER_ADMIN']}>
+                        <ProtectedRoute allowedRoles={['ADMIN', 'SUPER_ADMIN', 'EXECUTIVE']}>
                           <VehiclesPage />
                         </ProtectedRoute>
                       }
@@ -94,7 +94,7 @@ export function App() {
                     <Route
                       path="/availability"
                       element={
-                        <ProtectedRoute allowedRoles={['ADMIN', 'SUPER_ADMIN']}>
+                        <ProtectedRoute allowedRoles={['ADMIN', 'SUPER_ADMIN', 'EXECUTIVE']}>
                           <AvailabilityPage />
                         </ProtectedRoute>
                       }
@@ -102,7 +102,7 @@ export function App() {
                     <Route
                       path="/calendar"
                       element={
-                        <ProtectedRoute allowedRoles={['ADMIN', 'SUPER_ADMIN']}>
+                        <ProtectedRoute allowedRoles={['ADMIN', 'SUPER_ADMIN', 'EXECUTIVE']}>
                           <CalendarPage />
                         </ProtectedRoute>
                       }
@@ -139,7 +139,7 @@ export function App() {
                     <Route
                       path="/admin"
                       element={
-                        <ProtectedRoute allowedRoles={['ADMIN', 'SUPER_ADMIN', 'PRINCIPAL']}>
+                        <ProtectedRoute allowedRoles={['ADMIN', 'SUPER_ADMIN', 'PRINCIPAL', 'EXECUTIVE']}>
                           <AdminLayout />
                         </ProtectedRoute>
                       }

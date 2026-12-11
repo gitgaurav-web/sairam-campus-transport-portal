@@ -1,5 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import { useSearchParams } from 'react-router-dom';
+import { jsPDF } from 'jspdf';
 import { apiRequest, downloadCsvFile } from '../../services/api';
 import { useAuth } from '../../contexts/AuthContext';
 import { Booking, Hall, Department, Driver } from '../../types';
@@ -31,7 +32,7 @@ import {
 } from 'lucide-react';
 
 export const AdminBookingsPage: React.FC = () => {
-  const { isAdmin, isPrincipal } = useAuth();
+  const { isAdmin, isPrincipal, isExecutive } = useAuth();
   const [searchParams] = useSearchParams();
   const [bookings, setBookings] = useState<Booking[]>([]);
   const [halls, setHalls] = useState<Hall[]>([]);
@@ -43,6 +44,43 @@ export const AdminBookingsPage: React.FC = () => {
   const [search, setSearch] = useState(searchParams.get('search') || '');
   const [hallFilter, setHallFilter] = useState('ALL');
   const [statusFilter, setStatusFilter] = useState('ALL');
+
+  const handleDownloadGatePassPdf = (b: Booking) => {
+    const doc = new jsPDF();
+    doc.setFontSize(14);
+    doc.setFont('helvetica', 'bold');
+    doc.text('SRI SAIRAM COLLEGE OF ENGINEERING', 105, 18, { align: 'center' });
+    doc.setFontSize(10);
+    doc.setFont('helvetica', 'normal');
+    doc.text('Institutional Transport Gate Pass & Requisition Summary', 105, 25, { align: 'center' });
+    doc.line(15, 29, 195, 29);
+
+    let y = 38;
+    const line = (label: string, val: string) => {
+      doc.setFont('helvetica', 'bold');
+      doc.text(`${label}:`, 20, y);
+      doc.setFont('helvetica', 'normal');
+      doc.text(val || 'N/A', 70, y);
+      y += 7;
+    };
+    line('Booking Voucher ID', b.bookingId);
+    line('Status', b.status);
+    line('Trip / Purpose', `${b.eventName} (${b.purpose})`);
+    line('Travel Dates', `${b.bookingDate}${b.endDate && b.endDate !== b.bookingDate ? ` to ${b.endDate}` : ''}`);
+    line('Timings', `${b.startTime} - ${b.endTime}`);
+    line('Route', `${b.pickupLocation || 'Campus Gate 1'} -> ${b.dropLocation || 'Destination'}`);
+    line('Passengers', String(b.passengerCount || 1));
+    line('Coordinator', `${b.coordinatorName || b.requestedBy} (${b.contactNumber || ''})`);
+    line('Department', b.department?.name || 'Institutional');
+    line('Assigned Vehicle', b.vehicle ? `${b.vehicle.name} (${b.vehicle.registrationNo})` : 'Pending Allocation');
+    line('Assigned Driver', b.assignedDriverName ? `${b.assignedDriverName} (${b.assignedDriverPhone || ''})` : 'TBA');
+    if (b.foodRequired && b.foodDetails) line('Food / Mess', b.foodDetails);
+    if (b.storeRequired && b.storeDetails) line('Store Requisition', b.storeDetails);
+    if (b.adminNotes) line('Official Remarks', b.adminNotes);
+    if (b.rejectionReason) line('Rejection Reason', b.rejectionReason);
+
+    doc.save(`Gate_Pass_${b.bookingId}.pdf`);
+  };
 
   const handleNotifyDriver = async (booking: Booking, overrideDriverPhone?: string, overrideDriverName?: string) => {
     try {
@@ -592,13 +630,32 @@ export const AdminBookingsPage: React.FC = () => {
                         )}
                       </td>
                       <td className="py-3 px-3 text-center whitespace-nowrap">
-                        {isPast ? (
+                        {isPast && isAdmin ? (
                           <div
                             title="This event date has passed. Historical records are permanently locked and cannot be modified."
                             className="inline-flex items-center justify-center gap-1.5 px-3 py-1.5 rounded-xl bg-slate-100 dark:bg-slate-800/80 text-slate-400 dark:text-slate-500 font-semibold text-xs border border-slate-200 dark:border-slate-700/60 cursor-not-allowed select-none shadow-2xs"
                           >
                             <Lock className="w-3.5 h-3.5 text-slate-400 dark:text-slate-500" />
                             <span>Locked (Past)</span>
+                          </div>
+                        ) : isExecutive ? (
+                          <div className="flex items-center justify-center gap-1.5">
+                            <button
+                              type="button"
+                              onClick={() => openActionModal(b)}
+                              className="px-2.5 py-1.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-slate-700 dark:text-slate-200 text-xs font-semibold hover:bg-slate-100 cursor-pointer"
+                              title="View Trip Details (Read-Only)"
+                            >
+                              View
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => handleDownloadGatePassPdf(b)}
+                              className="px-2.5 py-1.5 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-xs font-bold cursor-pointer"
+                              title="Download Gate Pass PDF"
+                            >
+                              PDF
+                            </button>
                           </div>
                         ) : (
                           <div className={`action-dropdown-container relative inline-block text-left ${openDropdownId === b.id ? 'z-50' : ''}`}>
@@ -621,7 +678,19 @@ export const AdminBookingsPage: React.FC = () => {
                                 isLastRows ? 'bottom-full mb-1.5 origin-bottom' : 'top-full mt-1.5 origin-top'
                               } w-52 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 shadow-2xl py-2 z-50 text-xs font-medium`}
                             >
-                                {/* Option 1: Notice / Remarks */}
+                                {/* Option 1: Notice / Remarks + PDF Download */}
+                                <button
+                                  type="button"
+                                  onClick={() => {
+                                    setOpenDropdownId(null);
+                                    handleDownloadGatePassPdf(b);
+                                  }}
+                                  className="w-full text-left px-4 py-2 flex items-center gap-2.5 text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-800 transition cursor-pointer"
+                                >
+                                  <FileSpreadsheet className="w-3.5 h-3.5 text-indigo-500" />
+                                  <span>Download PDF Pass</span>
+                                </button>
+                                {!isExecutive && (
                                 <button
                                   type="button"
                                   onClick={() => {
@@ -633,6 +702,7 @@ export const AdminBookingsPage: React.FC = () => {
                                   <MessageSquare className="w-3.5 h-3.5 text-blue-500" />
                                   <span>{b.adminNotes ? 'Notice / Remarks' : 'Add Notice / Remarks'}</span>
                                 </button>
+                                )}
 
                                 {/* Option 1.5: WhatsApp Duty Slip to Driver */}
                                 {isAdmin && (b.assignedDriverPhone || b.vehicle?.driverPhone) && (

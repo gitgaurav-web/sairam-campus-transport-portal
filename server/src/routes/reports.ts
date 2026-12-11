@@ -19,8 +19,8 @@ function formatBytes(bytes: number, decimals = 2): string {
   return parseFloat((bytes / Math.pow(k, i)).toFixed(dm)) + ' ' + sizes[i];
 }
 
-// GET /api/reports/summary
-router.get('/summary', authenticate, requireRole('ADMIN', 'SUPER_ADMIN'), async (_req: AuthRequest, res: Response): Promise<void> => {
+// GET /api/reports/summary (Master Admin, Transport Manager, Read-Only COO)
+router.get('/summary', authenticate, requireRole('ADMIN', 'SUPER_ADMIN', 'EXECUTIVE'), async (_req: AuthRequest, res: Response): Promise<void> => {
   try {
     const today = getLocalIsoDate();
 
@@ -172,10 +172,32 @@ router.get('/summary', authenticate, requireRole('ADMIN', 'SUPER_ADMIN'), async 
   }
 });
 
-// GET /api/reports/export-csv
-router.get('/export-csv', authenticate, requireRole('ADMIN', 'SUPER_ADMIN'), async (_req: AuthRequest, res: Response): Promise<void> => {
+// GET /api/reports/export-csv (Supports optional ?startDate=&endDate=&departmentId=&status= filters)
+router.get('/export-csv', authenticate, requireRole('ADMIN', 'SUPER_ADMIN', 'EXECUTIVE'), async (req: AuthRequest, res: Response): Promise<void> => {
   try {
+    const { startDate, endDate, departmentId, status } = req.query as {
+      startDate?: string;
+      endDate?: string;
+      departmentId?: string;
+      status?: string;
+    };
+
+    const whereClause: any = {};
+    if (startDate && isValidStrictIsoDate(startDate)) {
+      whereClause.bookingDate = { ...(whereClause.bookingDate || {}), gte: startDate };
+    }
+    if (endDate && isValidStrictIsoDate(endDate)) {
+      whereClause.bookingDate = { ...(whereClause.bookingDate || {}), lte: endDate };
+    }
+    if (departmentId && departmentId !== 'ALL') {
+      whereClause.departmentId = departmentId;
+    }
+    if (status && status !== 'ALL') {
+      whereClause.status = status;
+    }
+
     const bookings = await prisma.booking.findMany({
+      where: whereClause,
       include: { vehicle: true, department: true },
       orderBy: { bookingDate: 'desc' },
     });
@@ -232,8 +254,72 @@ router.get('/export-csv', authenticate, requireRole('ADMIN', 'SUPER_ADMIN'), asy
   }
 });
 
-// GET /api/reports/storage-metrics (Super Admin Only)
-router.get('/storage-metrics', authenticate, requireRole('SUPER_ADMIN'), async (_req: AuthRequest, res: Response): Promise<void> => {
+// GET /api/reports/export-logs-csv - One-click Audit Logs Register CSV Export (Admin / Manager / Read-Only COO)
+router.get('/export-logs-csv', authenticate, requireRole('ADMIN', 'SUPER_ADMIN', 'EXECUTIVE'), async (_req: AuthRequest, res: Response): Promise<void> => {
+  try {
+    const logs = await prisma.activityLog.findMany({
+      include: { user: { select: { name: true, email: true, role: true } } },
+      orderBy: { createdAt: 'desc' },
+      take: 500,
+    });
+
+    const headers = ['Timestamp (IST)', 'Actor Name', 'Actor Email', 'Role', 'Action', 'Entity Type', 'Entity ID', 'Details'];
+    const rows = logs.map((l) => [
+      `"${new Date(l.createdAt).toLocaleString('en-IN', { timeZone: 'Asia/Kolkata' })}"`,
+      `"${(l.user?.name || 'System').replace(/"/g, '""')}"`,
+      `"${(l.user?.email || 'system').replace(/"/g, '""')}"`,
+      `"${l.user?.role || 'SYSTEM'}"`,
+      `"${l.action}"`,
+      `"${l.entityType || ''}"`,
+      `"${l.entityId || ''}"`,
+      `"${(l.description || '').replace(/"/g, '""')}"`,
+    ]);
+
+    const csv = [headers.join(','), ...rows.map((r) => r.join(','))].join('\n');
+    res.setHeader('Content-Type', 'text/csv');
+    res.setHeader('Content-Disposition', 'attachment; filename="sairam_transport_audit_logs.csv"');
+    res.status(200).send(csv);
+  } catch (error) {
+    res.status(500).json({ error: 'Failed to export audit logs CSV.' });
+  }
+});
+
+// GET /api/reports/system-health - Handover diagnostic status for Admin Control Center & COO View
+router.get('/system-health', authenticate, requireRole('ADMIN', 'SUPER_ADMIN', 'EXECUTIVE'), async (_req: AuthRequest, res: Response): Promise<void> => {
+  try {
+    const [usersCount, bookingsCount, vehiclesCount, driversCount, logsCount, slaSetting] = await Promise.all([
+      prisma.user.count(),
+      prisma.booking.count(),
+      prisma.vehicle.count(),
+      prisma.driver.count(),
+      prisma.activityLog.count(),
+      prisma.systemSetting.findUnique({ where: { key: 'slaRemindersEnabled' } }),
+    ]);
+
+    const smtpConfigured = Boolean(
+      process.env.SMTP_HOST?.trim() &&
+      process.env.SMTP_USER?.trim() &&
+      process.env.SMTP_PASS?.trim()
+    );
+
+    res.json({
+      status: 'HEALTHY',
+      dbConnected: true,
+      smtpConfigured,
+      smtpUser: process.env.SMTP_USER?.trim() || null,
+      whatsappApiConfigured: Boolean(process.env.WHATSAPP_API_URL?.trim() && process.env.WHATSAPP_API_TOKEN?.trim()),
+      slaRemindersEnabled: slaSetting ? slaSetting.value !== 'false' : true,
+      uptimeSeconds: Math.round(process.uptime()),
+      nodeEnv: process.env.NODE_ENV || 'development',
+      counts: { usersCount, bookingsCount, vehiclesCount, driversCount, logsCount },
+    });
+  } catch (error) {
+    res.status(500).json({ error: 'Failed to inspect system health.' });
+  }
+});
+
+// GET /api/reports/storage-metrics (Admin & Super Admin)
+router.get('/storage-metrics', authenticate, requireRole('ADMIN', 'SUPER_ADMIN'), async (_req: AuthRequest, res: Response): Promise<void> => {
   try {
     const totalBookings = await prisma.booking.count();
     const oldestBooking = await prisma.booking.findFirst({
@@ -384,8 +470,8 @@ router.get('/range-preview', authenticate, requireRole('SUPER_ADMIN'), async (re
   }
 });
 
-// GET /api/reports/export-range (Super Admin Only)
-router.get('/export-range', authenticate, requireRole('SUPER_ADMIN'), async (req: AuthRequest, res: Response): Promise<void> => {
+// GET /api/reports/export-range (Master Admin, Transport Manager & Read-Only COO)
+router.get('/export-range', authenticate, requireRole('ADMIN', 'SUPER_ADMIN', 'EXECUTIVE'), async (req: AuthRequest, res: Response): Promise<void> => {
   try {
     const { startDate, endDate, status, format = 'csv' } = req.query as {
       startDate?: string;

@@ -466,8 +466,8 @@ router.post('/reminders/run', authenticate, requireRole('ADMIN', 'SUPER_ADMIN'),
   }
 });
 
-// GET /api/bookings/upcoming - Transport Manager & Principal Only (Fleet movements & upcoming schedules)
-router.get('/upcoming', authenticate, requireRole('ADMIN', 'SUPER_ADMIN', 'PRINCIPAL'), async (_req, res: Response): Promise<void> => {
+// GET /api/bookings/upcoming - Transport Manager, Principal & Read-Only COO (Fleet movements & upcoming schedules)
+router.get('/upcoming', authenticate, requireRole('ADMIN', 'SUPER_ADMIN', 'PRINCIPAL', 'EXECUTIVE'), async (_req, res: Response): Promise<void> => {
   try {
     const today = getLocalIsoDate();
     const bookings = await prisma.booking.findMany({
@@ -570,7 +570,7 @@ router.get('/track/:bookingId', authenticate, async (req: AuthRequest, res: Resp
       return;
     }
 
-    const isPriv = ['ADMIN', 'SUPER_ADMIN', 'PRINCIPAL'].includes(req.user!.role);
+    const isPriv = ['ADMIN', 'SUPER_ADMIN', 'PRINCIPAL', 'EXECUTIVE'].includes(req.user!.role);
     if (!isPriv && booking.userId !== req.user!.id) {
       res.status(403).json({ error: 'Access denied. You can only track your own vehicle requisitions.' });
       return;
@@ -593,8 +593,8 @@ router.get('/track/:bookingId', authenticate, async (req: AuthRequest, res: Resp
   }
 });
 
-// GET /api/bookings - Transport Manager & Principal list with search and filters
-router.get('/', authenticate, requireRole('ADMIN', 'SUPER_ADMIN', 'PRINCIPAL'), async (req: AuthRequest, res: Response): Promise<void> => {
+// GET /api/bookings - Transport Manager, Principal & Read-Only COO list with search and filters
+router.get('/', authenticate, requireRole('ADMIN', 'SUPER_ADMIN', 'PRINCIPAL', 'EXECUTIVE'), async (req: AuthRequest, res: Response): Promise<void> => {
   try {
     const { vehicleId, hallId, status, departmentId, search } = req.query as {
       vehicleId?: string;
@@ -670,7 +670,7 @@ router.get('/:id', authenticate, async (req: AuthRequest, res: Response): Promis
       return;
     }
 
-    const isPrivileged = ['ADMIN', 'SUPER_ADMIN', 'PRINCIPAL'].includes(req.user!.role);
+    const isPrivileged = ['ADMIN', 'SUPER_ADMIN', 'PRINCIPAL', 'EXECUTIVE'].includes(req.user!.role);
     if (!isPrivileged && booking.userId !== req.user!.id) {
       res.status(403).json({ error: 'Unauthorized to view this booking.' });
       return;

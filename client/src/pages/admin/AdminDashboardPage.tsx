@@ -1,6 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import { Link } from 'react-router-dom';
-import { apiRequest } from '../../services/api';
+import { apiRequest, downloadCsvFile } from '../../services/api';
+import { useAuth } from '../../contexts/AuthContext';
 import {
   Building2,
   Calendar,
@@ -15,6 +16,9 @@ import {
   Layers,
   Car,
   Bus,
+  Server,
+  Mail,
+  FileSpreadsheet,
 } from 'lucide-react';
 import {
   BarChart,
@@ -30,7 +34,11 @@ import {
 } from 'recharts';
 
 export const AdminDashboardPage: React.FC = () => {
+  const { isAdmin, isExecutive, user } = useAuth();
   const [data, setData] = useState<any>(null);
+  const [health, setHealth] = useState<any>(null);
+  const [testingEmail, setTestingEmail] = useState(false);
+  const [testEmailResult, setTestEmailResult] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
@@ -40,12 +48,32 @@ export const AdminDashboardPage: React.FC = () => {
   const loadSummary = async () => {
     try {
       setLoading(true);
-      const res = await apiRequest('/reports/summary');
+      const [res, healthRes] = await Promise.all([
+        apiRequest('/reports/summary'),
+        apiRequest('/reports/system-health').catch(() => null),
+      ]);
       setData(res);
+      setHealth(healthRes);
     } catch (err) {
       console.error(err);
     } finally {
       setLoading(false);
+    }
+  };
+
+  const handleTestSmtpEmail = async () => {
+    try {
+      setTestingEmail(true);
+      setTestEmailResult(null);
+      const res = await apiRequest<{ message?: string }>('/settings/test-email', {
+        method: 'POST',
+        body: JSON.stringify({ to: user?.email }),
+      });
+      setTestEmailResult(res.message || 'SMTP test completed.');
+    } catch (err: any) {
+      setTestEmailResult(err.message || 'SMTP test failed.');
+    } finally {
+      setTestingEmail(false);
     }
   };
 
@@ -81,29 +109,92 @@ export const AdminDashboardPage: React.FC = () => {
         </div>
 
         <div className="flex flex-wrap items-center gap-2">
-          <Link
-            to="/admin/pending"
-            className="px-3.5 py-2 rounded-xl bg-amber-500 hover:bg-amber-600 text-white font-semibold text-xs shadow-xs transition flex items-center gap-1.5"
+          {isAdmin && (
+            <>
+              <Link
+                to="/admin/pending"
+                className="px-3.5 py-2 rounded-xl bg-amber-500 hover:bg-amber-600 text-white font-semibold text-xs shadow-xs transition flex items-center gap-1.5"
+              >
+                <Clock className="w-3.5 h-3.5" />
+                <span>Review Pending ({metrics.pendingBookings})</span>
+              </Link>
+              <Link
+                to="/book"
+                className="px-3.5 py-2 rounded-xl bg-blue-600 hover:bg-blue-700 text-white font-semibold text-xs shadow-xs transition flex items-center gap-1.5"
+              >
+                <Plus className="w-3.5 h-3.5" />
+                <span>Book Vehicle</span>
+              </Link>
+              <Link
+                to="/admin/blocked-dates"
+                className="px-3.5 py-2 rounded-xl bg-slate-800 dark:bg-slate-700 hover:bg-slate-900 text-white font-semibold text-xs shadow-xs transition flex items-center gap-1.5"
+              >
+                <Ban className="w-3.5 h-3.5" />
+                <span>Block Date</span>
+              </Link>
+            </>
+          )}
+          <button
+            type="button"
+            onClick={() => downloadCsvFile('/reports/export-csv', 'sairam_trips_register.csv').catch((e) => alert(e.message))}
+            className="px-3.5 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 hover:bg-slate-50 text-slate-800 dark:text-slate-100 font-semibold text-xs shadow-xs transition flex items-center gap-1.5 cursor-pointer"
           >
-            <Clock className="w-3.5 h-3.5" />
-            <span>Review Pending ({metrics.pendingBookings})</span>
-          </Link>
-          <Link
-            to="/book"
-            className="px-3.5 py-2 rounded-xl bg-blue-600 hover:bg-blue-700 text-white font-semibold text-xs shadow-xs transition flex items-center gap-1.5"
+            <FileSpreadsheet className="w-3.5 h-3.5 text-emerald-600" />
+            <span>Download Trip CSV</span>
+          </button>
+          <button
+            type="button"
+            onClick={() => downloadCsvFile('/reports/export-logs-csv', 'sairam_audit_logs.csv').catch((e) => alert(e.message))}
+            className="px-3.5 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 hover:bg-slate-50 text-slate-800 dark:text-slate-100 font-semibold text-xs shadow-xs transition flex items-center gap-1.5 cursor-pointer"
           >
-            <Plus className="w-3.5 h-3.5" />
-            <span>New Booking</span>
-          </Link>
-          <Link
-            to="/admin/blocked-dates"
-            className="px-3.5 py-2 rounded-xl bg-slate-800 dark:bg-slate-700 hover:bg-slate-900 text-white font-semibold text-xs shadow-xs transition flex items-center gap-1.5"
-          >
-            <Ban className="w-3.5 h-3.5" />
-            <span>Block Date</span>
-          </Link>
+            <FileSpreadsheet className="w-3.5 h-3.5 text-blue-600" />
+            <span>Download Audit CSV</span>
+          </button>
         </div>
       </div>
+
+      {/* System Handover Health & Live Email Diagnostics */}
+      {health && (
+        <div className="p-5 rounded-3xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 shadow-xs space-y-3">
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+            <div className="flex items-center gap-2.5">
+              <div className="w-9 h-9 rounded-xl bg-emerald-50 dark:bg-emerald-950/60 text-emerald-600 dark:text-emerald-400 flex items-center justify-center">
+                <Server className="w-4 h-4" />
+              </div>
+              <div>
+                <h3 className="text-sm font-bold text-slate-900 dark:text-white">
+                  System Health &amp; Email Dispatch Status {isExecutive ? '(COO Read-Only)' : '(College Handover Monitor)'}
+                </h3>
+                <p className="text-[11px] text-slate-500 dark:text-slate-400">
+                  DB: <strong className="text-emerald-600">Connected</strong> ({health.counts?.usersCount || 0} Users, {health.counts?.bookingsCount || 0} Trips, {health.counts?.driversCount || 0} Drivers) • Gmail SMTP:{' '}
+                  <strong className={health.smtpConfigured ? 'text-emerald-600' : 'text-amber-600'}>
+                    {health.smtpConfigured ? `Live (${health.smtpUser})` : 'Simulation Mode'}
+                  </strong>{' '}
+                  • 24h/12h SLA Alerts: <strong>{health.slaRemindersEnabled ? 'Active' : 'Paused'}</strong>
+                </p>
+              </div>
+            </div>
+
+            {isAdmin && (
+              <button
+                type="button"
+                onClick={handleTestSmtpEmail}
+                disabled={testingEmail}
+                className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-blue-600 hover:bg-blue-700 disabled:opacity-50 text-white font-bold text-xs shadow-xs transition cursor-pointer shrink-0"
+              >
+                <Mail className="w-3.5 h-3.5" />
+                <span>{testingEmail ? 'Sending Test...' : 'Send Test Email'}</span>
+              </button>
+            )}
+          </div>
+
+          {testEmailResult && (
+            <div className="p-2.5 rounded-xl bg-blue-50 dark:bg-blue-950/40 border border-blue-200 dark:border-blue-800 text-xs text-blue-900 dark:text-blue-200 font-medium">
+              {testEmailResult}
+            </div>
+          )}
+        </div>
+      )}
 
       {/* Summary Stat Cards */}
       <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-4">

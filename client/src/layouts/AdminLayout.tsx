@@ -4,7 +4,7 @@ import { useAuth } from '../contexts/AuthContext';
 import { AdminSidebar } from '../components/AdminSidebar';
 
 export const AdminLayout: React.FC = () => {
-  const { user, loading, isAdmin, isPrincipal } = useAuth();
+  const { user, loading, isAdmin, isPrincipal, isExecutive } = useAuth();
   const location = useLocation();
 
   if (loading) {
@@ -15,7 +15,7 @@ export const AdminLayout: React.FC = () => {
     );
   }
 
-  if (!user || (!isAdmin && !isPrincipal)) {
+  if (!user || (!isAdmin && !isPrincipal && !isExecutive)) {
     return <Navigate to="/login?redirect=/admin" replace />;
   }
 
@@ -32,7 +32,20 @@ export const AdminLayout: React.FC = () => {
     <div className="max-w-[1440px] 2xl:max-w-screen-2xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
       <div className="flex flex-col md:flex-row gap-6 items-start">
         <AdminSidebar />
-        <main className="flex-1 w-full min-w-0">
+        <main className="flex-1 w-full min-w-0 space-y-4">
+          {isExecutive && (
+            <div className="p-3.5 rounded-2xl bg-indigo-50 dark:bg-indigo-950/40 border border-indigo-200 dark:border-indigo-800/70 flex flex-wrap items-center justify-between gap-2 text-xs text-indigo-900 dark:text-indigo-200">
+              <div className="flex items-center gap-2 font-semibold">
+                <span>👁️</span>
+                <span>
+                  <strong>COO Executive View (Read-Only):</strong> You can inspect all fleet data, trip records, audit logs, and download Gate Pass PDFs / CSV reports. Editing &amp; approvals are locked.
+                </span>
+              </div>
+              <span className="px-2.5 py-0.5 rounded-full bg-indigo-200/70 dark:bg-indigo-900 text-[10px] font-bold uppercase tracking-wider">
+                View &amp; Download Only
+              </span>
+            </div>
+          )}
           <Outlet />
         </main>
       </div>

@@ -7,8 +7,8 @@ import { getLocalIsoDate } from '../utils/dateValidation';
 
 const router = Router();
 
-// Transport Manager Only: Get all vehicles with live availability & upcoming schedule
-router.get('/', authenticate, requireRole('ADMIN', 'SUPER_ADMIN'), async (req: AuthRequest, res: Response): Promise<void> => {
+// Transport Manager, Master Admin & Read-Only COO: Get all vehicles with live availability & upcoming schedule
+router.get('/', authenticate, requireRole('ADMIN', 'SUPER_ADMIN', 'EXECUTIVE'), async (req: AuthRequest, res: Response): Promise<void> => {
   try {
     const today = getLocalIsoDate();
     const isAuthenticated = !!req.user;
@@ -110,8 +110,8 @@ router.get('/', authenticate, requireRole('ADMIN', 'SUPER_ADMIN'), async (req: A
   }
 });
 
-// Transport Manager Only: Vehicle by ID with upcoming bookings and next available date
-router.get('/:id', authenticate, requireRole('ADMIN', 'SUPER_ADMIN'), async (req: AuthRequest, res: Response): Promise<void> => {
+// Transport Manager, Master Admin & Read-Only COO: Vehicle by ID with upcoming bookings and next available date
+router.get('/:id', authenticate, requireRole('ADMIN', 'SUPER_ADMIN', 'EXECUTIVE'), async (req: AuthRequest, res: Response): Promise<void> => {
   try {
     const id = req.params.id as string;
     const vehicle = await prisma.vehicle.findUnique({

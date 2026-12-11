@@ -26,6 +26,32 @@ export async function ensureDatabaseInitialized(): Promise<void> {
       console.log('[DATABASE] Provisioned Principal approval account (principal@sairamce.edu.in).');
     }
 
+    // Always ensure dedicated College Master Admin account exists for handover (admin@sairamce.edu.in)
+    const existingMasterAdmin = await prisma.user.findUnique({
+      where: { email: 'admin@sairamce.edu.in' },
+    });
+    if (!existingMasterAdmin) {
+      const aSalt = await bcrypt.genSalt(10);
+      const adminPassHash = await bcrypt.hash('admin123', aSalt);
+      await prisma.user.create({
+        data: {
+          name: 'College Master Admin',
+          email: 'admin@sairamce.edu.in',
+          passwordHash: adminPassHash,
+          phone: '080-27830221',
+          role: 'SUPER_ADMIN',
+          status: 'ACTIVE',
+        },
+      });
+      console.log('[DATABASE] Provisioned College Master Admin account (admin@sairamce.edu.in).');
+    }
+
+    // Ensure COO account uses Read-Only EXECUTIVE role even on existing DBs
+    await prisma.user.updateMany({
+      where: { email: 'coo@sairamce.edu.in', role: { not: 'EXECUTIVE' } },
+      data: { role: 'EXECUTIVE', name: 'Arun Kumar R (COO)' },
+    });
+
     const vehicleCount = await prisma.vehicle.count();
     if (vehicleCount > 0) {
       console.log(`[DATABASE] Ready with ${vehicleCount} campus vehicles configured.`);
@@ -66,14 +92,14 @@ export async function ensureDatabaseInitialized(): Promise<void> {
     // Official Sri Sairam Institutional Accounts
     await prisma.user.upsert({
       where: { email: 'coo@sairamce.edu.in' },
-      update: { name: 'Arun Kumar R', role: 'ADMIN', status: 'ACTIVE', phone: '9840998877' },
+      update: { name: 'Arun Kumar R (COO)', role: 'EXECUTIVE', status: 'ACTIVE', phone: '9840998877' },
       create: {
-        name: 'Arun Kumar R',
+        name: 'Arun Kumar R (COO)',
         email: 'coo@sairamce.edu.in',
         passwordHash: adminPasswordHash,
         phone: '9840998877',
         departmentId: departments['TRANSPORT']?.id || departments['ADMIN']?.id,
-        role: 'ADMIN',
+        role: 'EXECUTIVE',
         status: 'ACTIVE',
       },
     });

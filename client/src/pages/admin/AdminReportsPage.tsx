@@ -31,8 +31,10 @@ import {
   Legend,
 } from 'recharts';
 import { DataArchivalManager } from '../../components/admin/DataArchivalManager';
+import { useAuth } from '../../contexts/AuthContext';
 
 export const AdminReportsPage: React.FC = () => {
+  const { isAdmin } = useAuth();
   const [data, setData] = useState<any>(null);
   const [bookings, setBookings] = useState<Booking[]>([]);
   const [loading, setLoading] = useState(true);
@@ -181,7 +183,21 @@ export const AdminReportsPage: React.FC = () => {
             className="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-xl bg-blue-600 hover:bg-blue-700 text-white font-bold text-xs shadow-md shadow-blue-500/20 transition cursor-pointer"
           >
             <FileSpreadsheet className="w-4 h-4" />
-            <span>Export CSV</span>
+            <span>Export Trips CSV</span>
+          </button>
+          <button
+            type="button"
+            onClick={async () => {
+              try {
+                await downloadCsvFile('/reports/export-logs-csv', 'sairam_transport_audit_logs.csv');
+              } catch (err: any) {
+                alert(err.message || 'Failed to export audit logs CSV');
+              }
+            }}
+            className="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 hover:bg-slate-50 text-slate-800 dark:text-slate-200 font-bold text-xs shadow-xs transition cursor-pointer"
+          >
+            <FileSpreadsheet className="w-4 h-4 text-emerald-600" />
+            <span>Export Audit CSV</span>
           </button>
         </div>
       </div>
@@ -314,7 +330,7 @@ export const AdminReportsPage: React.FC = () => {
       {/* =========================================================================
           SUPER ADMIN EXCLUSIVE: Institutional Data Archival & Storage Manager
       ========================================================================= */}
-      <DataArchivalManager onDataPurged={loadReports} />
+      {isAdmin && <DataArchivalManager onDataPurged={loadReports} />}
 
       {/* =========================================================================
           MASTER BOOKINGS AUDIT LEDGER (Exact Data Matching Excel/CSV Export)

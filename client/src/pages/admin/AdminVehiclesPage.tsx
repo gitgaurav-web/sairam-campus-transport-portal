@@ -1,5 +1,6 @@
 import React, { useState, useEffect, useRef } from 'react';
 import { apiRequest } from '../../services/api';
+import { useAuth } from '../../contexts/AuthContext';
 import { Vehicle } from '../../types';
 import {
   Car,
@@ -23,6 +24,7 @@ import {
 } from 'lucide-react';
 
 export const AdminVehiclesPage: React.FC = () => {
+  const { isAdmin } = useAuth();
   const [vehicles, setVehicles] = useState<Vehicle[]>([]);
   const [loading, setLoading] = useState(true);
 
@@ -210,13 +212,15 @@ export const AdminVehiclesPage: React.FC = () => {
           </p>
         </div>
 
-        <button
-          onClick={startCreate}
-          className="inline-flex items-center gap-2 px-4 py-2.5 rounded-2xl bg-blue-600 hover:bg-blue-700 text-white font-bold text-xs shadow-md shadow-blue-500/20 transition cursor-pointer active:scale-95"
-        >
-          <Plus className="w-4 h-4" />
-          <span>Add New Vehicle / Bus</span>
-        </button>
+        {isAdmin && (
+          <button
+            onClick={startCreate}
+            className="inline-flex items-center gap-2 px-4 py-2.5 rounded-2xl bg-blue-600 hover:bg-blue-700 text-white font-bold text-xs shadow-md shadow-blue-500/20 transition cursor-pointer active:scale-95"
+          >
+            <Plus className="w-4 h-4" />
+            <span>Add New Vehicle / Bus</span>
+          </button>
+        )}
       </div>
 
       {/* 2. Fleet Overview Table */}
@@ -232,7 +236,7 @@ export const AdminVehiclesPage: React.FC = () => {
                 <th className="p-4">Capacity</th>
                 <th className="p-4">Assigned Driver</th>
                 <th className="p-4">Status</th>
-                <th className="p-4 text-right">Actions</th>
+                {isAdmin && <th className="p-4 text-right">Actions</th>}
               </tr>
             </thead>
             <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
@@ -332,25 +336,27 @@ export const AdminVehiclesPage: React.FC = () => {
                       </td>
 
                       {/* Actions */}
-                      <td className="p-4 text-right">
-                        <div className="flex items-center justify-end gap-1.5">
-                          <button
-                            onClick={() => startEdit(v)}
-                            title="Edit Vehicle & Change Photo"
-                            className="p-2 rounded-xl text-slate-600 dark:text-slate-300 hover:text-blue-600 hover:bg-blue-50 dark:hover:bg-blue-950 transition border border-slate-200 dark:border-slate-700"
-                          >
-                            <Edit className="w-3.5 h-3.5" />
-                          </button>
+                      {isAdmin && (
+                        <td className="p-4 text-right">
+                          <div className="flex items-center justify-end gap-1.5">
+                            <button
+                              onClick={() => startEdit(v)}
+                              title="Edit Vehicle & Change Photo"
+                              className="p-2 rounded-xl text-slate-600 dark:text-slate-300 hover:text-blue-600 hover:bg-blue-50 dark:hover:bg-blue-950 transition border border-slate-200 dark:border-slate-700"
+                            >
+                              <Edit className="w-3.5 h-3.5" />
+                            </button>
 
-                          <button
-                            onClick={() => handleDelete(v)}
-                            title="Delete / Deactivate"
-                            className="p-2 rounded-xl text-slate-400 hover:text-rose-600 hover:bg-rose-50 dark:hover:bg-rose-950 transition border border-slate-200 dark:border-slate-700"
-                          >
-                            <Trash2 className="w-3.5 h-3.5" />
-                          </button>
-                        </div>
-                      </td>
+                            <button
+                              onClick={() => handleDelete(v)}
+                              title="Delete / Deactivate"
+                              className="p-2 rounded-xl text-slate-400 hover:text-rose-600 hover:bg-rose-50 dark:hover:bg-rose-950 transition border border-slate-200 dark:border-slate-700"
+                            >
+                              <Trash2 className="w-3.5 h-3.5" />
+                            </button>
+                          </div>
+                        </td>
+                      )}
                     </tr>
                   );
                 })

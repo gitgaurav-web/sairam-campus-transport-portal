@@ -417,13 +417,14 @@ router.post('/demo-login', authRateLimiter, async (req: Request, res: Response):
 
     const cleanEmail = email.trim().toLowerCase();
 
-    // Security Guard: Super Admin demo accounts can NEVER be accessed via demo-login in production
-    if (isProd && ['iqac@sairamce.edu.in', 'coo@sairamce.edu.in', 'estate.admin@sairamce.edu.in'].includes(cleanEmail)) {
+    // Security Guard: Super Admin / Executive demo accounts can NEVER be accessed via demo-login in production
+    if (isProd && ['admin@sairamce.edu.in', 'iqac@sairamce.edu.in', 'coo@sairamce.edu.in', 'estate.admin@sairamce.edu.in'].includes(cleanEmail)) {
       res.status(403).json({ error: 'Super Admin credentials must use standard authenticated login in production.' });
       return;
     }
 
     const ALLOWED_DEMO_EMAILS = [
+      'admin@sairamce.edu.in',
       'iqac@sairamce.edu.in',
       'coo@sairamce.edu.in',
       'estate.admin@sairamce.edu.in',

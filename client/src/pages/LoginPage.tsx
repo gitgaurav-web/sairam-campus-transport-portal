@@ -156,13 +156,23 @@ export const LoginPage: React.FC = () => {
 
   const sairamPersonas = [
     {
-      roleTitle: 'Transport Superintendent / Super Admin',
+      roleTitle: 'College Master Admin (Full Handover Control)',
+      name: 'College Master Admin',
+      email: 'admin@sairamce.edu.in',
+      roleBadge: 'MASTER ADMIN',
+      badgeColor: 'bg-purple-900/50 text-purple-300 border-purple-700/60',
+      icon: '🛡️',
+      desc: 'Full System Handover Account • Users, Passwords, Settings, Fleet & Logs',
+      pass: 'admin123',
+    },
+    {
+      roleTitle: 'Transport Superintendent / Manager',
       name: 'Campus Transport Manager',
       email: 'estate.admin@sairamce.edu.in',
-      roleBadge: 'SUPER ADMIN',
-      badgeColor: 'bg-purple-900/50 text-purple-300 border-purple-700/60',
-      icon: '👑',
-      desc: 'Mob: 9840112233 • Fleet Superintendent & Master Admin',
+      roleBadge: 'TRANSPORT MANAGER',
+      badgeColor: 'bg-blue-900/50 text-blue-300 border-blue-700/60',
+      icon: '🚌',
+      desc: 'Mob: 9840112233 • Fleet Allocation, Drivers, Reminders & Control Center',
       pass: 'password123',
     },
     {
@@ -176,13 +186,13 @@ export const LoginPage: React.FC = () => {
       pass: 'principal123',
     },
     {
-      roleTitle: 'Transport & Logistics Admin',
-      name: 'Arun Kumar R',
+      roleTitle: 'Chief Operating Officer (Read-Only + Downloads)',
+      name: 'Arun Kumar R (COO)',
       email: 'coo@sairamce.edu.in',
-      roleBadge: 'ADMIN',
-      badgeColor: 'bg-blue-900/50 text-blue-300 border-blue-700/60',
-      icon: '🚌',
-      desc: 'Mob: 9840998877 • Fleet Operations & Clearance',
+      roleBadge: 'COO (READ-ONLY)',
+      badgeColor: 'bg-cyan-900/50 text-cyan-300 border-cyan-700/60',
+      icon: '📊',
+      desc: 'Mob: 9840998877 • View All Fleet, Trips, Reports & Download PDFs/CSVs',
       pass: 'password123',
     },
     {

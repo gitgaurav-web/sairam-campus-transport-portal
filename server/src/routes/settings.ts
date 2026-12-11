@@ -4,6 +4,7 @@ import { authenticate, requireRole, AuthRequest } from '../middleware/auth';
 import { logActivity } from '../utils/helpers';
 import { apiMutationRateLimiter } from '../middleware/rateLimiter';
 import { validateAllowedEmail } from '../utils/emailDomainPolicy';
+import { sendUrgentReminderEmail } from '../utils/emailService';
 
 const RECIPIENT_EMAIL_LABELS: Record<string, string> = {
   transportManagerEmail: 'Transport Manager Alert Email',
@@ -200,11 +201,11 @@ router.put('/', authenticate, requireRole('ADMIN', 'SUPER_ADMIN'), apiMutationRa
       }
     }
 
-    // 1.1 Super Admin only permission check for bookingTermsAndConditions
+    // 1.1 Master Admin & Transport Manager permission check for bookingTermsAndConditions (Option B)
     if (updates.bookingTermsAndConditions !== undefined) {
-      if (req.user?.role !== 'SUPER_ADMIN') {
+      if (!['ADMIN', 'SUPER_ADMIN'].includes(req.user?.role || '')) {
         res.status(403).json({
-          error: 'Permission Denied: Only Super Admin (IQAC) is authorized to modify Facility Booking Terms & Conditions.',
+          error: 'Permission Denied: Only Master Admin or Transport Manager can modify Facility Booking Terms & Conditions.',
         });
         return;
       }
@@ -232,12 +233,12 @@ router.put('/', authenticate, requireRole('ADMIN', 'SUPER_ADMIN'), apiMutationRa
       }
     }
 
-    // 1.2 Super Admin only permission check for email templates
+    // 1.2 Master Admin & Transport Manager permission check for email templates (Option B)
     const hasEmailUpdate = EMAIL_SETTING_KEYS.some((k) => updates[k] !== undefined);
     if (hasEmailUpdate) {
-      if (req.user?.role !== 'SUPER_ADMIN') {
+      if (!['ADMIN', 'SUPER_ADMIN'].includes(req.user?.role || '')) {
         res.status(403).json({
-          error: 'Permission Denied: Only Super Admin (IQAC) is authorized to customize email templates and content.',
+          error: 'Permission Denied: Only Master Admin or Transport Manager can customize email templates and content.',
         });
         return;
       }
@@ -264,6 +265,7 @@ router.put('/', authenticate, requireRole('ADMIN', 'SUPER_ADMIN'), apiMutationRa
       'allowWeekendBookings',
       'allowHolidayBookings',
       'emailNotificationsEnabled',
+      'slaRemindersEnabled',
     ];
     for (const bKey of booleanKeys) {
       if (updates[bKey] !== undefined) {
@@ -412,6 +414,46 @@ router.put('/', authenticate, requireRole('ADMIN', 'SUPER_ADMIN'), apiMutationRa
     res.json({ message: 'Settings updated successfully.' });
   } catch (error) {
     res.status(500).json({ error: 'Failed to save settings.' });
+  }
+});
+
+// POST /api/settings/test-email - Send an instant live SMTP verification email (Master Admin / Transport Manager)
+router.post('/test-email', authenticate, requireRole('ADMIN', 'SUPER_ADMIN'), apiMutationRateLimiter, async (req: AuthRequest, res: Response): Promise<void> => {
+  try {
+    const rawTarget = String(req.body?.to || req.user?.email || '').trim().toLowerCase();
+    const check = validateAllowedEmail(rawTarget);
+    if (!check.valid) {
+      res.status(400).json({ error: check.error });
+      return;
+    }
+
+    const smtpConfigured = Boolean(
+      process.env.SMTP_HOST?.trim() &&
+      process.env.SMTP_USER?.trim() &&
+      process.env.SMTP_PASS?.trim()
+    );
+
+    const sent = await sendUrgentReminderEmail({
+      to: check.normalizedEmail,
+      recipientRoleLabel: req.user?.name || 'System Administrator',
+      bookingId: 'SMTP-TEST',
+      subject: 'Sri Sairam Transport Portal — System Handover SMTP Health Test',
+      messageText: `Hello ${req.user?.name || 'Admin'},\n\nThis is a live verification test sent from the Sri Sairam Campus Transport Portal Admin Control Center.\n\nSMTP Configured: ${smtpConfigured ? 'YES (Live Gmail SMTP Active)' : 'NO (Simulation Mode — set SMTP_HOST, SMTP_USER, SMTP_PASS in Render env)'}\nTested By: ${req.user?.email}\nTimestamp: ${new Date().toISOString()}`,
+      reviewUrl: (process.env.RENDER_EXTERNAL_URL || process.env.CLIENT_URL || 'https://sairam-campus-transport-portal.onrender.com').split(',')[0].trim(),
+    });
+
+    await logActivity(req.user!.id, 'TEST_SMTP_EMAIL', 'SYSTEM_SETTING', null, `Tested email dispatch to ${check.normalizedEmail} (smtpConfigured=${smtpConfigured})`);
+
+    res.json({
+      success: sent,
+      smtpConfigured,
+      to: check.normalizedEmail,
+      message: smtpConfigured
+        ? `Live SMTP test email dispatched to ${check.normalizedEmail}.`
+        : `SMTP env credentials not configured on server (simulated log written for ${check.normalizedEmail}).`,
+    });
+  } catch (error: any) {
+    res.status(500).json({ error: error.message || 'Failed to run SMTP test.' });
   }
 });
 

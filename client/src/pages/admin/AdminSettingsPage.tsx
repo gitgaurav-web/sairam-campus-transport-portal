@@ -34,7 +34,7 @@ import { validatePortalEmail, DEFAULT_ALLOWED_EMAIL_DOMAINS } from '../../utils/
 
 export const AdminSettingsPage: React.FC = () => {
   const { refreshSettings } = useSettings();
-  const { isSuperAdmin } = useAuth();
+  const { isSuperAdmin, isAdmin, isExecutive } = useAuth();
   const [settings, setSettings] = useState<Record<string, string>>({});
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
@@ -312,6 +312,7 @@ export const AdminSettingsPage: React.FC = () => {
         onSubmit={handleSave}
         className="p-6 sm:p-8 rounded-3xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 shadow-xs space-y-8"
       >
+        <fieldset disabled={isExecutive} className="space-y-8 disabled:opacity-90">
         {/* Section 1: Institutional Identity */}
         <div className="space-y-4">
           <h3 className="text-sm font-bold text-slate-900 dark:text-white pb-2 border-b border-slate-100 dark:border-slate-800">
@@ -1703,20 +1704,24 @@ export const AdminSettingsPage: React.FC = () => {
           )}
         </div>
 
-        <div className="pt-2 flex justify-end">
-          <button
-            type="submit"
-            disabled={saving}
-            className="px-6 py-2.5 rounded-xl bg-blue-600 hover:bg-blue-700 disabled:opacity-50 text-white font-semibold text-xs shadow-md shadow-blue-500/20 transition flex items-center gap-2"
-          >
-            <Save className="w-3.5 h-3.5" />
-            <span>{saving ? 'Saving...' : 'Save Settings'}</span>
-          </button>
-        </div>
+        </fieldset>
+
+        {!isExecutive && (
+          <div className="pt-2 flex justify-end">
+            <button
+              type="submit"
+              disabled={saving}
+              className="px-6 py-2.5 rounded-xl bg-blue-600 hover:bg-blue-700 disabled:opacity-50 text-white font-semibold text-xs shadow-md shadow-blue-500/20 transition flex items-center gap-2"
+            >
+              <Save className="w-3.5 h-3.5" />
+              <span>{saving ? 'Saving...' : 'Save Settings'}</span>
+            </button>
+          </div>
+        )}
       </form>
 
-      {/* Super Admin Data Archival & Storage Retention Manager */}
-      <DataArchivalManager />
+      {/* Master Admin & Transport Manager Data Archival & Storage Retention Manager */}
+      {isAdmin && <DataArchivalManager />}
     </div>
   );
 };

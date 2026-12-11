@@ -27,7 +27,7 @@ import { apiRequest } from '../services/api';
 import { NotificationItem } from '../types';
 
 export const Navbar: React.FC = () => {
-  const { user, logout, isAdmin, isPrincipal } = useAuth();
+  const { user, logout, isAdmin, isPrincipal, isExecutive } = useAuth();
   const { theme, toggleTheme } = useTheme();
   const { settings } = useSettings();
   const navigate = useNavigate();
@@ -164,7 +164,7 @@ export const Navbar: React.FC = () => {
     { label: 'Home', path: '/', icon: Home },
     { label: 'Bus Routes', path: '/routes', icon: Compass },
     { label: 'Track Status', path: '/track-status', icon: CheckCircle2 },
-    ...(isAdmin
+    ...(isAdmin || isExecutive
       ? [
           { label: 'Fleet', path: '/vehicles', icon: Bus },
           { label: 'Schedule', path: '/calendar', icon: Calendar },
@@ -355,7 +355,26 @@ export const Navbar: React.FC = () => {
                   </Link>
                 )}
 
+                {/* COO Read-Only Executive Portal Button */}
+                {isExecutive && (
+                  <Link
+                    to="/admin"
+                    className="flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg text-xs font-bold text-cyan-700 bg-cyan-50 hover:bg-cyan-100 dark:bg-cyan-950/60 dark:text-cyan-300 dark:hover:bg-cyan-900/60 border border-cyan-200 dark:border-cyan-800 transition shadow-2xs whitespace-nowrap shrink-0"
+                  >
+                    <Shield className="w-3.5 h-3.5 shrink-0" />
+                    <span>COO View</span>
+                  </Link>
+                )}
+
                 {/* Principal Stage 2 Queue Button */}
+                {isExecutive && (
+                  <Link
+                    to="/admin"
+                    className="block px-3 py-2 rounded-lg text-sm font-bold text-cyan-600 dark:text-cyan-400 bg-cyan-50 dark:bg-cyan-950/40"
+                  >
+                    COO Executive View (Read-Only)
+                  </Link>
+                )}
                 {isPrincipal && (
                   <Link
                     to="/admin/pending"
@@ -487,6 +506,14 @@ export const Navbar: React.FC = () => {
                     className="block px-3 py-2 rounded-lg text-sm font-bold text-purple-600 dark:text-purple-400 bg-purple-50 dark:bg-purple-950/40"
                   >
                     Transport Administration
+                  </Link>
+                )}
+                {isExecutive && (
+                  <Link
+                    to="/admin"
+                    className="block px-3 py-2 rounded-lg text-sm font-bold text-cyan-600 dark:text-cyan-400 bg-cyan-50 dark:bg-cyan-950/40"
+                  >
+                    COO Executive View (Read-Only)
                   </Link>
                 )}
                 {isPrincipal && (

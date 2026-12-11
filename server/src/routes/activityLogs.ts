@@ -5,8 +5,8 @@ import { logActivity } from '../utils/helpers';
 
 const router = Router();
 
-// GET /api/activity-logs (Admin only)
-router.get('/', authenticate, requireRole('ADMIN', 'SUPER_ADMIN'), async (_req: AuthRequest, res: Response): Promise<void> => {
+// GET /api/activity-logs (Admin / Super Admin / Read-Only COO Executive)
+router.get('/', authenticate, requireRole('ADMIN', 'SUPER_ADMIN', 'EXECUTIVE'), async (_req: AuthRequest, res: Response): Promise<void> => {
   try {
     const logs = await prisma.activityLog.findMany({
       include: {

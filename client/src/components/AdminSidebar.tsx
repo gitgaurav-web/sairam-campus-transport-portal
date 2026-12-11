@@ -21,11 +21,23 @@ import {
 import { useAuth } from '../contexts/AuthContext';
 
 export const AdminSidebar: React.FC = () => {
-  const { isPrincipal } = useAuth();
+  const { isPrincipal, isExecutive } = useAuth();
 
   const principalLinks: Array<{ label: string; path: string; icon: any; exact?: boolean }> = [
     { label: 'Principal Approval Queue', path: '/admin/pending', icon: Clock },
     { label: 'All Trip Approvals Log', path: '/admin/bookings', icon: Layers },
+  ];
+
+  const executiveLinks: Array<{ label: string; path: string; icon: any; exact?: boolean }> = [
+    { label: 'Executive Dashboard', path: '/admin', icon: LayoutDashboard, exact: true },
+    { label: 'Trip Ledger & PDF Passes', path: '/admin/bookings', icon: Layers },
+    { label: 'Fleet Schedule Calendar', path: '/admin/calendar', icon: Calendar },
+    { label: 'Campus Fleet (View Only)', path: '/admin/vehicles', icon: Car },
+    { label: 'Driver Roster (View Only)', path: '/admin/drivers', icon: ShieldCheck },
+    { label: 'Reports & CSV Exports', path: '/admin/reports', icon: BarChart3 },
+    { label: 'Audit & Activity Logs', path: '/admin/logs', icon: ScrollText },
+    { label: 'Users Directory (View Only)', path: '/admin/users', icon: Users },
+    { label: 'System Settings (View Only)', path: '/admin/settings', icon: Settings },
   ];
 
   const managerLinks = [
@@ -46,13 +58,17 @@ export const AdminSidebar: React.FC = () => {
     { label: 'System Settings', path: '/admin/settings', icon: Settings },
   ];
 
-  const links = isPrincipal ? principalLinks : managerLinks;
+  const links = isPrincipal ? principalLinks : isExecutive ? executiveLinks : managerLinks;
 
   return (
     <aside className="w-full md:w-64 bg-white dark:bg-slate-900 border-r border-slate-200 dark:border-slate-800 shrink-0 p-4 space-y-1">
       <div className="px-3 py-2 mb-2">
         <span className="text-[11px] font-bold text-slate-400 uppercase tracking-wider block">
-          {isPrincipal ? 'Principal Approval Desk' : 'Transport Control Center'}
+          {isPrincipal
+            ? 'Principal Approval Desk'
+            : isExecutive
+            ? 'COO Executive Desk (Read-Only)'
+            : 'Admin & Transport Control'}
         </span>
       </div>
 

@@ -124,8 +124,8 @@ router.delete('/departments/:id', authenticate, requireRole('ADMIN', 'SUPER_ADMI
   }
 });
 
-// Users: List all (Admin only)
-router.get('/', authenticate, requireRole('ADMIN', 'SUPER_ADMIN'), async (_req: AuthRequest, res: Response): Promise<void> => {
+// Users: List all (Admin / Super Admin / Read-Only COO Executive)
+router.get('/', authenticate, requireRole('ADMIN', 'SUPER_ADMIN', 'EXECUTIVE'), async (_req: AuthRequest, res: Response): Promise<void> => {
   try {
     const users = await prisma.user.findMany({
       select: {
@@ -147,8 +147,8 @@ router.get('/', authenticate, requireRole('ADMIN', 'SUPER_ADMIN'), async (_req: 
   }
 });
 
-// Users: Update user role / status
-router.put('/:id', authenticate, requireRole('SUPER_ADMIN'), apiMutationRateLimiter, async (req: AuthRequest, res: Response): Promise<void> => {
+// Users: Update user role / status / password reset (Master Admin & Transport Manager)
+router.put('/:id', authenticate, requireRole('ADMIN', 'SUPER_ADMIN'), apiMutationRateLimiter, async (req: AuthRequest, res: Response): Promise<void> => {
   try {
     const id = req.params.id as string;
     const { name, phone, role, status, departmentId, password } = req.body;
@@ -249,8 +249,8 @@ router.put('/:id', authenticate, requireRole('SUPER_ADMIN'), apiMutationRateLimi
   }
 });
 
-// Users: Create new user (Super Admin only)
-router.post('/', authenticate, requireRole('SUPER_ADMIN'), apiMutationRateLimiter, async (req: AuthRequest, res: Response): Promise<void> => {
+// Users: Create new user (Master Admin & Transport Manager)
+router.post('/', authenticate, requireRole('ADMIN', 'SUPER_ADMIN'), apiMutationRateLimiter, async (req: AuthRequest, res: Response): Promise<void> => {
   try {
     const { name, email, password, phone, departmentId, role, status } = req.body;
     if (!name || !email || !password) {
@@ -322,8 +322,8 @@ router.post('/', authenticate, requireRole('SUPER_ADMIN'), apiMutationRateLimite
   }
 });
 
-// Users: Delete user (Super Admin only)
-router.delete('/:id', authenticate, requireRole('SUPER_ADMIN'), apiMutationRateLimiter, async (req: AuthRequest, res: Response): Promise<void> => {
+// Users: Delete user (Master Admin & Transport Manager)
+router.delete('/:id', authenticate, requireRole('ADMIN', 'SUPER_ADMIN'), apiMutationRateLimiter, async (req: AuthRequest, res: Response): Promise<void> => {
   try {
     const id = req.params.id as string;
 
@@ -342,7 +342,7 @@ router.delete('/:id', authenticate, requireRole('SUPER_ADMIN'), apiMutationRateL
       return;
     }
 
-    const rootAdminEmails = ['iqac@sairamce.edu.in', 'coo@sairamce.edu.in'];
+    const rootAdminEmails = ['admin@sairamce.edu.in', 'iqac@sairamce.edu.in', 'coo@sairamce.edu.in', 'estate.admin@sairamce.edu.in'];
     if (rootAdminEmails.includes(targetUser.email.toLowerCase())) {
       res.status(403).json({ error: 'Protected account: The primary institution root administrator cannot be deleted.' });
       return;

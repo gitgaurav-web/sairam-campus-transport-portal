@@ -47,8 +47,8 @@ function calculateFreeTimeWindows(
 
 const router = Router();
 
-// Transport Manager Only: Live fleet schedule and vehicle availability
-router.get('/', authenticate, requireRole('ADMIN', 'SUPER_ADMIN'), async (req: AuthRequest, res: Response): Promise<void> => {
+// Transport Manager, Master Admin & Read-Only COO: Live fleet schedule and vehicle availability
+router.get('/', authenticate, requireRole('ADMIN', 'SUPER_ADMIN', 'EXECUTIVE'), async (req: AuthRequest, res: Response): Promise<void> => {
   try {
     const rawTargetId = req.query.vehicleId || req.query.hallId;
     const rawStart = req.query.startDate;

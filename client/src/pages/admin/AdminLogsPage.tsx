@@ -1,7 +1,7 @@
 import React, { useState, useEffect, useMemo } from 'react';
-import { apiRequest } from '../../services/api';
+import { apiRequest, downloadCsvFile } from '../../services/api';
 import { ActivityLogItem } from '../../types';
-import { ScrollText, Clock, User, RefreshCw, Search, ShieldCheck } from 'lucide-react';
+import { ScrollText, Clock, User, RefreshCw, Search, ShieldCheck, FileSpreadsheet } from 'lucide-react';
 
 export const AdminLogsPage: React.FC = () => {
   const [logs, setLogs] = useState<ActivityLogItem[]>([]);
@@ -74,6 +74,20 @@ export const AdminLogsPage: React.FC = () => {
         </div>
 
         <div className="flex items-center gap-2">
+          <button
+            type="button"
+            onClick={async () => {
+              try {
+                await downloadCsvFile('/reports/export-logs-csv', 'sairam_transport_audit_logs.csv');
+              } catch (err: any) {
+                alert(err.message || 'Failed to export audit logs CSV');
+              }
+            }}
+            className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-blue-600 hover:bg-blue-700 text-white font-bold text-xs shadow-xs transition cursor-pointer"
+          >
+            <FileSpreadsheet className="w-3.5 h-3.5" />
+            <span>Export Audit CSV</span>
+          </button>
           {/* Quick Refresh */}
           <button
             onClick={loadLogs}

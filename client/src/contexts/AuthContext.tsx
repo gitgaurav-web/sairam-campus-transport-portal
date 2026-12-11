@@ -13,6 +13,7 @@ interface AuthContextType {
   isAdmin: boolean;
   isSuperAdmin: boolean;
   isPrincipal: boolean;
+  isExecutive: boolean;
 }
 
 const AuthContext = createContext<AuthContextType | undefined>(undefined);
@@ -82,9 +83,10 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
   const isAdmin = !!user && (user.role === 'ADMIN' || user.role === 'SUPER_ADMIN');
   const isSuperAdmin = !!user && user.role === 'SUPER_ADMIN';
   const isPrincipal = !!user && user.role === 'PRINCIPAL';
+  const isExecutive = !!user && user.role === 'EXECUTIVE';
 
   return (
-    <AuthContext.Provider value={{ user, loading, login, loginWithGoogle, loginDemo, register, logout, isAdmin, isSuperAdmin, isPrincipal }}>
+    <AuthContext.Provider value={{ user, loading, login, loginWithGoogle, loginDemo, register, logout, isAdmin, isSuperAdmin, isPrincipal, isExecutive }}>
       {children}
     </AuthContext.Provider>
   );

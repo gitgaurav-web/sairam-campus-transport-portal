@@ -44,11 +44,11 @@ export async function syncDefaultDriversFromVehicles(): Promise<void> {
   }
 }
 
-// Strict RBAC: ALL Driver Master endpoints belong exclusively to Transport Manager / Super Admin
-router.use(authenticate, requireRole('ADMIN', 'SUPER_ADMIN'));
+// Require authentication on all Driver Master endpoints; GET allows Read-Only COO (EXECUTIVE) while writes require ADMIN/SUPER_ADMIN
+router.use(authenticate);
 
 // GET /api/drivers - List drivers + optional date/time availability conflict info
-router.get('/', async (req: AuthRequest, res: Response): Promise<void> => {
+router.get('/', requireRole('ADMIN', 'SUPER_ADMIN', 'EXECUTIVE'), async (req: AuthRequest, res: Response): Promise<void> => {
   try {
     await syncDefaultDriversFromVehicles();
 
@@ -130,7 +130,7 @@ router.get('/', async (req: AuthRequest, res: Response): Promise<void> => {
 });
 
 // POST /api/drivers - Create new driver (Transport Manager / Super Admin only)
-router.post('/', apiMutationRateLimiter, async (req: AuthRequest, res: Response): Promise<void> => {
+router.post('/', requireRole('ADMIN', 'SUPER_ADMIN'), apiMutationRateLimiter, async (req: AuthRequest, res: Response): Promise<void> => {
   try {
     const { name, phone, licenseNumber, licenseExpiry, badgeNumber, experienceYears, status, notes } = req.body;
 
@@ -178,7 +178,7 @@ router.post('/', apiMutationRateLimiter, async (req: AuthRequest, res: Response)
 });
 
 // PUT /api/drivers/:id - Update driver (Transport Manager / Super Admin only)
-router.put('/:id', apiMutationRateLimiter, async (req: AuthRequest, res: Response): Promise<void> => {
+router.put('/:id', requireRole('ADMIN', 'SUPER_ADMIN'), apiMutationRateLimiter, async (req: AuthRequest, res: Response): Promise<void> => {
   try {
     const id = req.params.id as string;
     const { name, phone, licenseNumber, licenseExpiry, badgeNumber, experienceYears, status, notes } = req.body;
@@ -231,7 +231,7 @@ router.put('/:id', apiMutationRateLimiter, async (req: AuthRequest, res: Respons
 });
 
 // DELETE /api/drivers/:id - Delete driver if no active upcoming bookings exist
-router.delete('/:id', apiMutationRateLimiter, async (req: AuthRequest, res: Response): Promise<void> => {
+router.delete('/:id', requireRole('ADMIN', 'SUPER_ADMIN'), apiMutationRateLimiter, async (req: AuthRequest, res: Response): Promise<void> => {
   try {
     const id = req.params.id as string;
     const existing = await prisma.driver.findUnique({ where: { id } });
