@@ -7,6 +7,7 @@ import { logActivity, createNotification } from '../utils/helpers';
 import { isValidStrictIsoDate, getLocalIsoDate, getLocalTime, isValidStrictTime } from '../utils/dateValidation';
 import { sendBookingNotificationEmail } from '../utils/emailService';
 import { sendDriverTripAssignmentSmsWhatsApp, sendFoodManagerSmsNotification } from '../utils/smsWhatsAppService';
+import { runDueApprovalReminders } from '../utils/reminderService';
 import { apiMutationRateLimiter } from '../middleware/rateLimiter';
 import { checkDriverConflict } from '../utils/driverConflict';
 import { validateAllowedEmail } from '../utils/emailDomainPolicy';
@@ -445,6 +446,23 @@ router.post('/', authenticate, apiMutationRateLimiter, async (req: AuthRequest, 
     }
     console.error('Create booking error:', error);
     res.status(500).json({ error: error.message || 'Failed to create booking request.' });
+  }
+});
+
+// POST /api/bookings/reminders/run - Transport Manager can manually trigger & inspect 24h/12h reminder checks
+router.post('/reminders/run', authenticate, requireRole('ADMIN', 'SUPER_ADMIN'), async (req: AuthRequest, res: Response): Promise<void> => {
+  try {
+    const summary = await runDueApprovalReminders();
+    await logActivity(
+      req.user!.id,
+      'RUN_APPROVAL_REMINDERS',
+      'BOOKING',
+      null,
+      `Manual SLA reminder check run: checked=${summary.checked}, TM(24h)=${summary.tmRemindersSent}, Principal(12h)=${summary.principalRemindersSent}`
+    );
+    res.json(summary);
+  } catch (error) {
+    res.status(500).json({ error: 'Failed to run approval reminder check.' });
   }
 });
 

@@ -208,3 +208,27 @@ Please arrange catering as per Principal approval.`;
     whatsappDispatched,
   };
 }
+
+/**
+ * Generate Free Click-to-WhatsApp URL & auto-send via WhatsApp Cloud API (if configured in env).
+ */
+export async function sendUrgentApprovalWhatsAppReminder(
+  rawPhone: string,
+  message: string
+): Promise<{ phone: string; waMeUrl: string; whatsappDispatched: boolean; smsDispatched: boolean }> {
+  const cleanPhone = rawPhone ? formatCleanPhone(rawPhone) : '';
+  const waMeUrl = cleanPhone
+    ? `https://wa.me/${cleanPhone}?text=${encodeURIComponent(message)}`
+    : `https://wa.me/?text=${encodeURIComponent(message)}`;
+
+  const { smsDispatched, whatsappDispatched } = cleanPhone
+    ? await dispatchSmsAndWhatsApp(cleanPhone, message)
+    : { smsDispatched: false, whatsappDispatched: false };
+
+  return {
+    phone: rawPhone,
+    waMeUrl,
+    whatsappDispatched,
+    smsDispatched,
+  };
+}

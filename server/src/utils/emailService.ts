@@ -705,3 +705,81 @@ export async function sendBookingNotificationEmail(payload: BookingEmailPayload)
     return true;
   }
 }
+
+export interface UrgentReminderEmailPayload {
+  to: string;
+  recipientRoleLabel: string;
+  bookingId: string;
+  subject: string;
+  messageText: string;
+  reviewUrl: string;
+  waMeUrl?: string;
+}
+
+/**
+ * 100% Free Automated SLA Deadline Reminder Email (24h Transport Manager / 12h Principal)
+ * Sends the editable reminder message + 1-click portal approval link & free WhatsApp forward link.
+ */
+export async function sendUrgentReminderEmail(payload: UrgentReminderEmailPayload): Promise<boolean> {
+  const enabled = await isEmailNotificationsEnabled();
+  if (!enabled || !payload.to?.trim()) return false;
+
+  const fromAddress = process.env.SMTP_FROM || 'Sri Sairam Transport Desk <transport@sairamce.edu.in>';
+  const activeTransporter = getTransporter();
+  const safeMsgHtml = escapeHtml(payload.messageText).replace(/\n/g, '<br />');
+  const safeUrl = escapeHtml(payload.reviewUrl);
+  const safeWaUrl = payload.waMeUrl ? escapeHtml(payload.waMeUrl) : '';
+
+  const htmlContent = `
+    <div style="font-family: 'Segoe UI', Arial, sans-serif; max-width: 640px; margin: 0 auto; border: 2px solid #dc2626; border-radius: 14px; overflow: hidden; background: #ffffff; color: #0f172a;">
+      <div style="background: linear-gradient(135deg, #991b1b, #dc2626); color: #ffffff; padding: 20px 24px;">
+        <div style="font-size: 11px; text-transform: uppercase; letter-spacing: 1px; font-weight: 700; opacity: 0.9;">
+          Sri Sairam College of Engineering • Transport SLA Alert
+        </div>
+        <h2 style="margin: 6px 0 0; font-size: 18px;">
+          ${escapeHtml(payload.subject)}
+        </h2>
+      </div>
+      <div style="padding: 24px;">
+        <p style="margin: 0 0 14px; font-size: 13px; color: #475569;">
+          Attention <strong>${escapeHtml(payload.recipientRoleLabel)}</strong> — Automated Approval Reminder for Booking <strong>${escapeHtml(payload.bookingId)}</strong>:
+        </p>
+        <div style="background: #fff7ed; border: 1px solid #fed7aa; border-radius: 10px; padding: 16px; font-size: 13.5px; line-height: 1.6; color: #1e293b; margin-bottom: 20px;">
+          ${safeMsgHtml}
+        </div>
+        <div>
+          <a href="${safeUrl}" style="display: inline-block; background: #1d4ed8; color: #ffffff; text-decoration: none; padding: 11px 20px; border-radius: 8px; font-weight: 700; font-size: 13px;">
+            Review &amp; Approve Now ➔
+          </a>
+          ${safeWaUrl ? `
+          <a href="${safeWaUrl}" style="display: inline-block; background: #16a34a; color: #ffffff; text-decoration: none; padding: 11px 20px; border-radius: 8px; font-weight: 700; font-size: 13px; margin-left: 8px;">
+            Forward on WhatsApp (Free) ➔
+          </a>` : ''}
+        </div>
+      </div>
+      <div style="background: #f8fafc; border-top: 1px solid #e2e8f0; padding: 12px 20px; text-align: center; font-size: 11px; color: #64748b;">
+        Message template can be edited anytime by Transport Manager under System Settings.
+      </div>
+    </div>
+  `;
+
+  if (activeTransporter) {
+    try {
+      await activeTransporter.sendMail({
+        from: fromAddress,
+        to: payload.to.trim(),
+        subject: payload.subject,
+        text: payload.messageText,
+        html: htmlContent,
+      });
+      console.log(`[ReminderEmail] Sent SLA alert to ${payload.to} for booking ${payload.bookingId}`);
+      return true;
+    } catch (err) {
+      console.error(`[ReminderEmail] SMTP failed for ${payload.bookingId}:`, err);
+      return false;
+    }
+  } else {
+    console.log(`[ReminderEmail - Simulated] To: ${payload.to} | Subject: ${payload.subject} | Booking: ${payload.bookingId}`);
+    return true;
+  }
+}

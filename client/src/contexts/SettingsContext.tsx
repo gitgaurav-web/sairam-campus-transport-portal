@@ -27,6 +27,11 @@ export interface SystemSettings {
   messManagerPhone?: string;
   iqacNotificationEmail?: string;
   storeNotificationEmail?: string;
+  slaRemindersEnabled?: string;
+  transportManagerPhone?: string;
+  principalPhone?: string;
+  tmReminder24hTemplate?: string;
+  principalReminder12hTemplate?: string;
   gateSecurityPhone?: string;
   bookingTermsAndConditions?: string;
   // Super Admin Email Customization
@@ -63,6 +68,39 @@ export const DEFAULT_EMAIL_GUIDELINES: string[] = [
   'Student List: Submit a signed student nominal roll with guardian contact numbers to Campus Security before boarding.',
   'Emergency Helpline: College Central Security: 080-27830221 / Transport Officer: +91 98765 00014.',
 ];
+
+export const DEFAULT_TM_REMINDER_24H_TEMPLATE = `🚨 *URGENT TRANSPORT APPROVAL REMINDER (24H LEFT)* 🚨
+
+Dear Transport Manager,
+The following campus vehicle requisition is still *PENDING* your vehicle & driver allocation, and the trip is scheduled in less than 24 hours:
+
+🔖 *Booking ID:* {bookingId}
+📌 *Trip Title:* {tripTitle}
+👤 *Requested By:* {coordinatorName}
+📅 *Departure:* {departureDate} at {departureTime}
+📍 *Route:* {route}
+
+⏳ *Action Required:* Please assign an available vehicle & driver immediately and forward to the Principal:
+🔗 {reviewUrl}
+
+— Sri Sairam Campus Transport Desk`;
+
+export const DEFAULT_PRINCIPAL_REMINDER_12H_TEMPLATE = `🏛️ *URGENT PRINCIPAL APPROVAL REMINDER (12H LEFT)* 🏛️
+
+Respected Principal Sir/Madam,
+The following vehicle requisition has been allocated a fleet unit by the Transport Manager, and is awaiting your final sanction with less than 12 hours remaining before departure:
+
+🔖 *Booking ID:* {bookingId}
+📌 *Trip Title:* {tripTitle}
+👤 *Requested By:* {coordinatorName}
+📅 *Departure:* {departureDate} at {departureTime}
+📍 *Route:* {route}
+🚌 *Allocated Unit:* {vehicleName} (Driver: {driverInfo})
+
+⏳ *Action Required:* Please review and grant final Approval or Rejection as soon as possible:
+🔗 {reviewUrl}
+
+— Sri Sairam Campus Transport Desk`;
 
 export const DEFAULT_EMAIL_SETTINGS = {
   emailHeaderTitle: 'SRI SAIRAM COLLEGE OF ENGINEERING',
@@ -136,6 +174,11 @@ const defaultSettings: SystemSettings = {
   messManagerPhone: '9840112233',
   iqacNotificationEmail: 'iqac@sairamce.edu.in',
   storeNotificationEmail: 'store@sairamce.edu.in',
+  slaRemindersEnabled: 'true',
+  transportManagerPhone: '9840112233',
+  principalPhone: '',
+  tmReminder24hTemplate: DEFAULT_TM_REMINDER_24H_TEMPLATE,
+  principalReminder12hTemplate: DEFAULT_PRINCIPAL_REMINDER_12H_TEMPLATE,
   gateSecurityPhone: '+91 98765 00019',
   bookingTermsAndConditions: JSON.stringify(DEFAULT_BOOKING_TERMS),
   ...DEFAULT_EMAIL_SETTINGS,

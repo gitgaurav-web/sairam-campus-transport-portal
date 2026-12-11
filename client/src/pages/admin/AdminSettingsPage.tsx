@@ -25,6 +25,8 @@ import {
   parseBookingTerms,
   DEFAULT_EMAIL_SETTINGS,
   parseEmailGuidelines,
+  DEFAULT_TM_REMINDER_24H_TEMPLATE,
+  DEFAULT_PRINCIPAL_REMINDER_12H_TEMPLATE,
 } from '../../contexts/SettingsContext';
 import { useAuth } from '../../contexts/AuthContext';
 import { DataArchivalManager } from '../../components/admin/DataArchivalManager';
@@ -38,6 +40,8 @@ export const AdminSettingsPage: React.FC = () => {
   const [saving, setSaving] = useState(false);
   const [savedSuccess, setSavedSuccess] = useState(false);
   const [newEquipmentInput, setNewEquipmentInput] = useState('');
+  const [runningReminders, setRunningReminders] = useState(false);
+  const [reminderRunResult, setReminderRunResult] = useState<string | null>(null);
 
   // Facility Terms & Conditions State (Super Admin Exclusive)
   const [newTermInput, setNewTermInput] = useState('');
@@ -257,6 +261,28 @@ export const AdminSettingsPage: React.FC = () => {
         handleChange(key, value);
       }
       setEditingGuidelineIndex(null);
+    }
+  };
+
+  const handleRunRemindersNow = async () => {
+    try {
+      setRunningReminders(true);
+      setReminderRunResult(null);
+      const res = await apiRequest<{ checked: number; tmRemindersSent: number; principalRemindersSent: number; disabled?: boolean }>(
+        '/bookings/reminders/run',
+        { method: 'POST' }
+      );
+      if (res.disabled) {
+        setReminderRunResult('SLA Reminders are currently paused (uncheck disabled or enable checkbox above and Save).');
+      } else {
+        setReminderRunResult(
+          `Checked ${res.checked} active pending trip(s) • Dispatched ${res.tmRemindersSent} 24h Transport Manager alert(s) & ${res.principalRemindersSent} 12h Principal alert(s).`
+        );
+      }
+    } catch (err: any) {
+      setReminderRunResult(err.message || 'Could not trigger reminder check.');
+    } finally {
+      setRunningReminders(false);
     }
   };
 
@@ -605,6 +631,122 @@ export const AdminSettingsPage: React.FC = () => {
                       <p className="text-[11px] text-slate-400">
                         <strong>Conditional SMS (On Principal Approval):</strong> Automatically receives SMS/WhatsApp alert ONLY when the Food option is ticked on a booking.
                       </p>
+                    </div>
+
+                    {/* 24h & 12h Approval SLA Reminder Engine (Free Email + Editable WhatsApp Template) */}
+                    <div className="p-4 rounded-2xl bg-amber-50/70 dark:bg-amber-950/20 border border-amber-200 dark:border-amber-800/70 space-y-4">
+                      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+                        <div>
+                          <h4 className="text-xs font-extrabold text-amber-950 dark:text-amber-200 uppercase tracking-wider">
+                            ⏰ 24h &amp; 12h Approval SLA Reminder Alerts (Free Email + Editable WhatsApp Message)
+                          </h4>
+                          <p className="text-[11px] text-amber-900/80 dark:text-amber-300/80 mt-0.5">
+                            Automatically sends a free Urgent Email + Portal Alert if Transport Manager misses <strong>24h before trip</strong> or Principal misses <strong>12h before trip</strong>. Also powers 1-click WhatsApp reminders (auto-sends on WhatsApp if API token is configured).
+                          </p>
+                        </div>
+                        <button
+                          type="button"
+                          onClick={handleRunRemindersNow}
+                          disabled={runningReminders}
+                          className="px-3 py-2 rounded-xl bg-amber-600 hover:bg-amber-700 disabled:opacity-50 text-white font-bold text-[11px] transition shrink-0 cursor-pointer"
+                        >
+                          {runningReminders ? 'Checking...' : 'Run Reminder Check Now'}
+                        </button>
+                      </div>
+
+                      {reminderRunResult && (
+                        <div className="p-2.5 rounded-xl bg-white dark:bg-slate-900 border border-amber-300 dark:border-amber-700 text-[11px] font-semibold text-amber-900 dark:text-amber-200">
+                          {reminderRunResult}
+                        </div>
+                      )}
+
+                      <div className="flex items-center gap-2">
+                        <input
+                          type="checkbox"
+                          id="slaRemindersEnabled"
+                          checked={settings.slaRemindersEnabled !== 'false'}
+                          onChange={(e) => handleChange('slaRemindersEnabled', String(e.target.checked))}
+                          className="rounded text-amber-600 h-4 w-4"
+                        />
+                        <label htmlFor="slaRemindersEnabled" className="text-xs font-semibold text-slate-800 dark:text-slate-200">
+                          Enable Automatic 24-Hour (Transport Manager) &amp; 12-Hour (Principal) Deadline Alerts
+                        </label>
+                      </div>
+
+                      <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                        <div className="space-y-1">
+                          <label className="block font-semibold text-slate-700 dark:text-slate-300">
+                            Transport Manager WhatsApp Mobile (For 24h Reminder)
+                          </label>
+                          <input
+                            type="tel"
+                            placeholder="9840112233"
+                            value={settings.transportManagerPhone || ''}
+                            onChange={(e) => handleChange('transportManagerPhone', e.target.value)}
+                            className="w-full px-3 py-2 rounded-xl text-xs border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800"
+                          />
+                        </div>
+                        <div className="space-y-1">
+                          <label className="block font-semibold text-slate-700 dark:text-slate-300">
+                            Principal WhatsApp Mobile (For 12h Reminder)
+                          </label>
+                          <input
+                            type="tel"
+                            placeholder="9840011223"
+                            value={settings.principalPhone || ''}
+                            onChange={(e) => handleChange('principalPhone', e.target.value)}
+                            className="w-full px-3 py-2 rounded-xl text-xs border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800"
+                          />
+                        </div>
+                      </div>
+
+                      <div className="space-y-1.5">
+                        <div className="flex items-center justify-between">
+                          <label className="block font-semibold text-slate-800 dark:text-slate-200">
+                            24-Hour Transport Manager Alert Message (Editable by Transport Manager)
+                          </label>
+                          <button
+                            type="button"
+                            onClick={() => handleChange('tmReminder24hTemplate', DEFAULT_TM_REMINDER_24H_TEMPLATE)}
+                            className="text-[11px] font-semibold text-blue-600 dark:text-blue-400 hover:underline cursor-pointer"
+                          >
+                            Reset Default
+                          </button>
+                        </div>
+                        <textarea
+                          rows={6}
+                          value={settings.tmReminder24hTemplate ?? DEFAULT_TM_REMINDER_24H_TEMPLATE}
+                          onChange={(e) => handleChange('tmReminder24hTemplate', e.target.value)}
+                          className="w-full px-3 py-2 rounded-xl text-xs font-mono border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 leading-relaxed"
+                        />
+                        <p className="text-[10.5px] text-slate-500">
+                          Variables: <code>{'{bookingId}'}</code>, <code>{'{tripTitle}'}</code>, <code>{'{coordinatorName}'}</code>, <code>{'{departureDate}'}</code>, <code>{'{departureTime}'}</code>, <code>{'{route}'}</code>, <code>{'{reviewUrl}'}</code>
+                        </p>
+                      </div>
+
+                      <div className="space-y-1.5">
+                        <div className="flex items-center justify-between">
+                          <label className="block font-semibold text-slate-800 dark:text-slate-200">
+                            12-Hour Principal Alert Message (Editable by Transport Manager)
+                          </label>
+                          <button
+                            type="button"
+                            onClick={() => handleChange('principalReminder12hTemplate', DEFAULT_PRINCIPAL_REMINDER_12H_TEMPLATE)}
+                            className="text-[11px] font-semibold text-blue-600 dark:text-blue-400 hover:underline cursor-pointer"
+                          >
+                            Reset Default
+                          </button>
+                        </div>
+                        <textarea
+                          rows={6}
+                          value={settings.principalReminder12hTemplate ?? DEFAULT_PRINCIPAL_REMINDER_12H_TEMPLATE}
+                          onChange={(e) => handleChange('principalReminder12hTemplate', e.target.value)}
+                          className="w-full px-3 py-2 rounded-xl text-xs font-mono border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 leading-relaxed"
+                        />
+                        <p className="text-[10.5px] text-slate-500">
+                          Extra variables: <code>{'{vehicleName}'}</code>, <code>{'{driverInfo}'}</code>
+                        </p>
+                      </div>
                     </div>
                   </div>
                 );

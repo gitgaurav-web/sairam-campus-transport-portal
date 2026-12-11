@@ -25,6 +25,7 @@ import { getJwtSecret } from './utils/jwt';
 import { globalApiRateLimiter } from './middleware/rateLimiter';
 import { ensureDatabaseInitialized } from './utils/initDb';
 import { getAllowedEmailDomains } from './utils/emailDomainPolicy';
+import { startApprovalReminderScheduler, runDueApprovalReminders } from './utils/reminderService';
 
 // Validate JWT configuration
 getJwtSecret();
@@ -108,7 +109,9 @@ app.use('/api/settings', settingsRoutes);
 app.use('/api/routes', campusRoutes);
 app.use('/api/drivers', driversRoutes);
 
-// Health Check
+let lastPublicReminderTickMs = 0;
+
+// Health Check & Free Cron Keep-Alive Reminder Tick
 app.get('/api/health', (_req, res) => {
   res.json({
     status: 'online',
@@ -123,6 +126,18 @@ app.get('/api/health', (_req, res) => {
     timestamp: new Date().toISOString(),
     version: '2.0.0-PROD',
   });
+});
+
+// Lightweight endpoint for free cron services (e.g. cron-job.org) to wake Render & run due 24h/12h reminders
+app.get('/api/reminders/tick', async (_req, res) => {
+  const now = Date.now();
+  if (now - lastPublicReminderTickMs < 2 * 60 * 1000) {
+    res.json({ ok: true, throttled: true });
+    return;
+  }
+  lastPublicReminderTickMs = now;
+  const summary = await runDueApprovalReminders(now);
+  res.json({ ok: true, ...summary });
 });
 
 // Serve React Client in Single-Host Production Mode
@@ -171,6 +186,7 @@ if (!isTestEnv) {
   app.listen(PORT, async () => {
     console.log(`[SSCE-FLEET] Central Transport Backend running on http://localhost:${PORT}`);
     await ensureDatabaseInitialized();
+    startApprovalReminderScheduler();
   });
 }
 

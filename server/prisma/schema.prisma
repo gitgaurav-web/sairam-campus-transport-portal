@@ -121,8 +121,10 @@ model Booking {
   allocatedAt         DateTime?
   approvedById        String?
   approvedAt          DateTime?
-  rejectionReason     String?
-  odometerStart       Int?        // Recorded at trip start
+  rejectionReason          String?
+  tmReminder24hSentAt      DateTime?
+  principalReminder12hSentAt DateTime?
+  odometerStart            Int?        // Recorded at trip start
   odometerEnd         Int?        // Recorded at trip end
   createdAt           DateTime    @default(now())
   updatedAt           DateTime    @updatedAt

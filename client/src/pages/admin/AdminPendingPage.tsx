@@ -2,6 +2,11 @@ import React, { useState, useEffect } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { apiRequest } from '../../services/api';
 import { useAuth } from '../../contexts/AuthContext';
+import {
+  useSettings,
+  DEFAULT_TM_REMINDER_24H_TEMPLATE,
+  DEFAULT_PRINCIPAL_REMINDER_12H_TEMPLATE,
+} from '../../contexts/SettingsContext';
 import { Booking, Vehicle, Driver, AvailabilityDayInfo } from '../../types';
 import { StatusBadge } from '../../components/StatusBadge';
 import {
@@ -21,6 +26,7 @@ import {
 
 export const AdminPendingPage: React.FC = () => {
   const { isAdmin, isPrincipal } = useAuth();
+  const { settings } = useSettings();
   const [searchParams] = useSearchParams();
   const focusBookingId = searchParams.get('booking') || '';
 
@@ -220,6 +226,36 @@ export const AdminPendingPage: React.FC = () => {
       return { state: 'HOLIDAY' as const, detail: dayData?.reason || 'Campus Holiday' };
     }
     return { state: 'AVAILABLE' as const, detail: 'Free for this date' };
+  };
+
+  const openFreeWhatsAppReminder = (b: Booking) => {
+    const isStage2 = b.status === 'PENDING_PRINCIPAL';
+    const rawTemplate = isStage2
+      ? (settings.principalReminder12hTemplate || DEFAULT_PRINCIPAL_REMINDER_12H_TEMPLATE)
+      : (settings.tmReminder24hTemplate || DEFAULT_TM_REMINDER_24H_TEMPLATE);
+
+    const vars: Record<string, string> = {
+      bookingId: b.bookingId,
+      tripTitle: b.eventName,
+      coordinatorName: b.coordinatorName || b.requestedBy,
+      departureDate: b.bookingDate,
+      departureTime: b.startTime,
+      route: `${b.pickupLocation || 'Campus Gate 1'} -> ${b.dropLocation || 'Destination'}`,
+      vehicleName: b.vehicle ? `${b.vehicle.name} (${b.vehicle.registrationNo})` : 'Pending Assignment',
+      driverInfo: b.assignedDriverName
+        ? `${b.assignedDriverName}${b.assignedDriverPhone ? ` (${b.assignedDriverPhone})` : ''}`
+        : b.vehicle?.driverName || 'Assigned',
+      reviewUrl: `${window.location.origin}/admin/pending?booking=${encodeURIComponent(b.bookingId)}`,
+    };
+
+    const filled = rawTemplate.replace(/\{(\w+)\}/g, (m, key) => (vars[key] !== undefined ? vars[key] : m));
+    const rawPhone = isStage2 ? (settings.principalPhone || '') : (settings.transportManagerPhone || '');
+    const digits = rawPhone.replace(/\D/g, '');
+    const cleanPhone = digits.length === 10 ? `91${digits}` : digits;
+    const waUrl = cleanPhone
+      ? `https://wa.me/${cleanPhone}?text=${encodeURIComponent(filled)}`
+      : `https://wa.me/?text=${encodeURIComponent(filled)}`;
+    window.open(waUrl, '_blank', 'noopener,noreferrer');
   };
 
   return (
@@ -454,6 +490,14 @@ export const AdminPendingPage: React.FC = () => {
                         </span>
                         <button
                           type="button"
+                          onClick={() => openFreeWhatsAppReminder(b)}
+                          className="px-3 py-1.5 rounded-xl border border-emerald-300 dark:border-emerald-800 bg-emerald-50 dark:bg-emerald-950/30 text-emerald-700 dark:text-emerald-300 text-xs font-semibold hover:bg-emerald-100 cursor-pointer"
+                          title="Open 1-click pre-filled English WhatsApp reminder for Principal (Free)"
+                        >
+                          📲 WhatsApp Principal
+                        </button>
+                        <button
+                          type="button"
                           disabled={actionLoading}
                           onClick={() => openAllocationModal(b)}
                           className="px-3 py-1.5 rounded-xl border border-slate-200 dark:border-slate-700 text-xs font-semibold text-slate-600 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-800 cursor-pointer"
@@ -465,15 +509,25 @@ export const AdminPendingPage: React.FC = () => {
                   }
 
                   return (
-                    <button
-                      type="button"
-                      disabled={actionLoading}
-                      onClick={() => openAllocationModal(b)}
-                      className="px-5 py-2 rounded-xl bg-blue-600 hover:bg-blue-700 disabled:opacity-50 text-white font-bold text-xs shadow-xs transition flex items-center gap-1.5 cursor-pointer"
-                    >
-                      <Bus className="w-3.5 h-3.5" />
-                      <span>Assign Vehicle &amp; Forward to Principal</span>
-                    </button>
+                    <div className="flex items-center gap-2 flex-wrap">
+                      <button
+                        type="button"
+                        onClick={() => openFreeWhatsAppReminder(b)}
+                        className="px-3 py-2 rounded-xl border border-emerald-300 dark:border-emerald-800 bg-emerald-50 dark:bg-emerald-950/30 text-emerald-700 dark:text-emerald-300 text-xs font-semibold hover:bg-emerald-100 cursor-pointer"
+                        title="Open 1-click pre-filled English WhatsApp reminder (Free)"
+                      >
+                        📲 WhatsApp Alert
+                      </button>
+                      <button
+                        type="button"
+                        disabled={actionLoading}
+                        onClick={() => openAllocationModal(b)}
+                        className="px-5 py-2 rounded-xl bg-blue-600 hover:bg-blue-700 disabled:opacity-50 text-white font-bold text-xs shadow-xs transition flex items-center gap-1.5 cursor-pointer"
+                      >
+                        <Bus className="w-3.5 h-3.5" />
+                        <span>Assign Vehicle &amp; Forward to Principal</span>
+                      </button>
+                    </div>
                   );
                 })()}
               </div>
