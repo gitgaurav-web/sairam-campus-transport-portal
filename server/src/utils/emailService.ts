@@ -167,6 +167,47 @@ export async function deliverOutboundEmail(opts: {
   return { delivered: true, channel: 'SIMULATED' };
 }
 
+export function getCollegeLogoUrl(): string {
+  const base = (process.env.CLIENT_URL || 'https://sairam-campus-transport-portal.onrender.com')
+    .trim()
+    .replace(/\/+$/, '');
+  const publicBase = base.includes('localhost') || base.includes('127.0.0.1')
+    ? 'https://sairam-campus-transport-portal.onrender.com'
+    : base;
+  return `${publicBase}/images/sairam-seal.png`;
+}
+
+export function buildCollegeEmailHeaderHtml(opts: {
+  title: string;
+  subtitle: string;
+  gradientCss?: string;
+}): string {
+  const logoUrl = escapeHtml(getCollegeLogoUrl());
+  const bg = opts.gradientCss || 'background-color: #0f2b5c;';
+  return `
+    <div style="${bg} padding: 20px 22px; text-align: left; color: #ffffff;">
+      <table role="presentation" cellpadding="0" cellspacing="0" border="0" style="width: 100%; border-collapse: collapse;">
+        <tr>
+          <td style="width: 68px; vertical-align: middle; padding-right: 14px;">
+            <img src="${logoUrl}" alt="Sri Sairam College Seal" width="54" height="54" style="display: block; width: 54px; height: 54px; border-radius: 50%; border: 2px solid #ffffff; background-color: #ffffff; object-fit: contain;" />
+          </td>
+          <td style="vertical-align: middle;">
+            <div style="font-size: 10.5px; text-transform: uppercase; letter-spacing: 1px; color: #bfdbfe; font-weight: 700; margin: 0 0 3px;">
+              Sri Sairam College of Engineering
+            </div>
+            <h1 style="margin: 0; font-size: 18px; font-weight: 800; color: #ffffff; letter-spacing: 0.2px; line-height: 1.25;">
+              ${escapeHtml(opts.title)}
+            </h1>
+            <p style="margin: 3px 0 0; font-size: 11.5px; color: #dbeafe; line-height: 1.3;">
+              ${escapeHtml(opts.subtitle)}
+            </p>
+          </td>
+        </tr>
+      </table>
+    </div>
+  `;
+}
+
 export function getSealImagePath(): string | null {
   const possiblePaths = [
     path.resolve(__dirname, '../../assets/seal.png'),
@@ -606,19 +647,17 @@ export async function sendBookingNotificationEmail(payload: BookingEmailPayload)
     }
   }
 
-  const sealPath = getSealImagePath();
+  const logoUrl = escapeHtml(getCollegeLogoUrl());
 
   const htmlContent = `
     <div style="font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif; max-width: 650px; margin: 0 auto; border: 1px solid #cbd5e1; border-radius: 14px; overflow: hidden; background-color: #ffffff; box-shadow: 0 4px 6px -1px rgba(0,0,0,0.05);">
-      <!-- Top Branding Header with Circular Seal Logo -->
+      <!-- Top Branding Header with Hosted College Seal Logo -->
       <div style="background-color: #0f2b5c; padding: 22px 20px; text-align: center; color: #ffffff;">
         <table role="presentation" cellpadding="0" cellspacing="0" border="0" style="margin: 0 auto; text-align: left;">
           <tr>
-            ${sealPath ? `
             <td style="vertical-align: middle; padding-right: 16px;">
-              <img src="cid:college-seal-logo" alt="College Seal" width="56" height="56" style="display: block; width: 56px; height: 56px; border-radius: 50%; border: 2px solid #ffffff; background-color: #ffffff; box-shadow: 0 2px 6px rgba(0,0,0,0.25);" />
+              <img src="${logoUrl}" alt="Sri Sairam College Seal" width="56" height="56" style="display: block; width: 56px; height: 56px; border-radius: 50%; border: 2px solid #ffffff; background-color: #ffffff; object-fit: contain; box-shadow: 0 2px 6px rgba(0,0,0,0.25);" />
             </td>
-            ` : ''}
             <td style="vertical-align: middle;">
               <h1 style="margin: 0; font-size: 19px; font-weight: 800; color: #ffffff; letter-spacing: 0.3px; line-height: 1.25;">
                 ${escapeHtml(emailConfig.headerTitle)}
@@ -789,13 +828,6 @@ export async function sendBookingNotificationEmail(payload: BookingEmailPayload)
   `;
 
   const mailAttachments: any[] = [];
-  if (sealPath) {
-    mailAttachments.push({
-      filename: 'sairam-seal.png',
-      path: sealPath,
-      cid: 'college-seal-logo',
-    });
-  }
   if (pdfBuffer) {
     mailAttachments.push({
       filename: `Gate-Pass-${safeBookingId}.pdf`,
@@ -839,14 +871,11 @@ export async function sendUrgentReminderEmail(payload: UrgentReminderEmailPayloa
 
   const htmlContent = `
     <div style="font-family: 'Segoe UI', Arial, sans-serif; max-width: 640px; margin: 0 auto; border: 2px solid #dc2626; border-radius: 14px; overflow: hidden; background: #ffffff; color: #0f172a;">
-      <div style="background: linear-gradient(135deg, #991b1b, #dc2626); color: #ffffff; padding: 20px 24px;">
-        <div style="font-size: 11px; text-transform: uppercase; letter-spacing: 1px; font-weight: 700; opacity: 0.9;">
-          Sri Sairam College of Engineering • Transport SLA Alert
-        </div>
-        <h2 style="margin: 6px 0 0; font-size: 18px;">
-          ${escapeHtml(payload.subject)}
-        </h2>
-      </div>
+      ${buildCollegeEmailHeaderHtml({
+        title: payload.subject,
+        subtitle: 'Central Transport Desk • Automated SLA Deadline Reminder',
+        gradientCss: 'background: linear-gradient(135deg, #991b1b, #dc2626);',
+      })}
       <div style="padding: 24px;">
         <p style="margin: 0 0 14px; font-size: 13px; color: #475569;">
           Attention <strong>${escapeHtml(payload.recipientRoleLabel)}</strong> — Automated Approval Reminder for Booking <strong>${escapeHtml(payload.bookingId)}</strong>:
@@ -902,13 +931,12 @@ export async function sendAccountOtpEmail(opts: {
       : 'Use this 6-digit verification code to confirm and switch your portal login email address.';
 
   const html = `
-    <div style="font-family: 'Segoe UI', Arial, sans-serif; max-width: 520px; margin: 0 auto; border: 1px solid #cbd5e1; border-radius: 14px; overflow: hidden; background: #ffffff; color: #0f172a;">
-      <div style="background: #1e3a8a; color: #ffffff; padding: 18px 24px;">
-        <div style="font-size: 11px; text-transform: uppercase; letter-spacing: 1px; opacity: 0.85;">
-          Sri Sairam College of Engineering • Transport Portal
-        </div>
-        <h2 style="margin: 6px 0 0; font-size: 18px;">${escapeHtml(title)}</h2>
-      </div>
+    <div style="font-family: 'Segoe UI', Arial, sans-serif; max-width: 540px; margin: 0 auto; border: 1px solid #cbd5e1; border-radius: 14px; overflow: hidden; background: #ffffff; color: #0f172a;">
+      ${buildCollegeEmailHeaderHtml({
+        title,
+        subtitle: 'Central Transport & Fleet Portal • Security Verification',
+        gradientCss: 'background: linear-gradient(135deg, #0f2b5c, #1e3a8a);',
+      })}
       <div style="padding: 24px; text-align: center;">
         <p style="font-size: 13px; color: #475569; margin: 0 0 18px;">
           Hello <strong>${escapeHtml(opts.recipientName || 'Campus User')}</strong>,<br />

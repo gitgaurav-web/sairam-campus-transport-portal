@@ -46,6 +46,11 @@ export const HowItWorksPage: React.FC = () => {
     <div className="max-w-5xl mx-auto px-4 sm:px-6 lg:px-8 py-12 space-y-16">
       <div className="text-center max-w-2xl mx-auto space-y-3">
         <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-blue-100 dark:bg-blue-950 text-blue-700 dark:text-blue-300 text-xs font-semibold">
+          <img
+            src="/images/sairam-seal.png"
+            alt="Sri Sairam College Seal"
+            className="w-5 h-5 rounded-full bg-white p-0.5 object-contain"
+          />
           <Car className="w-3.5 h-3.5" />
           <span>Sri Sairam College Institutional Fleet Regulations</span>
         </div>

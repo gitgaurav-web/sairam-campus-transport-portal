@@ -131,22 +131,34 @@ export async function generateBookingPdfBuffer(data: BookingPdfData): Promise<Bu
       // Square off bottom corners of header
       doc.rect(margin, margin + headerHeight - 10, contentWidth, 10).fillColor('#0f2b5c').fill();
 
-      // College Logo
-      const logoPath = path.join(__dirname, '../../assets/logo.png');
-      if (fs.existsSync(logoPath)) {
+      // College Logo (resolve across server/dist, server/src, and client public/dist paths)
+      const logoCandidates = [
+        path.resolve(__dirname, '../../../client/dist/images/sairam-logo-light.png'),
+        path.resolve(__dirname, '../../../client/public/images/sairam-logo-light.png'),
+        path.resolve(__dirname, '../../../client/dist/images/sairam-seal.png'),
+        path.resolve(__dirname, '../../../client/public/images/sairam-seal.png'),
+        path.resolve(process.cwd(), 'client/public/images/sairam-logo-light.png'),
+        path.resolve(process.cwd(), '../client/public/images/sairam-logo-light.png'),
+        path.join(__dirname, '../../assets/logo.png'),
+      ];
+      const logoPath = logoCandidates.find((p) => fs.existsSync(p));
+      const isSeal = Boolean(logoPath && logoPath.includes('seal'));
+      if (logoPath) {
+        const boxW = isSeal ? 42 : 76;
+        const boxH = 42;
         doc
-          .roundedRect(margin + 8, margin + 8, 76, 42, 4)
+          .roundedRect(margin + 8, margin + 8, boxW, boxH, isSeal ? 21 : 4)
           .fillColor('#ffffff')
           .fill();
         try {
-          doc.image(logoPath, margin + 10, margin + 10, { width: 72, height: 38 });
+          doc.image(logoPath, margin + 10, margin + 10, { fit: [boxW - 4, boxH - 4], align: 'center', valign: 'center' });
         } catch (e) {
           console.warn('Failed to draw logo image:', e);
         }
       }
 
       // College Header Typography
-      const headerTextX = margin + 92;
+      const headerTextX = margin + (logoPath && isSeal ? 58 : 92);
       doc
         .font('Helvetica-Bold')
         .fontSize(12)

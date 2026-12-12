@@ -258,6 +258,11 @@ export const TrackStatusPage: React.FC = () => {
       <div className="flex flex-col lg:flex-row lg:items-end justify-between gap-5">
         <div>
           <div className="inline-flex items-center gap-2 text-xs font-semibold text-blue-600 dark:text-blue-400 uppercase tracking-wider">
+            <img
+              src="/images/sairam-seal.png"
+              alt="Sri Sairam College Seal"
+              className="w-6 h-6 rounded-full bg-white p-0.5 border border-slate-200 dark:border-slate-700 object-contain shadow-xs"
+            />
             <ShieldCheck className="w-4 h-4" />
             <span>Live Requisition Application Tracker</span>
           </div>
@@ -382,13 +387,20 @@ export const TrackStatusPage: React.FC = () => {
                     {/* Summary Banner */}
                     <div className="p-6 border-b border-slate-200 dark:border-slate-800 bg-gradient-to-r from-slate-50 to-blue-50/40 dark:from-slate-900 dark:to-blue-950/20 space-y-4">
                       <div className="flex flex-wrap items-center justify-between gap-3">
-                        <div>
-                          <span className="font-mono text-xs font-black text-blue-600 dark:text-amber-400">
+                        <div className="flex items-start gap-3">
+                          <img
+                            src="/images/sairam-seal.png"
+                            alt="Sri Sairam College Seal"
+                            className="w-10 h-10 rounded-full bg-white p-0.5 border border-slate-200 dark:border-slate-700 object-contain shadow-xs shrink-0 mt-0.5"
+                          />
+                          <div>
+                            <span className="font-mono text-xs font-black text-blue-600 dark:text-amber-400">
                             {selectedBooking.bookingId}
                           </span>
-                          <h2 className="text-xl font-extrabold text-slate-900 dark:text-white mt-0.5">
-                            {selectedBooking.tripTitle || selectedBooking.eventName}
-                          </h2>
+                            <h2 className="text-xl font-extrabold text-slate-900 dark:text-white mt-0.5">
+                              {selectedBooking.tripTitle || selectedBooking.eventName}
+                            </h2>
+                          </div>
                         </div>
                         <StatusBadge status={selectedBooking.status} size="lg" />
                       </div>

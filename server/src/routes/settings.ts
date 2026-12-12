@@ -4,7 +4,7 @@ import { authenticate, requireRole, AuthRequest } from '../middleware/auth';
 import { logActivity } from '../utils/helpers';
 import { apiMutationRateLimiter } from '../middleware/rateLimiter';
 import { validateAllowedEmail } from '../utils/emailDomainPolicy';
-import { sendUrgentReminderEmail, isLiveEmailConfigured, deliverOutboundEmail } from '../utils/emailService';
+import { sendUrgentReminderEmail, isLiveEmailConfigured, deliverOutboundEmail, buildCollegeEmailHeaderHtml } from '../utils/emailService';
 
 const RECIPIENT_EMAIL_LABELS: Record<string, string> = {
   transportManagerEmail: 'Transport Manager Alert Email',
@@ -434,7 +434,21 @@ router.post('/test-email', authenticate, requireRole('ADMIN', 'SUPER_ADMIN'), ap
       to: check.normalizedEmail,
       subject: 'Sri Sairam Transport Portal — System Handover Email Health Test',
       text: msgText,
-      html: `<div style="font-family:Segoe UI,Arial,sans-serif;padding:20px;border:1px solid #cbd5e1;border-radius:12px;"><h2>Sri Sairam Transport Portal — Email Health Test</h2><pre style="white-space:pre-wrap;font-family:inherit;">${msgText}</pre></div>`,
+      html: `
+        <div style="font-family: 'Segoe UI', Arial, sans-serif; max-width: 640px; margin: 0 auto; border: 1px solid #cbd5e1; border-radius: 14px; overflow: hidden; background: #ffffff;">
+          ${buildCollegeEmailHeaderHtml({
+            title: 'System Handover Email Health Test',
+            subtitle: 'Central Transport & Fleet Control Center',
+            gradientCss: 'background: linear-gradient(135deg, #0f2b5c, #1d4ed8);',
+          })}
+          <div style="padding: 24px;">
+            <pre style="white-space: pre-wrap; font-family: inherit; font-size: 14px; line-height: 1.6; color: #1e293b; margin: 0;">${msgText}</pre>
+          </div>
+          <div style="background: #f8fafc; padding: 14px 24px; border-top: 1px solid #e2e8f0; text-align: center; font-size: 12px; color: #64748b;">
+            Sri Sairam College of Engineering — Campus Fleet &amp; Transport Control Center
+          </div>
+        </div>
+      `,
     });
 
     await logActivity(req.user!.id, 'TEST_SMTP_EMAIL', 'SYSTEM_SETTING', null, `Tested email dispatch to ${check.normalizedEmail} (channel=${result.channel}, delivered=${result.delivered})`);

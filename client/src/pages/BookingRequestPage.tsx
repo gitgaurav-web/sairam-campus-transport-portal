@@ -427,6 +427,11 @@ export const BookingRequestPage: React.FC = () => {
       {/* Header */}
       <div>
         <div className="flex items-center gap-2 text-xs font-semibold text-blue-600 dark:text-blue-400 uppercase tracking-wider">
+          <img
+            src="/images/sairam-seal.png"
+            alt="Sri Sairam College Seal"
+            className="w-6 h-6 rounded-full bg-white p-0.5 border border-slate-200 dark:border-slate-700 object-contain shadow-xs"
+          />
           <Car className="w-3.5 h-3.5" />
           <span>Institutional Mobility &amp; Charter Portal</span>
         </div>

@@ -2,6 +2,7 @@ import React, { useState, useEffect } from 'react';
 import { apiRequest } from '../services/api';
 import { Booking } from '../types';
 import { StatusBadge } from '../components/StatusBadge';
+import { loadCollegeLogoDataUrl } from '../utils/pdfBrand';
 import {
   Calendar,
   Clock,
@@ -107,14 +108,21 @@ export const MyBookingsPage: React.FC = () => {
       doc.roundedRect(15, y, 180, 26, 4, 4, 'F');
       doc.rect(15, y + 20, 180, 6, 'F');
 
+      const logoDataUrl = await loadCollegeLogoDataUrl();
+      if (logoDataUrl) {
+        doc.setFillColor(255, 255, 255);
+        doc.circle(26, y + 13, 9.5, 'F');
+        doc.addImage(logoDataUrl, 'PNG', 18, y + 5, 16, 16);
+      }
+
       doc.setTextColor(255, 255, 255);
       doc.setFont('helvetica', 'bold');
       doc.setFontSize(13);
-      doc.text('SRI SAIRAM COLLEGE OF ENGINEERING', 105, y + 11, { align: 'center' });
+      doc.text('SRI SAIRAM COLLEGE OF ENGINEERING', logoDataUrl ? 114 : 105, y + 11, { align: 'center' });
 
       doc.setFont('helvetica', 'normal');
       doc.setFontSize(8);
-      doc.text('CENTRAL TRANSPORT DESK • OFFICIAL GATE PASS & DRIVER TRIP SHEET', 105, y + 18, { align: 'center' });
+      doc.text('CENTRAL TRANSPORT DESK • OFFICIAL GATE PASS & DRIVER TRIP SHEET', logoDataUrl ? 114 : 105, y + 18, { align: 'center' });
 
       y += 32;
 

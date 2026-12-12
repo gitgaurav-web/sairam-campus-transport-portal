@@ -2,6 +2,7 @@ import React, { useState, useEffect } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { jsPDF } from 'jspdf';
 import { apiRequest, downloadCsvFile } from '../../services/api';
+import { loadCollegeLogoDataUrl } from '../../utils/pdfBrand';
 import { useAuth } from '../../contexts/AuthContext';
 import { Booking, Hall, Department, Driver } from '../../types';
 import { StatusBadge } from '../../components/StatusBadge';
@@ -47,17 +48,30 @@ export const AdminBookingsPage: React.FC = () => {
   const [hallFilter, setHallFilter] = useState('ALL');
   const [statusFilter, setStatusFilter] = useState('ALL');
 
-  const handleDownloadGatePassPdf = (b: Booking) => {
+  const handleDownloadGatePassPdf = async (b: Booking) => {
     const doc = new jsPDF();
-    doc.setFontSize(14);
-    doc.setFont('helvetica', 'bold');
-    doc.text('SRI SAIRAM COLLEGE OF ENGINEERING', 105, 18, { align: 'center' });
-    doc.setFontSize(10);
-    doc.setFont('helvetica', 'normal');
-    doc.text('Institutional Transport Gate Pass & Requisition Summary', 105, 25, { align: 'center' });
-    doc.line(15, 29, 195, 29);
+    const logoDataUrl = await loadCollegeLogoDataUrl();
 
-    let y = 38;
+    // Branded Navy Header
+    doc.setFillColor(15, 43, 92);
+    doc.roundedRect(15, 12, 180, 24, 3, 3, 'F');
+    if (logoDataUrl) {
+      doc.setFillColor(255, 255, 255);
+      doc.circle(26, 24, 9, 'F');
+      doc.addImage(logoDataUrl, 'PNG', 18.5, 16.5, 15, 15);
+    }
+
+    doc.setTextColor(255, 255, 255);
+    doc.setFontSize(13);
+    doc.setFont('helvetica', 'bold');
+    doc.text('SRI SAIRAM COLLEGE OF ENGINEERING', logoDataUrl ? 114 : 105, 22, { align: 'center' });
+    doc.setFontSize(9);
+    doc.setFont('helvetica', 'normal');
+    doc.text('Institutional Transport Gate Pass & Requisition Summary', logoDataUrl ? 114 : 105, 29, { align: 'center' });
+
+    doc.setTextColor(15, 23, 42);
+    doc.setFontSize(10);
+    let y = 45;
     const line = (label: string, val: string) => {
       doc.setFont('helvetica', 'bold');
       doc.text(`${label}:`, 20, y);

@@ -81,6 +81,24 @@ export const AdminSidebar: React.FC = () => {
 
   return (
     <aside className="w-full md:w-64 bg-white dark:bg-slate-900 border-r border-slate-200 dark:border-slate-800 shrink-0 p-4 space-y-5">
+      <div className="flex items-center gap-2.5 px-3 py-2.5 rounded-xl bg-slate-50 dark:bg-slate-800/70 border border-slate-200 dark:border-slate-700/80">
+        <div className="w-8 h-8 rounded-full bg-white p-0.5 border border-slate-200 dark:border-slate-600 shadow-xs shrink-0 flex items-center justify-center overflow-hidden">
+          <img
+            src="/images/sairam-seal.png"
+            alt="Sri Sairam College Seal"
+            className="w-full h-full object-contain"
+          />
+        </div>
+        <div className="min-w-0">
+          <p className="text-[11px] font-bold text-slate-900 dark:text-white truncate">
+            Sri Sairam College
+          </p>
+          <p className="text-[10px] font-semibold text-blue-600 dark:text-blue-400 truncate uppercase tracking-wider">
+            Fleet Control Desk
+          </p>
+        </div>
+      </div>
+
       {simpleGroups.map((group) => (
         <div key={group.title} className="space-y-1">
           <div className="px-3 pb-1">

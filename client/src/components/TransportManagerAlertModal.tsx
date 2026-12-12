@@ -153,6 +153,13 @@ export const TransportManagerAlertModal: React.FC = () => {
         {/* Alert Header */}
         <div className="bg-gradient-to-r from-amber-500 to-orange-600 px-6 py-4 text-white flex items-center justify-between">
           <div className="flex items-center gap-3">
+            <div className="w-10 h-10 rounded-full bg-white p-0.5 shadow-sm shrink-0 flex items-center justify-center overflow-hidden">
+              <img
+                src="/images/sairam-seal.png"
+                alt="Sri Sairam College Seal"
+                className="w-full h-full object-contain"
+              />
+            </div>
             <div className="w-10 h-10 rounded-2xl bg-white/20 backdrop-blur-xs flex items-center justify-center animate-pulse">
               <BellRing className="w-5 h-5 text-white" />
             </div>
