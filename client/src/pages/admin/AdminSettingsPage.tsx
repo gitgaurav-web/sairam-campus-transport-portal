@@ -581,8 +581,8 @@ export const AdminSettingsPage: React.FC = () => {
                       : 'border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 focus:outline-none focus:ring-2 focus:ring-blue-500/30';
 
                   return (
-                    <div key={field.key} className="space-y-1.5">
-                      <label className="block font-semibold text-slate-700 dark:text-slate-300">
+                    <div key={field.key} className="p-4 rounded-2xl border border-slate-200/80 dark:border-slate-800 bg-slate-50/70 dark:bg-slate-800/35 space-y-1.5">
+                      <label className="block text-xs font-bold text-slate-700 dark:text-slate-200">
                         {field.label}
                       </label>
                       <input
@@ -590,7 +590,7 @@ export const AdminSettingsPage: React.FC = () => {
                         placeholder={field.placeholder}
                         value={validation.raw}
                         onChange={(e) => handleChange(field.key, e.target.value)}
-                        className={`w-full px-3 py-2 rounded-xl text-xs transition ${borderClass}`}
+                        className={`w-full px-3.5 py-2.5 rounded-xl text-xs font-medium transition ${borderClass}`}
                       />
 
                       {validation.state === 'valid' && (
@@ -604,7 +604,7 @@ export const AdminSettingsPage: React.FC = () => {
                         </p>
                       )}
 
-                      <p className="text-[11px] text-slate-400">
+                      <p className="text-[11px] text-slate-500 dark:text-slate-400 leading-relaxed">
                         {field.descBold && <strong>{field.descBold} </strong>}
                         {field.descText}
                       </p>
@@ -614,7 +614,7 @@ export const AdminSettingsPage: React.FC = () => {
 
                 return (
                   <div className="space-y-4">
-                    <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
+                    <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                       {primaryEmails.map(renderEmailInput)}
                     </div>
 

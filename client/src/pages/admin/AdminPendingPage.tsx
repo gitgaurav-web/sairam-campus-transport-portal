@@ -57,8 +57,11 @@ export const AdminPendingPage: React.FC = () => {
 
   // Rejection state
   const [rejectionReason, setRejectionReason] = useState('');
+  const [modalError, setModalError] = useState<string | null>(null);
+  const [pageError, setPageError] = useState<string | null>(null);
   const [dispatchBanner, setDispatchBanner] = useState<{
     bookingId: string;
+    heading?: string;
     message: string;
     driverWaUrl?: string | null;
     foodWaUrl?: string | null;
@@ -107,6 +110,8 @@ export const AdminPendingPage: React.FC = () => {
     setVehicleSearch('');
     setVehicleTypeFilter('ALL');
     setAvailabilityFilter('ALL');
+    setModalError(null);
+    setPageError(null);
 
     try {
       setCheckingFleet(true);
@@ -145,12 +150,13 @@ export const AdminPendingPage: React.FC = () => {
   const handleConfirmAllocation = async () => {
     if (!selectedBooking) return;
     if (!chosenVehicleId) {
-      alert('Please select an available vehicle before forwarding to the Principal.');
+      setModalError('Please select an available vehicle before forwarding to the Principal.');
       return;
     }
 
     try {
       setActionLoading(true);
+      setModalError(null);
       const res = await apiRequest<{ message?: string }>(`/bookings/${selectedBooking.id}/allocate`, {
         method: 'PATCH',
         body: JSON.stringify({
@@ -163,6 +169,7 @@ export const AdminPendingPage: React.FC = () => {
       });
       setDispatchBanner({
         bookingId: selectedBooking.bookingId,
+        heading: `✓ ${selectedBooking.bookingId} Forwarded to Principal`,
         message: res.message || 'Vehicle allocated & forwarded to Principal for final approval!',
         driverWaUrl: null,
         foodWaUrl: null,
@@ -176,7 +183,7 @@ export const AdminPendingPage: React.FC = () => {
       setAdminNotes('');
       loadPending();
     } catch (err: any) {
-      alert(err.message || 'Vehicle allocation failed.');
+      setModalError(err.message || 'Vehicle allocation failed.');
     } finally {
       setActionLoading(false);
     }
@@ -186,6 +193,7 @@ export const AdminPendingPage: React.FC = () => {
     if (!selectedBooking) return;
     try {
       setActionLoading(true);
+      setModalError(null);
       const res = await apiRequest<{
         message?: string;
         driverWhatsappUrl?: string | null;
@@ -198,6 +206,7 @@ export const AdminPendingPage: React.FC = () => {
       });
       setDispatchBanner({
         bookingId: selectedBooking.bookingId,
+        heading: `✓ ${selectedBooking.bookingId} Approved & Dispatched`,
         message: res.message || 'Principal final approval recorded & PDF copies dispatched!',
         driverWaUrl: res.driverWhatsappUrl,
         foodWaUrl: res.foodWhatsappUrl,
@@ -207,7 +216,7 @@ export const AdminPendingPage: React.FC = () => {
       setAdminNotes('');
       loadPending();
     } catch (err: any) {
-      alert(err.message || 'Principal approval failed.');
+      setModalError(err.message || 'Principal approval failed.');
     } finally {
       setActionLoading(false);
     }
@@ -217,17 +226,25 @@ export const AdminPendingPage: React.FC = () => {
     if (!selectedBooking) return;
     try {
       setActionLoading(true);
+      setModalError(null);
+      const targetId = selectedBooking.bookingId;
       await apiRequest(`/bookings/${selectedBooking.id}/reject`, {
         method: 'PATCH',
         body: JSON.stringify({ rejectionReason, adminNotes }),
       });
-      alert('Booking rejected. Rejection reason email has been sent to the requester.');
+      setDispatchBanner({
+        bookingId: targetId,
+        heading: `✕ ${targetId} Declined`,
+        message: 'Booking rejected. Rejection reason email has been sent to the requester.',
+        driverWaUrl: null,
+        foodWaUrl: null,
+      });
       setRejectionModal(false);
       setSelectedBooking(null);
       setRejectionReason('');
       loadPending();
     } catch (err: any) {
-      alert(err.message || 'Rejection failed.');
+      setModalError(err.message || 'Rejection failed.');
     } finally {
       setActionLoading(false);
     }
@@ -313,11 +330,18 @@ export const AdminPendingPage: React.FC = () => {
         </button>
       </div>
 
+      {pageError && (
+        <div className="p-3.5 rounded-2xl bg-rose-50 dark:bg-rose-950/40 border border-rose-300 dark:border-rose-800 text-xs text-rose-800 dark:text-rose-200 flex items-center justify-between gap-3">
+          <span className="font-semibold">✕ {pageError}</span>
+          <button type="button" onClick={() => setPageError(null)} className="font-bold cursor-pointer">✕</button>
+        </div>
+      )}
+
       {dispatchBanner && (
         <div className="p-4 rounded-2xl bg-emerald-50 dark:bg-emerald-950/40 border border-emerald-300 dark:border-emerald-800 text-xs text-emerald-900 dark:text-emerald-100 flex flex-col sm:flex-row sm:items-center justify-between gap-3 shadow-xs">
           <div className="space-y-1">
             <div className="font-bold text-emerald-800 dark:text-emerald-300">
-              ✓ {dispatchBanner.bookingId} Approved
+              {dispatchBanner.heading || `✓ ${dispatchBanner.bookingId} Updated`}
             </div>
             <p className="text-[11px]">{dispatchBanner.message}</p>
           </div>
@@ -643,6 +667,13 @@ export const AdminPendingPage: React.FC = () => {
                 <X className="w-4 h-4" />
               </button>
             </div>
+
+            {modalError && (
+              <div className="p-3 rounded-xl bg-rose-50 dark:bg-rose-950/50 border border-rose-300 dark:border-rose-800 text-xs font-semibold text-rose-700 dark:text-rose-200 flex items-center justify-between gap-2">
+                <span>⚠️ {modalError}</span>
+                <button type="button" onClick={() => setModalError(null)} className="font-bold cursor-pointer">✕</button>
+              </div>
+            )}
 
             {/* Available Fleet Selection */}
             {(() => {

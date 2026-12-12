@@ -39,6 +39,7 @@ export const AdminBookingsPage: React.FC = () => {
   const [departments, setDepartments] = useState<Department[]>([]);
   const [loading, setLoading] = useState(true);
   const [driverNoticeToast, setDriverNoticeToast] = useState<string | null>(null);
+  const [errorToast, setErrorToast] = useState<string | null>(null);
   const [dispatchActionLinks, setDispatchActionLinks] = useState<{ driverWaUrl?: string | null; foodWaUrl?: string | null } | null>(null);
 
   // Filters
@@ -121,7 +122,7 @@ export const AdminBookingsPage: React.FC = () => {
           : prev
       );
     } catch (err: any) {
-      alert(err.message || 'Failed to dispatch driver notification.');
+      setErrorToast(err.message || 'Failed to dispatch driver notification.');
     }
   };
 
@@ -225,11 +226,11 @@ export const AdminBookingsPage: React.FC = () => {
         method: 'PATCH',
         body: JSON.stringify({ adminNotes: actionNotes }),
       });
-      alert('Official notice updated and sent to faculty coordinator.');
+      setDriverNoticeToast('Official notice updated and sent to faculty coordinator.');
       closeActionModal();
       loadData();
     } catch (err: any) {
-      alert(err.message || 'Failed to save notice');
+      setErrorToast(err.message || 'Failed to save notice');
     } finally {
       setActionSubmitting(false);
     }
@@ -240,7 +241,7 @@ export const AdminBookingsPage: React.FC = () => {
     if (!id) return;
     const resolvedVehId = actionVehicleId || selectedBookingForAction?.vehicleId || '';
     if (!resolvedVehId) {
-      alert('Please select an available vehicle before forwarding to the Principal.');
+      setErrorToast('Please select an available vehicle before forwarding to the Principal.');
       return;
     }
     try {
@@ -255,11 +256,12 @@ export const AdminBookingsPage: React.FC = () => {
           adminNotes: actionNotes,
         }),
       });
-      alert(res.message || 'Vehicle allocated & forwarded to Principal for approval!');
+      setDispatchActionLinks(null);
+      setDriverNoticeToast(res.message || 'Vehicle allocated & forwarded to Principal for approval!');
       closeActionModal();
       loadData();
     } catch (err: any) {
-      alert(err.message || 'Allocation failed');
+      setErrorToast(err.message || 'Allocation failed');
     } finally {
       setActionSubmitting(false);
     }
@@ -294,7 +296,7 @@ export const AdminBookingsPage: React.FC = () => {
       closeActionModal();
       loadData();
     } catch (err: any) {
-      alert(err.message || 'Approval failed');
+      setErrorToast(err.message || 'Approval failed');
     } finally {
       setActionSubmitting(false);
     }
@@ -314,11 +316,12 @@ export const AdminBookingsPage: React.FC = () => {
           adminNotes: finalNotes,
         }),
       });
-      alert('Booking cancelled successfully.');
+      setDispatchActionLinks(null);
+      setDriverNoticeToast('Booking cancelled successfully.');
       closeActionModal();
       loadData();
     } catch (err: any) {
-      alert(err.message || 'Cancellation failed');
+      setErrorToast(err.message || 'Cancellation failed');
     } finally {
       setActionSubmitting(false);
     }
@@ -335,11 +338,12 @@ export const AdminBookingsPage: React.FC = () => {
         method: 'PATCH',
         body: JSON.stringify({ adminNotes: finalNotes }),
       });
-      alert('Booking reverted back to Pending Review successfully! It is now accessible in the Pending Requests desk.');
+      setDispatchActionLinks(null);
+      setDriverNoticeToast('Booking reverted back to Pending Review successfully!');
       closeActionModal();
       loadData();
     } catch (err: any) {
-      alert(err.message || 'Failed to revert booking to pending');
+      setErrorToast(err.message || 'Failed to revert booking to pending');
     } finally {
       setActionSubmitting(false);
     }
@@ -351,7 +355,7 @@ export const AdminBookingsPage: React.FC = () => {
       await apiRequest(`/bookings/${id}`, { method: 'DELETE' });
       loadData();
     } catch (err: any) {
-      alert(err.message || 'Delete failed');
+      setErrorToast(err.message || 'Delete failed');
     }
   };
 
@@ -424,6 +428,18 @@ export const AdminBookingsPage: React.FC = () => {
           <span>Export All Bookings CSV</span>
         </button>
       </div>
+
+      {errorToast && (
+        <div className="p-3.5 rounded-2xl bg-rose-50 dark:bg-rose-950/40 border-2 border-rose-300 dark:border-rose-800 text-rose-800 dark:text-rose-200 text-xs font-bold flex items-center justify-between gap-3 shadow-md">
+          <div className="flex items-center gap-2">
+            <AlertTriangle className="w-4 h-4 text-rose-600 shrink-0" />
+            <span>{errorToast}</span>
+          </div>
+          <button type="button" onClick={() => setErrorToast(null)} className="text-rose-600 font-bold cursor-pointer">
+            ✕
+          </button>
+        </div>
+      )}
 
       {/* Outbound Free WhatsApp Toast Alert */}
       {driverNoticeToast && (

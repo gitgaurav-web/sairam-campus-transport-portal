@@ -145,6 +145,87 @@ export const HomePage: React.FC = () => {
         </div>
       </section>
 
+      {/* Quick Portal Launchpad Strip */}
+      <section className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 -mt-8 relative z-20">
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+          <Link
+            to="/book"
+            className="group p-5 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 shadow-lg shadow-slate-900/5 hover:border-blue-500/60 hover:-translate-y-0.5 transition flex items-start justify-between gap-3"
+          >
+            <div>
+              <span className="text-[10px] font-extrabold uppercase tracking-wider text-blue-600 dark:text-amber-400">
+                New Requisition
+              </span>
+              <h3 className="text-sm font-extrabold text-slate-900 dark:text-white mt-1">
+                Book Campus Vehicle
+              </h3>
+              <p className="text-[11px] text-slate-500 dark:text-slate-400 mt-1">
+                Request Bus, Van, Car or Jeep with optional Food &amp; Store slip.
+              </p>
+            </div>
+            <ArrowRight className="w-4 h-4 text-slate-400 group-hover:text-blue-600 dark:group-hover:text-amber-400 shrink-0 mt-1 transition" />
+          </Link>
+
+          <Link
+            to="/track-status"
+            className="group p-5 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 shadow-lg shadow-slate-900/5 hover:border-emerald-500/60 hover:-translate-y-0.5 transition flex items-start justify-between gap-3"
+          >
+            <div>
+              <span className="text-[10px] font-extrabold uppercase tracking-wider text-emerald-600 dark:text-emerald-400">
+                Live Progress
+              </span>
+              <h3 className="text-sm font-extrabold text-slate-900 dark:text-white mt-1">
+                Track Approval Status
+              </h3>
+              <p className="text-[11px] text-slate-500 dark:text-slate-400 mt-1">
+                See real-time Stage 1 TM &amp; Stage 2 Principal status &amp; Gate Pass PDF.
+              </p>
+            </div>
+            <ArrowRight className="w-4 h-4 text-slate-400 group-hover:text-emerald-600 shrink-0 mt-1 transition" />
+          </Link>
+
+          <Link
+            to="/routes"
+            className="group p-5 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 shadow-lg shadow-slate-900/5 hover:border-amber-500/60 hover:-translate-y-0.5 transition flex items-start justify-between gap-3"
+          >
+            <div>
+              <span className="text-[10px] font-extrabold uppercase tracking-wider text-amber-600 dark:text-amber-400">
+                Campus Network
+              </span>
+              <h3 className="text-sm font-extrabold text-slate-900 dark:text-white mt-1">
+                Bus Routes &amp; Stops
+              </h3>
+              <p className="text-[11px] text-slate-500 dark:text-slate-400 mt-1">
+                View scheduled daily college bus timings and pickup points.
+              </p>
+            </div>
+            <ArrowRight className="w-4 h-4 text-slate-400 group-hover:text-amber-500 shrink-0 mt-1 transition" />
+          </Link>
+
+          <Link
+            to={isAdmin || isExecutive ? '/admin' : '/user/bookings'}
+            className="group p-5 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 shadow-lg shadow-slate-900/5 hover:border-indigo-500/60 hover:-translate-y-0.5 transition flex items-start justify-between gap-3"
+          >
+            <div>
+              <span className="text-[10px] font-extrabold uppercase tracking-wider text-indigo-600 dark:text-indigo-400">
+                {isAdmin ? 'Control Center' : isExecutive ? 'Executive View' : 'My History'}
+              </span>
+              <h3 className="text-sm font-extrabold text-slate-900 dark:text-white mt-1">
+                {isAdmin ? 'Open Admin Desk' : isExecutive ? 'Executive Reports' : 'My Trip Bookings'}
+              </h3>
+              <p className="text-[11px] text-slate-500 dark:text-slate-400 mt-1">
+                {isAdmin
+                  ? 'Allocate fleet vehicles, manage drivers & view SLA alerts.'
+                  : isExecutive
+                  ? 'Inspect fleet analytics, bookings & export PDF/CSV.'
+                  : 'Download approved Gate Passes and manage your trip log.'}
+              </p>
+            </div>
+            <ArrowRight className="w-4 h-4 text-slate-400 group-hover:text-indigo-500 shrink-0 mt-1 transition" />
+          </Link>
+        </div>
+      </section>
+
       {/* Featured Vehicles Grid (Transport Manager Only) vs Faculty Quick Action Banner */}
       {isAdmin ? (
         <section className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-16 space-y-8">
