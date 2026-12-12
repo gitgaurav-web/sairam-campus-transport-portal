@@ -37,7 +37,7 @@ export const HowItWorksPage: React.FC = () => {
     {
       num: '04',
       title: 'Stage 2: Principal Approval & Multi-Copy Dispatch',
-      desc: 'Principal approves or rejects in the portal. On approval, Gate Pass PDFs go to You, Transport Manager, Principal, IQAC (+ Store if ticked), and SMS goes to Food Manager (if food ticked) & Driver.',
+      desc: 'Principal approves or rejects in the portal. On approval, Gate Pass PDFs go to You, Transport Manager, Principal, COO, IQAC (+ Store if ticked), and Free WhatsApp + Email slips are prepared for Food Manager (if food ticked) & Driver.',
       color: 'from-emerald-600 to-teal-600',
     },
   ];
@@ -96,7 +96,7 @@ export const HowItWorksPage: React.FC = () => {
           <div className="space-y-1.5 p-4 rounded-2xl bg-slate-800/60 border border-slate-700/60">
             <strong className="text-white font-semibold block text-sm">Designated Driver Slip</strong>
             <p>
-              Every confirmed requisition dispatches an official duty assignment slip via WhatsApp and SMS directly to the vehicle driver.
+              Every confirmed requisition prepares an official duty assignment slip via 1-click Free WhatsApp directly for the vehicle driver.
             </p>
           </div>
           <div className="space-y-1.5 p-4 rounded-2xl bg-slate-800/60 border border-slate-700/60">

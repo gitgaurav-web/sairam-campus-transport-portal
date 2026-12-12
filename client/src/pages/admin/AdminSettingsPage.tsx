@@ -620,7 +620,7 @@ export const AdminSettingsPage: React.FC = () => {
 
                     <div className="pt-3 border-t border-slate-100 dark:border-slate-800 max-w-md space-y-1.5">
                       <label className="block font-semibold text-slate-700 dark:text-slate-300">
-                        Food / Mess Manager Mobile Number (SMS Alert)
+                        Food / Mess Manager WhatsApp Mobile (Optional Free Alert)
                       </label>
                       <input
                         type="tel"
@@ -630,7 +630,7 @@ export const AdminSettingsPage: React.FC = () => {
                         className="w-full px-3 py-2 rounded-xl text-xs border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 focus:outline-none focus:ring-2 focus:ring-blue-500/30"
                       />
                       <p className="text-[11px] text-slate-400">
-                        <strong>Conditional SMS (On Principal Approval):</strong> Automatically receives SMS/WhatsApp alert ONLY when the Food option is ticked on a booking.
+                        <strong>Conditional Free WhatsApp + Email (On Principal Approval):</strong> Prepares a 1-click Free WhatsApp catering slip &amp; email ONLY when the Food option is ticked on a booking (zero SMS cost).
                       </p>
                     </div>
 

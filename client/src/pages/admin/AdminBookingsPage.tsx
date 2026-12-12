@@ -39,6 +39,7 @@ export const AdminBookingsPage: React.FC = () => {
   const [departments, setDepartments] = useState<Department[]>([]);
   const [loading, setLoading] = useState(true);
   const [driverNoticeToast, setDriverNoticeToast] = useState<string | null>(null);
+  const [dispatchActionLinks, setDispatchActionLinks] = useState<{ driverWaUrl?: string | null; foodWaUrl?: string | null } | null>(null);
 
   // Filters
   const [search, setSearch] = useState(searchParams.get('search') || '');
@@ -102,8 +103,9 @@ export const AdminBookingsPage: React.FC = () => {
         window.open(res.waMeUrl, '_blank');
       }
 
-      setDriverNoticeToast(`Official trip duty slip dispatched to Driver ${res.driverName} (${res.driverPhone}) via WhatsApp & SMS!`);
-      setTimeout(() => setDriverNoticeToast(null), 5000);
+      setDispatchActionLinks({ driverWaUrl: res.waMeUrl || null, foodWaUrl: null });
+      setDriverNoticeToast(`Official trip duty slip opened for Driver ${res.driverName} (${res.driverPhone}) via Free WhatsApp!`);
+      setTimeout(() => setDriverNoticeToast(null), 7000);
 
       const nowIso = new Date().toISOString();
       setBookings((prev) =>
@@ -270,7 +272,11 @@ export const AdminBookingsPage: React.FC = () => {
     const finalNotes = notes !== undefined ? notes : actionNotes;
     try {
       setActionSubmitting(true);
-      const res = await apiRequest<{ message?: string }>(`/bookings/${id}/approve`, {
+      const res = await apiRequest<{
+        message?: string;
+        driverWhatsappUrl?: string | null;
+        foodWhatsappUrl?: string | null;
+      }>(`/bookings/${id}/approve`, {
         method: 'PATCH',
         body: JSON.stringify({
           vehicleId: resolvedVehId || undefined,
@@ -280,7 +286,11 @@ export const AdminBookingsPage: React.FC = () => {
           adminNotes: finalNotes,
         }),
       });
-      alert(res.message || 'Booking approved successfully!');
+      setDispatchActionLinks({
+        driverWaUrl: res.driverWhatsappUrl || null,
+        foodWaUrl: res.foodWhatsappUrl || null,
+      });
+      setDriverNoticeToast(res.message || 'Booking approved successfully! Use the 1-click Free WhatsApp buttons if needed.');
       closeActionModal();
       loadData();
     } catch (err: any) {
@@ -415,20 +425,45 @@ export const AdminBookingsPage: React.FC = () => {
         </button>
       </div>
 
-      {/* Outbound Driver WhatsApp & SMS Toast Alert */}
+      {/* Outbound Free WhatsApp Toast Alert */}
       {driverNoticeToast && (
-        <div className="p-3.5 rounded-2xl bg-emerald-50 dark:bg-emerald-950/40 border-2 border-emerald-300 dark:border-emerald-800 text-emerald-800 dark:text-emerald-200 text-xs font-bold flex items-center justify-between gap-3 shadow-md animate-fadeIn">
+        <div className="p-3.5 rounded-2xl bg-emerald-50 dark:bg-emerald-950/40 border-2 border-emerald-300 dark:border-emerald-800 text-emerald-800 dark:text-emerald-200 text-xs font-bold flex flex-wrap items-center justify-between gap-3 shadow-md animate-fadeIn">
           <div className="flex items-center gap-2">
-            <Check className="w-4 h-4 text-emerald-600" />
+            <Check className="w-4 h-4 text-emerald-600 shrink-0" />
             <span>{driverNoticeToast}</span>
           </div>
-          <button
-            type="button"
-            onClick={() => setDriverNoticeToast(null)}
-            className="text-emerald-600 hover:text-emerald-800 text-xs font-bold"
-          >
-            ✕
-          </button>
+          <div className="flex flex-wrap items-center gap-2">
+            {dispatchActionLinks?.driverWaUrl && (
+              <a
+                href={dispatchActionLinks.driverWaUrl}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="px-2.5 py-1 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-[11px] font-bold"
+              >
+                📲 WhatsApp Driver (Free)
+              </a>
+            )}
+            {dispatchActionLinks?.foodWaUrl && (
+              <a
+                href={dispatchActionLinks.foodWaUrl}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="px-2.5 py-1 rounded-lg bg-amber-600 hover:bg-amber-700 text-white text-[11px] font-bold"
+              >
+                📲 WhatsApp Mess Manager (Free)
+              </a>
+            )}
+            <button
+              type="button"
+              onClick={() => {
+                setDriverNoticeToast(null);
+                setDispatchActionLinks(null);
+              }}
+              className="text-emerald-600 hover:text-emerald-800 text-xs font-bold cursor-pointer"
+            >
+              ✕
+            </button>
+          </div>
         </div>
       )}
 
@@ -1057,7 +1092,7 @@ export const AdminBookingsPage: React.FC = () => {
                   className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-xs transition shadow-xs cursor-pointer"
                 >
                   <Phone className="w-3.5 h-3.5" />
-                  <span>Dispatch WhatsApp &amp; SMS Slip</span>
+                  <span>Dispatch Driver WhatsApp (Free)</span>
                 </button>
               </div>
             </div>

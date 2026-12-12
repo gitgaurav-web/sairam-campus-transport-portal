@@ -53,6 +53,12 @@ export const AdminPendingPage: React.FC = () => {
 
   // Rejection state
   const [rejectionReason, setRejectionReason] = useState('');
+  const [dispatchBanner, setDispatchBanner] = useState<{
+    bookingId: string;
+    message: string;
+    driverWaUrl?: string | null;
+    foodWaUrl?: string | null;
+  } | null>(null);
 
   useEffect(() => {
     loadPending();
@@ -168,13 +174,22 @@ export const AdminPendingPage: React.FC = () => {
     if (!selectedBooking) return;
     try {
       setActionLoading(true);
-      const res = await apiRequest<{ message?: string }>(`/bookings/${selectedBooking.id}/approve`, {
+      const res = await apiRequest<{
+        message?: string;
+        driverWhatsappUrl?: string | null;
+        foodWhatsappUrl?: string | null;
+      }>(`/bookings/${selectedBooking.id}/approve`, {
         method: 'PATCH',
         body: JSON.stringify({
           adminNotes: adminNotes.trim() || undefined,
         }),
       });
-      alert(res.message || 'Principal final approval recorded & PDF copies dispatched!');
+      setDispatchBanner({
+        bookingId: selectedBooking.bookingId,
+        message: res.message || 'Principal final approval recorded & PDF copies dispatched!',
+        driverWaUrl: res.driverWhatsappUrl,
+        foodWaUrl: res.foodWhatsappUrl,
+      });
       setPrincipalApprovalModal(false);
       setSelectedBooking(null);
       setAdminNotes('');
@@ -279,6 +294,46 @@ export const AdminPendingPage: React.FC = () => {
           Refresh Queue ({pendingBookings.length})
         </button>
       </div>
+
+      {dispatchBanner && (
+        <div className="p-4 rounded-2xl bg-emerald-50 dark:bg-emerald-950/40 border border-emerald-300 dark:border-emerald-800 text-xs text-emerald-900 dark:text-emerald-100 flex flex-col sm:flex-row sm:items-center justify-between gap-3 shadow-xs">
+          <div className="space-y-1">
+            <div className="font-bold text-emerald-800 dark:text-emerald-300">
+              ✓ {dispatchBanner.bookingId} Approved
+            </div>
+            <p className="text-[11px]">{dispatchBanner.message}</p>
+          </div>
+          <div className="flex flex-wrap items-center gap-2 shrink-0">
+            {dispatchBanner.driverWaUrl && (
+              <a
+                href={dispatchBanner.driverWaUrl}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="px-3 py-1.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-[11px] transition"
+              >
+                📲 WhatsApp Driver (Free)
+              </a>
+            )}
+            {dispatchBanner.foodWaUrl && (
+              <a
+                href={dispatchBanner.foodWaUrl}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="px-3 py-1.5 rounded-xl bg-amber-600 hover:bg-amber-700 text-white font-bold text-[11px] transition"
+              >
+                📲 WhatsApp Mess Manager (Free)
+              </a>
+            )}
+            <button
+              type="button"
+              onClick={() => setDispatchBanner(null)}
+              className="px-2 py-1 text-emerald-700 dark:text-emerald-300 font-bold cursor-pointer"
+            >
+              ✕
+            </button>
+          </div>
+        </div>
+      )}
 
       {loading ? (
         <div className="p-12 text-center text-slate-500 text-sm">Loading pending requests...</div>
@@ -386,7 +441,7 @@ export const AdminPendingPage: React.FC = () => {
                   <div className="p-3 rounded-xl bg-amber-50 dark:bg-amber-950/40 border border-amber-300 dark:border-amber-800 text-amber-900 dark:text-amber-200 text-xs space-y-1">
                     <div className="font-bold flex items-center gap-1.5 text-amber-800 dark:text-amber-300">
                       <Utensils className="w-3.5 h-3.5" />
-                      <span>Food / Mess Catering Requested (SMS + copy sent to Food Manager on Principal Approval):</span>
+                      <span>Food / Mess Catering Requested (Email + Free WhatsApp alert prepared for Food Manager on Principal Approval):</span>
                     </div>
                     <p className="whitespace-pre-wrap text-[11px]">{b.foodDetails}</p>
                   </div>
@@ -810,7 +865,7 @@ export const AdminPendingPage: React.FC = () => {
                 <strong>{selectedBooking.coordinatorName || selectedBooking.requestedBy}</strong>,{' '}
                 <strong>Transport Manager</strong>, <strong>Principal</strong>, <strong>COO</strong>, and <strong>IQAC</strong>
                 {selectedBooking.foodRequired && selectedBooking.foodDetails ? (
-                  <>, plus <strong>Food Manager SMS + Copy</strong></>
+                  <>, plus <strong>Food Manager Email + Free WhatsApp</strong></>
                 ) : null}
                 {selectedBooking.storeRequired && selectedBooking.storeDetails ? (
                   <>, plus <strong>Store Manager PDF Copy</strong></>

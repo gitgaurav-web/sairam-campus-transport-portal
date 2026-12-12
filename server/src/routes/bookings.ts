@@ -1105,7 +1105,7 @@ router.patch('/:id/approve', authenticate, requireRole('PRINCIPAL'), apiMutation
     }
 
     const extraCopies: string[] = [];
-    if (updated.foodRequired && updated.foodDetails) extraCopies.push('Food Manager (SMS + PDF)');
+    if (updated.foodRequired && updated.foodDetails) extraCopies.push('Food Manager (Email + Free WhatsApp)');
     if (updated.storeRequired && updated.storeDetails) extraCopies.push('Store Manager (PDF)');
 
     res.json({
@@ -1115,7 +1115,9 @@ router.patch('/:id/approve', authenticate, requireRole('PRINCIPAL'), apiMutation
       specialRequirements: JSON.parse(updated.specialRequirements || '[]'),
       driverDispatchResult,
       foodSmsDispatchResult,
-      message: `Principal Approved! PDF Gate Pass sent to Requester, Transport Manager, Principal, COO, IQAC${extraCopies.length ? ' & ' + extraCopies.join(' & ') : ''}.`,
+      driverWhatsappUrl: driverDispatchResult?.waMeUrl || null,
+      foodWhatsappUrl: foodSmsDispatchResult?.waMeUrl || null,
+      message: `Principal Approved! Gate Pass PDF & Email sent to Requester, Transport Manager, Principal, COO, IQAC${extraCopies.length ? ' & ' + extraCopies.join(' & ') : ''}.`,
     });
   } catch (error: any) {
     if (error.message && error.message.startsWith('BAD_REQUEST:')) {
@@ -1191,7 +1193,7 @@ router.post(
         'NOTIFY_DRIVER',
         'BOOKING',
         id,
-        `Dispatched trip assignment WhatsApp/SMS to driver ${driverName} (${driverPhone}) for booking ${booking.bookingId}.`
+        `Generated Free WhatsApp duty slip for driver ${driverName} (${driverPhone}) for booking ${booking.bookingId}.`
       );
 
       res.json({

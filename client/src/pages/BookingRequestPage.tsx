@@ -858,7 +858,7 @@ export const BookingRequestPage: React.FC = () => {
                         className="w-full px-3.5 py-2.5 rounded-xl border border-amber-300 dark:border-amber-700 bg-white dark:bg-slate-900 text-xs text-slate-900 dark:text-white focus:ring-2 focus:ring-amber-500 outline-hidden"
                       />
                       <p className="text-[11px] text-amber-800/80 dark:text-amber-300/80 mt-1">
-                        When filled, an automatic SMS &amp; catering copy will be dispatched to the <strong>Food / Mess Manager</strong> ONLY after Principal approval. Leave unchecked/empty if no food is required.
+                        When filled, a catering copy (Email + Free WhatsApp slip) will be prepared for the <strong>Food / Mess Manager</strong> ONLY after Principal approval. Leave unchecked/empty if no food is required.
                       </p>
                     </div>
                   </div>
