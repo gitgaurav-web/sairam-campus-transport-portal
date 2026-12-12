@@ -189,6 +189,7 @@ export const AdminVehiclesPage: React.FC = () => {
         return 'https://images.unsplash.com/photo-1570125909232-eb263c188f7e?auto=format&fit=crop&w=1200&q=80';
       case 'VAN':
         return 'https://images.unsplash.com/photo-1544620347-c4fd4a3d5957?auto=format&fit=crop&w=1200&q=80';
+      case 'JEEP':
       case 'CAR':
       default:
         return 'https://images.unsplash.com/photo-1549399542-7e3f8b79c341?auto=format&fit=crop&w=1200&q=80';
@@ -556,6 +557,7 @@ export const AdminVehiclesPage: React.FC = () => {
                     <option value="BUS">College Bus (Heavy / Deluxe)</option>
                     <option value="VAN">Departmental Van / Traveller</option>
                     <option value="CAR">Official VIP Staff Car (Innova / Sedan)</option>
+                    <option value="JEEP">Campus Jeep / Utility SUV</option>
                     <option value="AMBULANCE">Emergency Life Support Ambulance</option>
                   </select>
                 </div>

@@ -914,10 +914,15 @@ export async function sendAccountOtpEmail(opts: {
           Hello <strong>${escapeHtml(opts.recipientName || 'Campus User')}</strong>,<br />
           ${escapeHtml(desc)}
         </p>
-        <div style="display: inline-block; padding: 14px 28px; background: #eff6ff; border: 2px dashed #3b82f6; border-radius: 12px; font-family: monospace; font-size: 28px; font-weight: 800; letter-spacing: 6px; color: #1d4ed8;">
-          ${escapeHtml(opts.otpCode)}
+        <div style="margin: 0 auto 14px; display: inline-block; padding: 14px 30px; background: #eff6ff; border: 2px dashed #2563eb; border-radius: 12px;">
+          <div style="font-family: 'JetBrains Mono', Consolas, monospace; font-size: 32px; font-weight: 800; letter-spacing: 6px; color: #1d4ed8; user-select: all; -webkit-user-select: all; -moz-user-select: all; cursor: pointer;">${escapeHtml(opts.otpCode)}</div>
         </div>
-        <p style="font-size: 11.5px; color: #64748b; margin: 18px 0 0;">
+        <div style="margin: 0 0 12px;">
+          <span style="display: inline-block; padding: 7px 16px; border-radius: 999px; background: #1d4ed8; color: #ffffff; font-size: 11.5px; font-weight: 700; letter-spacing: 0.3px;">
+            📋 Tap / Click the OTP Code Above to Copy
+          </span>
+        </div>
+        <p style="font-size: 11.5px; color: #64748b; margin: 10px 0 0;">
           This OTP expires in <strong>10 minutes</strong>. Do not share it with anyone.
         </p>
       </div>
