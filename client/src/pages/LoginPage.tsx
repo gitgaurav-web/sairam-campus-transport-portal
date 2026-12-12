@@ -647,8 +647,11 @@ export const LoginPage: React.FC = () => {
 
       {/* Forgot Password via Free Email OTP Modal */}
       {forgotOpen && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-950/75 backdrop-blur-sm">
-          <div className="w-full max-w-md rounded-2xl border border-slate-800 bg-[#0D1628] p-6 space-y-4 shadow-2xl text-white">
+        <div
+          onClick={(e) => { if (e.target === e.currentTarget) setForgotOpen(false); }}
+          className="fixed inset-0 z-[120] flex items-start sm:items-center justify-center p-4 bg-slate-950/75 backdrop-blur-sm overflow-y-auto"
+        >
+          <div className="w-full max-w-md my-auto rounded-2xl border border-slate-800 bg-[#0D1628] p-6 space-y-4 shadow-2xl text-white">
             <div className="flex items-center justify-between">
               <h3 className="text-base font-bold">Reset Password via Email OTP</h3>
               <button
@@ -753,8 +756,11 @@ export const LoginPage: React.FC = () => {
 
       {/* Login via On-Demand Email OTP Modal */}
       {loginOtpOpen && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-950/75 backdrop-blur-sm">
-          <div className="w-full max-w-md rounded-2xl border border-slate-800 bg-[#0D1628] p-6 space-y-4 shadow-2xl text-white">
+        <div
+          onClick={(e) => { if (e.target === e.currentTarget) setLoginOtpOpen(false); }}
+          className="fixed inset-0 z-[120] flex items-start sm:items-center justify-center p-4 bg-slate-950/75 backdrop-blur-sm overflow-y-auto"
+        >
+          <div className="w-full max-w-md my-auto rounded-2xl border border-slate-800 bg-[#0D1628] p-6 space-y-4 shadow-2xl text-white">
             <div className="flex items-center justify-between">
               <h3 className="text-base font-bold">Sign In with Email OTP</h3>
               <button

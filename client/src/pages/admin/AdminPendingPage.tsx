@@ -645,8 +645,11 @@ export const AdminPendingPage: React.FC = () => {
       {/* TRANSPORT MANAGER VEHICLE & DRIVER ALLOCATION MODAL */}
       {/* ================================================================= */}
       {approvalModal && selectedBooking && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-950/70 backdrop-blur-sm overflow-y-auto">
-          <div className="bg-white dark:bg-slate-900 rounded-3xl border border-slate-200 dark:border-slate-800 shadow-2xl p-6 max-w-3xl w-full space-y-5 my-8">
+        <div
+          onClick={(e) => { if (e.target === e.currentTarget) setApprovalModal(false); }}
+          className="fixed inset-0 z-[120] flex items-start sm:items-center justify-center p-4 bg-slate-950/70 backdrop-blur-sm overflow-y-auto"
+        >
+          <div className="bg-white dark:bg-slate-900 rounded-3xl border border-slate-200 dark:border-slate-800 shadow-2xl p-6 max-w-3xl w-full space-y-5 my-auto max-h-[92vh] overflow-y-auto">
             <div className="flex items-start justify-between pb-3 border-b border-slate-200 dark:border-slate-800">
               <div>
                 <span className="font-mono text-xs font-bold text-blue-600 dark:text-amber-400">
@@ -976,8 +979,11 @@ export const AdminPendingPage: React.FC = () => {
       {/* STAGE 2: PRINCIPAL FINAL APPROVAL MODAL */}
       {/* ================================================================= */}
       {principalApprovalModal && selectedBooking && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-950/70 backdrop-blur-sm overflow-y-auto">
-          <div className="bg-white dark:bg-slate-900 rounded-3xl border border-slate-200 dark:border-slate-800 shadow-2xl p-6 max-w-lg w-full space-y-4">
+        <div
+          onClick={(e) => { if (e.target === e.currentTarget) setPrincipalApprovalModal(false); }}
+          className="fixed inset-0 z-[120] flex items-start sm:items-center justify-center p-4 bg-slate-950/70 backdrop-blur-sm overflow-y-auto"
+        >
+          <div className="bg-white dark:bg-slate-900 rounded-3xl border border-slate-200 dark:border-slate-800 shadow-2xl p-6 max-w-lg w-full space-y-4 my-auto max-h-[90vh] overflow-y-auto">
             <div className="flex items-start justify-between pb-3 border-b border-slate-200 dark:border-slate-800">
               <div>
                 <span className="font-mono text-xs font-bold text-indigo-600 dark:text-amber-400">
@@ -1070,8 +1076,11 @@ export const AdminPendingPage: React.FC = () => {
       {/* REJECT MODAL (SENDBACK ONLY TO REQUESTER WITH REASON) */}
       {/* ================================================================= */}
       {rejectionModal && selectedBooking && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/60 backdrop-blur-sm animate-fade-in">
-          <div className="bg-white dark:bg-slate-900 rounded-3xl border border-slate-200 dark:border-slate-800 p-6 max-w-md w-full space-y-4">
+        <div
+          onClick={(e) => { if (e.target === e.currentTarget) setRejectionModal(false); }}
+          className="fixed inset-0 z-[120] flex items-start sm:items-center justify-center p-4 bg-slate-900/60 backdrop-blur-sm animate-fade-in overflow-y-auto"
+        >
+          <div className="bg-white dark:bg-slate-900 rounded-3xl border border-slate-200 dark:border-slate-800 p-6 max-w-md w-full space-y-4 my-auto max-h-[90vh] overflow-y-auto">
             <h3 className="font-bold text-lg text-slate-900 dark:text-white">
               Reject Booking {selectedBooking.bookingId}
             </h3>

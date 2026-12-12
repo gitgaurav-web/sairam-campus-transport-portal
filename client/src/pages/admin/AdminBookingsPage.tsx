@@ -879,8 +879,11 @@ export const AdminBookingsPage: React.FC = () => {
 
       {/* Action & Faculty Notice Modal */}
       {selectedBookingForAction && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/60 backdrop-blur-sm animate-fade-in overflow-y-auto">
-          <div className="bg-white dark:bg-slate-900 rounded-3xl border border-slate-200 dark:border-slate-800 shadow-2xl max-w-xl w-full p-6 space-y-5 my-8">
+        <div
+          onClick={(e) => { if (e.target === e.currentTarget) closeActionModal(); }}
+          className="fixed inset-0 z-[120] flex items-start sm:items-center justify-center p-4 bg-slate-900/60 backdrop-blur-sm animate-fade-in overflow-y-auto"
+        >
+          <div className="bg-white dark:bg-slate-900 rounded-3xl border border-slate-200 dark:border-slate-800 shadow-2xl max-w-xl w-full p-6 space-y-5 my-auto max-h-[92vh] overflow-y-auto">
             {/* Modal Header */}
             <div className="flex items-start justify-between pb-3 border-b border-slate-200 dark:border-slate-800">
               <div className="space-y-1">

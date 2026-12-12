@@ -1,4 +1,5 @@
 import React, { useState, useEffect, useRef } from 'react';
+import { createPortal } from 'react-dom';
 import { Link, useNavigate, useLocation } from 'react-router-dom';
 import {
   Car,
@@ -166,10 +167,11 @@ export const Navbar: React.FC = () => {
     const handleKeyDown = (event: KeyboardEvent) => {
       if (event.key === 'Escape') {
         setNotificationsOpen(false);
+        setSecurityModalOpen(false);
       }
     };
 
-    if (notificationsOpen) {
+    if (notificationsOpen || securityModalOpen) {
       document.addEventListener('mousedown', handleClickOutside);
       document.addEventListener('keydown', handleKeyDown);
     }
@@ -178,12 +180,13 @@ export const Navbar: React.FC = () => {
       document.removeEventListener('mousedown', handleClickOutside);
       document.removeEventListener('keydown', handleKeyDown);
     };
-  }, [notificationsOpen]);
+  }, [notificationsOpen, securityModalOpen]);
 
   // Close menus on route change
   useEffect(() => {
     setNotificationsOpen(false);
     setMobileMenuOpen(false);
+    setSecurityModalOpen(false);
   }, [location.pathname]);
 
   const loadNotifications = async () => {
@@ -284,6 +287,7 @@ export const Navbar: React.FC = () => {
   };
 
   return (
+    <>
     <header className="sticky top-0 z-40 w-full border-b border-slate-200/80 bg-white/95 backdrop-blur-md dark:border-slate-800 dark:bg-slate-900/95 shadow-xs">
       {/* Top Academic Banner */}
       <div className="border-b border-blue-950/40 bg-gradient-to-r from-blue-950 via-slate-900 to-blue-950 text-white">
@@ -670,10 +674,17 @@ export const Navbar: React.FC = () => {
         </div>
       )}
 
-      {/* Account Security Modal: Change Password (Instant) & Change Email (Email OTP) */}
-      {securityModalOpen && user && (
-        <div className="fixed inset-0 z-[110] flex items-center justify-center p-4 bg-slate-950/70 backdrop-blur-xs">
-          <div className="w-full max-w-md rounded-3xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-6 space-y-4 shadow-2xl">
+      </header>
+
+      {/* Account Security Modal rendered via Portal outside sticky/blur header so it always centers properly */}
+      {securityModalOpen && user && typeof document !== 'undefined' && createPortal(
+        <div
+          onClick={(e) => {
+            if (e.target === e.currentTarget) setSecurityModalOpen(false);
+          }}
+          className="fixed inset-0 z-[200] flex items-start sm:items-center justify-center p-4 sm:p-6 overflow-y-auto bg-slate-950/75 backdrop-blur-xs"
+        >
+          <div className="w-full max-w-md my-auto max-h-[90vh] overflow-y-auto rounded-3xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-6 space-y-4 shadow-2xl">
             <div className="flex items-center justify-between border-b border-slate-100 dark:border-slate-800 pb-3">
               <div>
                 <h3 className="text-base font-extrabold text-slate-900 dark:text-white">
@@ -762,13 +773,22 @@ export const Navbar: React.FC = () => {
                     className="w-full px-3 py-2 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800"
                   />
                 </div>
-                <button
-                  type="submit"
-                  disabled={secBusy}
-                  className="w-full py-2.5 rounded-xl bg-blue-600 hover:bg-blue-700 disabled:opacity-50 text-white font-bold cursor-pointer"
-                >
-                  {secBusy ? 'Updating...' : 'Update Password Now'}
-                </button>
+                <div className="flex gap-2 pt-1">
+                  <button
+                    type="button"
+                    onClick={() => setSecurityModalOpen(false)}
+                    className="px-4 py-2.5 rounded-xl border border-slate-300 dark:border-slate-700 text-slate-700 dark:text-slate-200 font-semibold hover:bg-slate-100 dark:hover:bg-slate-800 cursor-pointer"
+                  >
+                    ← Back
+                  </button>
+                  <button
+                    type="submit"
+                    disabled={secBusy}
+                    className="flex-1 py-2.5 rounded-xl bg-blue-600 hover:bg-blue-700 disabled:opacity-50 text-white font-bold cursor-pointer"
+                  >
+                    {secBusy ? 'Updating...' : 'Update Password Now'}
+                  </button>
+                </div>
               </form>
             ) : emailOtpStep === 'REQUEST' ? (
               <form onSubmit={handleSendChangeEmailOtp} className="space-y-3 text-xs">
@@ -811,13 +831,22 @@ export const Navbar: React.FC = () => {
                     className="w-full px-3 py-2 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800"
                   />
                 </div>
-                <button
-                  type="submit"
-                  disabled={secBusy}
-                  className="w-full py-2.5 rounded-xl bg-blue-600 hover:bg-blue-700 disabled:opacity-50 text-white font-bold cursor-pointer"
-                >
-                  {secBusy ? 'Sending OTP...' : 'Send Verification OTP to New Email'}
-                </button>
+                <div className="flex gap-2 pt-1">
+                  <button
+                    type="button"
+                    onClick={() => setSecurityModalOpen(false)}
+                    className="px-4 py-2.5 rounded-xl border border-slate-300 dark:border-slate-700 text-slate-700 dark:text-slate-200 font-semibold hover:bg-slate-100 dark:hover:bg-slate-800 cursor-pointer"
+                  >
+                    ← Back
+                  </button>
+                  <button
+                    type="submit"
+                    disabled={secBusy}
+                    className="flex-1 py-2.5 rounded-xl bg-blue-600 hover:bg-blue-700 disabled:opacity-50 text-white font-bold cursor-pointer"
+                  >
+                    {secBusy ? 'Sending OTP...' : 'Send Verification OTP'}
+                  </button>
+                </div>
               </form>
             ) : (
               <form onSubmit={handleVerifyChangeEmailOtp} className="space-y-3 text-xs">
@@ -865,8 +894,9 @@ export const Navbar: React.FC = () => {
               </form>
             )}
           </div>
-        </div>
+      </div>,
+      document.body
       )}
-    </header>
+    </>
   );
 };
