@@ -17,7 +17,6 @@ import {
   Users,
   Phone,
   Lock,
-  Utensils,
   X,
   AlertTriangle,
   Check,
@@ -25,10 +24,10 @@ import {
   Search,
   ExternalLink,
   Calendar,
-  Package,
   FileText,
 } from 'lucide-react';
 import { buildTripGoogleMapsUrl } from '../../utils/mapLink';
+import { RequisitionFoodStoreSummary } from '../../components/RequisitionFoodStoreSummary';
 
 const formatVehicleDisplay = (v?: Vehicle | null) => {
   if (!v) return '';
@@ -544,22 +543,12 @@ export const AdminPendingPage: React.FC = () => {
                         <span className="line-clamp-2">{b.adminNotes}</span>
                       </div>
                     )}
-                    {b.foodRequired && b.foodDetails && (
-                      <div className="flex items-start gap-2 px-3 py-1.5 rounded-lg bg-amber-50/70 dark:bg-amber-950/30 border border-amber-200/80 dark:border-amber-800/60 text-amber-900 dark:text-amber-200">
-                        <Utensils className="w-3.5 h-3.5 text-amber-600 dark:text-amber-400 shrink-0 mt-0.5" />
-                        <span className="line-clamp-2">
-                          <strong>Food:</strong> {b.foodDetails}
-                        </span>
-                      </div>
-                    )}
-                    {b.storeRequired && b.storeDetails && (
-                      <div className="flex items-start gap-2 px-3 py-1.5 rounded-lg bg-indigo-50/70 dark:bg-indigo-950/30 border border-indigo-200/80 dark:border-indigo-800/60 text-indigo-900 dark:text-indigo-200">
-                        <Package className="w-3.5 h-3.5 text-indigo-600 dark:text-indigo-400 shrink-0 mt-0.5" />
-                        <span className="line-clamp-2">
-                          <strong>Store:</strong> {b.storeDetails}
-                        </span>
-                      </div>
-                    )}
+                    <RequisitionFoodStoreSummary
+                      foodRequired={b.foodRequired}
+                      foodDetails={b.foodDetails}
+                      storeRequired={b.storeRequired}
+                      storeDetails={b.storeDetails}
+                    />
                     {b.attachmentUrl && (
                       <div className="flex items-center justify-between px-3 py-1.5 rounded-lg bg-slate-50 dark:bg-slate-800/40 border border-slate-200 dark:border-slate-700/70">
                         <span className="inline-flex items-center gap-1.5 text-slate-600 dark:text-slate-300 font-medium">
@@ -1107,6 +1096,13 @@ export const AdminPendingPage: React.FC = () => {
                 </div>
               )}
             </div>
+
+            <RequisitionFoodStoreSummary
+              foodRequired={selectedBooking.foodRequired}
+              foodDetails={selectedBooking.foodDetails}
+              storeRequired={selectedBooking.storeRequired}
+              storeDetails={selectedBooking.storeDetails}
+            />
 
             <div>
               <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">

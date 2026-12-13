@@ -32,6 +32,7 @@ import { StatusBadge } from '../components/StatusBadge';
 import { buildTripGoogleMapsUrl } from '../utils/mapLink';
 import { downloadOfficialBookingPdf } from '../utils/bookingPdfDownload';
 import { useToast } from '../contexts/ToastContext';
+import { RequisitionFoodStoreSummary } from '../components/RequisitionFoodStoreSummary';
 
 type StepState = 'DONE' | 'WAITING' | 'UPCOMING' | 'REJECTED' | 'SKIPPED';
 
@@ -1009,6 +1010,12 @@ export const TrackStatusPage: React.FC = () => {
                                 <span>Store Option: {hasStore ? 'Ticked (Included)' : 'Not Requested'}</span>
                               </span>
                             </div>
+                            <RequisitionFoodStoreSummary
+                              foodRequired={selectedBooking.foodRequired}
+                              foodDetails={selectedBooking.foodDetails}
+                              storeRequired={selectedBooking.storeRequired}
+                              storeDetails={selectedBooking.storeDetails}
+                            />
                             </div>
                           </div>
                         </div>
