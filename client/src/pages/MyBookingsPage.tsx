@@ -3,6 +3,7 @@ import { apiRequest } from '../services/api';
 import { Booking } from '../types';
 import { StatusBadge } from '../components/StatusBadge';
 import { loadCollegeLogoDataUrl } from '../utils/pdfBrand';
+import { useToast } from '../contexts/ToastContext';
 import {
   Calendar,
   Clock,
@@ -24,6 +25,7 @@ import { Link } from 'react-router-dom';
 import { QRCodeSVG } from 'qrcode.react';
 
 export const MyBookingsPage: React.FC = () => {
+  const { toast, confirmAction } = useToast();
   const [bookings, setBookings] = useState<Booking[]>([]);
   const [loading, setLoading] = useState(true);
   const [selectedBooking, setSelectedBooking] = useState<Booking | null>(null);
@@ -46,18 +48,23 @@ export const MyBookingsPage: React.FC = () => {
   };
 
   const handleCancel = async (id: string) => {
-    if (!window.confirm('Are you sure you want to cancel this vehicle requisition? The vehicle will be released to the fleet.')) {
-      return;
-    }
+    const confirmed = await confirmAction({
+      title: 'Cancel Vehicle Requisition',
+      message: 'Cancel this request and release the vehicle slot?',
+      confirmText: 'Yes, Cancel',
+      danger: true,
+    });
+    if (!confirmed) return;
 
     try {
       await apiRequest(`/bookings/${id}/cancel`, {
         method: 'PATCH',
         body: JSON.stringify({ reason: 'Cancelled by requester' }),
       });
+      toast.success('Requisition cancelled.');
       loadMyBookings();
     } catch (err: any) {
-      alert(err.message || 'Failed to cancel requisition');
+      toast.error(err.message || 'Failed to cancel requisition');
     }
   };
 
@@ -274,7 +281,7 @@ export const MyBookingsPage: React.FC = () => {
 
       doc.save(`Gate_Pass_${selectedBooking.bookingId}.pdf`);
     } catch (err: any) {
-      alert(err.message || 'Failed to download Gate Pass PDF');
+      toast.error(err.message || 'Failed to download Gate Pass PDF');
     } finally {
       setDownloadingPdf(false);
     }
@@ -289,19 +296,19 @@ export const MyBookingsPage: React.FC = () => {
             <span>Transport Logistics Portal</span>
           </div>
           <h1 className="text-3xl font-extrabold text-slate-900 dark:text-white mt-1">
-            My Vehicle Requisitions
+            My Trips &amp; Gate Passes
           </h1>
           <p className="text-sm text-slate-500 dark:text-slate-400 mt-1">
-            Track status, download Security Gate Passes, and access driver trip sheets.
+            View booking status, assigned driver details, and download Gate Pass PDFs.
           </p>
         </div>
 
         <Link
           to="/book"
-          className="px-4 py-2.5 rounded-xl bg-blue-600 hover:bg-blue-700 dark:bg-amber-500 dark:text-slate-950 dark:hover:bg-amber-400 text-white font-bold text-xs shadow-md transition flex items-center gap-2 self-start sm:self-auto"
+          className="px-4 py-2.5 rounded-xl bg-blue-900 hover:bg-blue-800 dark:bg-amber-500 dark:text-slate-950 dark:hover:bg-amber-400 text-white font-bold text-xs shadow-md transition flex items-center gap-2 self-start sm:self-auto"
         >
           <Plus className="w-4 h-4" />
-          <span>New Vehicle Requisition</span>
+          <span>New Booking</span>
         </Link>
       </div>
 
@@ -320,15 +327,15 @@ export const MyBookingsPage: React.FC = () => {
           </p>
           <Link
             to="/book"
-            className="inline-block px-4 py-2 rounded-xl bg-blue-600 text-white font-semibold text-xs mt-2"
+            className="inline-block px-4 py-2 rounded-xl bg-blue-900 hover:bg-blue-800 dark:bg-amber-500 dark:text-slate-950 text-white font-semibold text-xs mt-2"
           >
             Submit Requisition
           </Link>
         </div>
       ) : (
-        <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
+        <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
           {/* Requisitions List */}
-          <div className="lg:col-span-2 space-y-4">
+          <div className="lg:col-span-7 space-y-4">
             {bookings.map((b) => (
               <div
                 key={b.id}
@@ -397,7 +404,7 @@ export const MyBookingsPage: React.FC = () => {
           </div>
 
           {/* Selected Booking Gate Pass & Details */}
-          <div className="lg:col-span-1">
+          <div className="lg:col-span-5">
             {selectedBooking ? (
               <div className="p-6 rounded-3xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 sticky top-24 space-y-6 shadow-md">
                 <div className="flex items-center justify-between border-b border-slate-100 dark:border-slate-800 pb-3">
@@ -478,7 +485,7 @@ export const MyBookingsPage: React.FC = () => {
                   <button
                     onClick={downloadGatePassPdf}
                     disabled={downloadingPdf}
-                    className="w-full py-3 rounded-xl bg-blue-600 hover:bg-blue-700 text-white font-bold text-xs shadow-md transition flex items-center justify-center gap-2 disabled:opacity-50"
+                    className="w-full py-3 rounded-xl bg-blue-900 hover:bg-blue-800 dark:bg-amber-500 dark:hover:bg-amber-400 dark:text-slate-950 text-white font-bold text-xs shadow-md transition flex items-center justify-center gap-2 disabled:opacity-50 cursor-pointer"
                   >
                     <Download className="w-4 h-4" />
                     <span>{downloadingPdf ? 'Generating PDF...' : 'Download Gate Pass & Trip Sheet'}</span>

@@ -79,7 +79,7 @@ export const HomePage: React.FC = () => {
               </h1>
 
               <p className="mt-4 max-w-xl text-sm sm:text-base leading-relaxed text-slate-300">
-                Integrated institutional mobility hub: Search daily college bus routes &amp; stoppage schedules with Google Maps, or reserve official staff cars, buses, and vans for department industrial visits.
+                Find daily campus bus routes &amp; stops on Google Maps, or request college buses, vans, and cars for official trips.
               </p>
             </div>
 
@@ -160,7 +160,7 @@ export const HomePage: React.FC = () => {
                 Book Campus Vehicle
               </h3>
               <p className="text-[11px] text-slate-500 dark:text-slate-400 mt-1">
-                Request Bus, Van, Car or Jeep with optional Food &amp; Store slip.
+                Request Bus, Van, Car, or Jeep with optional Food &amp; Store items.
               </p>
             </div>
             <ArrowRight className="w-4 h-4 text-slate-400 group-hover:text-blue-600 dark:group-hover:text-amber-400 shrink-0 mt-1 transition" />
@@ -178,7 +178,7 @@ export const HomePage: React.FC = () => {
                 Track Approval Status
               </h3>
               <p className="text-[11px] text-slate-500 dark:text-slate-400 mt-1">
-                See real-time Stage 1 TM &amp; Stage 2 Principal status &amp; Gate Pass PDF.
+                Check Transport Manager &amp; Principal approval status + Gate Pass PDF.
               </p>
             </div>
             <ArrowRight className="w-4 h-4 text-slate-400 group-hover:text-emerald-600 shrink-0 mt-1 transition" />
@@ -196,7 +196,7 @@ export const HomePage: React.FC = () => {
                 Bus Routes &amp; Stops
               </h3>
               <p className="text-[11px] text-slate-500 dark:text-slate-400 mt-1">
-                View scheduled daily college bus timings and pickup points.
+                Check daily college bus timings and pickup stops.
               </p>
             </div>
             <ArrowRight className="w-4 h-4 text-slate-400 group-hover:text-amber-500 shrink-0 mt-1 transition" />
@@ -326,16 +326,16 @@ export const HomePage: React.FC = () => {
                 Departmental &amp; Industrial Visit Requisitions
               </span>
               <h2 className="text-2xl sm:text-3xl font-black text-slate-900 dark:text-white">
-                Need Campus Transport for Your Department?
+                Need a Vehicle for Your Department Trip?
               </h2>
               <p className="text-sm text-slate-500 dark:text-slate-400 leading-relaxed">
-                Submit your trip schedule, passenger headcount, and optional Food / Mess requirement. Our Transport Manager checks live bus &amp; driver availability, assigns the vehicle, and sends confirmation to you and the Principal.
+                Enter route, timings, and passenger count. Transport Manager assigns a vehicle and Principal approves it with PDF Gate Pass.
               </p>
             </div>
             <div className="flex flex-wrap items-center gap-3 shrink-0">
               <Link
                 to="/book"
-                className="inline-flex items-center gap-2 px-6 py-3 rounded-xl bg-blue-600 hover:bg-blue-700 dark:bg-amber-500 dark:text-slate-950 dark:hover:bg-amber-400 text-white font-bold text-xs shadow-md transition"
+                className="inline-flex items-center gap-2 px-6 py-3 rounded-xl bg-blue-900 hover:bg-blue-800 dark:bg-amber-500 dark:text-slate-950 dark:hover:bg-amber-400 text-white font-bold text-xs shadow-md transition"
               >
                 <span>Submit Vehicle Request</span>
                 <ArrowRight className="w-4 h-4" />
@@ -359,10 +359,10 @@ export const HomePage: React.FC = () => {
               Campus Security Protocol
             </span>
             <h2 className="text-2xl sm:text-3xl font-extrabold tracking-tight">
-              Verified Digital Gate Pass &amp; Driver Trip Sheet
+              Digital Gate Pass &amp; Trip Verification
             </h2>
             <p className="text-sm text-slate-300 leading-relaxed">
-              Every confirmed vehicle booking generates a tamper-evident Transport Security Gate Pass with scannable QR verification. Gate Security at College Main Gate 1 scans this voucher before vehicle clearance.
+              Approved bookings automatically generate a QR Gate Pass PDF for Gate 1 security clearance.
             </p>
             <div className="pt-2 flex flex-wrap gap-4">
               <Link

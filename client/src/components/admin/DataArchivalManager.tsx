@@ -562,10 +562,10 @@ export const DataArchivalManager: React.FC<DataArchivalManagerProps> = ({ onData
                         <span
                           className={`text-[9px] font-bold px-1.5 py-0.5 rounded border uppercase ${
                             s.status === 'APPROVED'
-                              ? 'bg-emerald-50 text-emerald-700 border-emerald-300'
+                              ? 'bg-emerald-50 text-emerald-700 border-emerald-300 dark:bg-emerald-950/60 dark:text-emerald-300 dark:border-emerald-800'
                               : s.status === 'REJECTED'
-                              ? 'bg-rose-50 text-rose-700 border-rose-300'
-                              : 'bg-slate-50 text-slate-700 border-slate-300'
+                              ? 'bg-rose-50 text-rose-700 border-rose-300 dark:bg-rose-950/60 dark:text-rose-300 dark:border-rose-800'
+                              : 'bg-slate-50 text-slate-700 border-slate-300 dark:bg-slate-800 dark:text-slate-300 dark:border-slate-700'
                           }`}
                         >
                           {s.status}

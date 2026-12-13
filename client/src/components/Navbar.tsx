@@ -480,10 +480,10 @@ export const Navbar: React.FC = () => {
                 {isAdmin && (
                   <Link
                     to="/admin"
-                    className="flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg text-xs font-bold text-purple-700 bg-purple-50 hover:bg-purple-100 dark:bg-purple-950/60 dark:text-purple-300 dark:hover:bg-purple-900/60 border border-purple-200 dark:border-purple-800 transition shadow-2xs whitespace-nowrap shrink-0"
+                    className="flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg text-xs font-bold text-blue-900 bg-blue-50 hover:bg-blue-100 dark:bg-slate-800 dark:text-amber-300 dark:hover:bg-slate-700 border border-blue-200 dark:border-slate-700 transition shadow-2xs whitespace-nowrap shrink-0"
                   >
                     <Shield className="w-3.5 h-3.5 shrink-0" />
-                    <span>Admin</span>
+                    <span>Admin Desk</span>
                   </Link>
                 )}
 
@@ -491,7 +491,7 @@ export const Navbar: React.FC = () => {
                 {isExecutive && (
                   <Link
                     to="/admin"
-                    className="flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg text-xs font-bold text-cyan-700 bg-cyan-50 hover:bg-cyan-100 dark:bg-cyan-950/60 dark:text-cyan-300 dark:hover:bg-cyan-900/60 border border-cyan-200 dark:border-cyan-800 transition shadow-2xs whitespace-nowrap shrink-0"
+                    className="flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg text-xs font-bold text-blue-900 bg-blue-50 hover:bg-blue-100 dark:bg-slate-800 dark:text-amber-300 dark:hover:bg-slate-700 border border-blue-200 dark:border-slate-700 transition shadow-2xs whitespace-nowrap shrink-0"
                   >
                     <Shield className="w-3.5 h-3.5 shrink-0" />
                     <span>COO View</span>
@@ -502,17 +502,17 @@ export const Navbar: React.FC = () => {
                 {isPrincipal && (
                   <Link
                     to="/admin/pending"
-                    className="flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg text-xs font-bold text-indigo-700 bg-indigo-50 hover:bg-indigo-100 dark:bg-indigo-950/60 dark:text-indigo-300 dark:hover:bg-indigo-900/60 border border-indigo-200 dark:border-indigo-800 transition shadow-2xs whitespace-nowrap shrink-0"
+                    className="flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg text-xs font-bold text-blue-900 bg-blue-50 hover:bg-blue-100 dark:bg-slate-800 dark:text-amber-300 dark:hover:bg-slate-700 border border-blue-200 dark:border-slate-700 transition shadow-2xs whitespace-nowrap shrink-0"
                   >
                     <Shield className="w-3.5 h-3.5 shrink-0" />
-                    <span>Principal Queue</span>
+                    <span>Approvals</span>
                   </Link>
                 )}
 
                 {/* Book Vehicle CTA */}
                 <Link
                   to="/book"
-                  className="px-3 py-1.5 rounded-lg text-xs font-bold text-white bg-gradient-to-r from-blue-600 to-indigo-600 hover:from-blue-700 hover:to-indigo-700 dark:from-amber-500 dark:to-amber-400 dark:text-slate-950 shadow-sm transition active:scale-95 whitespace-nowrap shrink-0"
+                  className="px-3 py-1.5 rounded-lg text-xs font-bold text-white bg-blue-900 hover:bg-blue-800 dark:bg-amber-500 dark:hover:bg-amber-400 dark:text-slate-950 shadow-sm transition active:scale-95 whitespace-nowrap shrink-0"
                 >
                   + Book Vehicle
                 </Link>
@@ -527,8 +527,8 @@ export const Navbar: React.FC = () => {
                     }}
                     title={`${user.name} (${user.role === 'SUPER_ADMIN' ? 'ADMIN' : user.role})`}
                     aria-label="Open account menu"
-                    className={`w-9 h-9 rounded-full bg-gradient-to-br from-blue-600 to-indigo-600 hover:from-blue-500 hover:to-indigo-500 text-white text-xs font-extrabold flex items-center justify-center shadow-sm transition cursor-pointer select-none ${
-                      profileMenuOpen ? 'ring-2 ring-blue-400 ring-offset-2 ring-offset-white dark:ring-offset-slate-900' : ''
+                    className={`w-9 h-9 rounded-full bg-blue-900 hover:bg-blue-800 dark:bg-amber-500 dark:hover:bg-amber-400 text-white dark:text-slate-950 text-xs font-extrabold flex items-center justify-center shadow-sm transition cursor-pointer select-none ${
+                      profileMenuOpen ? 'ring-2 ring-blue-500 dark:ring-amber-400 ring-offset-2 ring-offset-white dark:ring-offset-slate-900' : ''
                     }`}
                   >
                     {getUserInitials(user.name)}
@@ -537,7 +537,7 @@ export const Navbar: React.FC = () => {
                   {profileMenuOpen && (
                     <div className="absolute right-0 mt-2 w-64 rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 shadow-2xl z-50 overflow-hidden">
                       <div className="p-3.5 border-b border-slate-100 dark:border-slate-800 flex items-center gap-3 bg-slate-50/70 dark:bg-slate-800/40">
-                        <div className="w-10 h-10 rounded-full bg-gradient-to-br from-blue-600 to-indigo-600 text-white text-xs font-extrabold flex items-center justify-center shrink-0 shadow-xs">
+                        <div className="w-10 h-10 rounded-full bg-blue-900 dark:bg-amber-500 text-white dark:text-slate-950 text-xs font-extrabold flex items-center justify-center shrink-0 shadow-xs">
                           {getUserInitials(user.name)}
                         </div>
                         <div className="min-w-0 flex-1">
@@ -640,7 +640,7 @@ export const Navbar: React.FC = () => {
 
       {/* Mobile Drawer */}
       {mobileMenuOpen && (
-        <div className="md:hidden border-t border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 px-4 pt-3 pb-6 space-y-3">
+        <div className="lg:hidden border-t border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 px-4 pt-3 pb-6 space-y-3">
           {user ? (
             <>
               <div className="pb-3 border-b border-slate-100 dark:border-slate-800 flex items-center justify-between">
@@ -682,25 +682,25 @@ export const Navbar: React.FC = () => {
                 {isAdmin && (
                   <Link
                     to="/admin"
-                    className="block px-3 py-2 rounded-lg text-sm font-bold text-purple-600 dark:text-purple-400 bg-purple-50 dark:bg-purple-950/40"
+                    className="block px-3 py-2 rounded-lg text-sm font-bold text-blue-900 dark:text-amber-300 bg-blue-50 dark:bg-slate-800"
                   >
-                    Transport Administration
+                    Admin Control Desk
                   </Link>
                 )}
                 {isExecutive && (
                   <Link
                     to="/admin"
-                    className="block px-3 py-2 rounded-lg text-sm font-bold text-cyan-600 dark:text-cyan-400 bg-cyan-50 dark:bg-cyan-950/40"
+                    className="block px-3 py-2 rounded-lg text-sm font-bold text-blue-900 dark:text-amber-300 bg-blue-50 dark:bg-slate-800"
                   >
-                    COO Executive View (Read-Only)
+                    COO Executive View
                   </Link>
                 )}
                 {isPrincipal && (
                   <Link
                     to="/admin/pending"
-                    className="block px-3 py-2 rounded-lg text-sm font-bold text-indigo-600 dark:text-indigo-400 bg-indigo-50 dark:bg-indigo-950/40"
+                    className="block px-3 py-2 rounded-lg text-sm font-bold text-blue-900 dark:text-amber-300 bg-blue-50 dark:bg-slate-800"
                   >
-                    Principal Approval Queue
+                    Principal Approvals
                   </Link>
                 )}
               </div>
@@ -714,14 +714,14 @@ export const Navbar: React.FC = () => {
                   }}
                   className="w-full py-2 rounded-xl border border-slate-200 dark:border-slate-700 text-xs font-bold text-slate-700 dark:text-slate-200 flex items-center justify-center gap-1.5"
                 >
-                  <KeyRound className="w-3.5 h-3.5 text-blue-600" />
-                  <span>Change Password / Email (OTP)</span>
+                  <KeyRound className="w-3.5 h-3.5 text-blue-900 dark:text-amber-400" />
+                  <span>Change Password / Email</span>
                 </button>
                 <Link
                   to="/book"
-                  className="w-full text-center py-2.5 rounded-xl text-xs font-bold text-white bg-blue-600 dark:bg-amber-500 dark:text-slate-950 shadow-sm"
+                  className="w-full text-center py-2.5 rounded-xl text-xs font-bold text-white bg-blue-900 dark:bg-amber-500 dark:text-slate-950 shadow-sm"
                 >
-                  Book Vehicle
+                  + Book Vehicle
                 </Link>
                 <button
                   onClick={logout}

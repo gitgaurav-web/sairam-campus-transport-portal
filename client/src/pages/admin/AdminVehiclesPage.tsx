@@ -1,6 +1,7 @@
 import React, { useState, useEffect, useRef } from 'react';
 import { apiRequest } from '../../services/api';
 import { useAuth } from '../../contexts/AuthContext';
+import { useToast } from '../../contexts/ToastContext';
 import { Vehicle } from '../../types';
 import {
   Car,
@@ -25,6 +26,7 @@ import {
 
 export const AdminVehiclesPage: React.FC = () => {
   const { isAdmin } = useAuth();
+  const { toast, confirmAction } = useToast();
   const [vehicles, setVehicles] = useState<Vehicle[]>([]);
   const [loading, setLoading] = useState(true);
 
@@ -78,7 +80,7 @@ export const AdminVehiclesPage: React.FC = () => {
     if (!file) return;
 
     if (!file.type.startsWith('image/')) {
-      alert('Please upload a valid image file (JPG, PNG, WebP).');
+      toast.error('Please upload a valid image file (JPG, PNG, WebP).');
       return;
     }
 
@@ -138,9 +140,10 @@ export const AdminVehiclesPage: React.FC = () => {
         body: JSON.stringify(formData),
       });
       setEditingVehicle(null);
+      toast.success('Vehicle updated successfully.');
       loadVehicles();
     } catch (err: any) {
-      alert(err.message || 'Failed to update vehicle');
+      toast.error(err.message || 'Failed to update vehicle');
     }
   };
 
@@ -148,7 +151,7 @@ export const AdminVehiclesPage: React.FC = () => {
   const handleCreate = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!formData.name || !formData.registrationNo) {
-      alert('Vehicle Name and Registration Number are mandatory.');
+      toast.error('Vehicle Name and Registration Number are mandatory.');
       return;
     }
 
@@ -158,26 +161,31 @@ export const AdminVehiclesPage: React.FC = () => {
         body: JSON.stringify(formData),
       });
       setShowCreateModal(false);
+      toast.success('Vehicle added to fleet.');
       loadVehicles();
     } catch (err: any) {
-      alert(err.message || 'Failed to register vehicle');
+      toast.error(err.message || 'Failed to register vehicle');
     }
   };
 
   // Delete / Archive Vehicle
   const handleDelete = async (v: Vehicle) => {
-    if (!window.confirm(`Are you sure you want to delete or deactivate vehicle "${v.name}" (${v.registrationNo})?`)) {
-      return;
-    }
+    const confirmed = await confirmAction({
+      title: 'Delete / Deactivate Vehicle',
+      message: `Delete or deactivate "${v.name}" (${v.registrationNo})?`,
+      confirmText: 'Confirm',
+      danger: true,
+    });
+    if (!confirmed) return;
 
     try {
       const res = await apiRequest<{ message: string; status?: string }>(`/vehicles/${v.id}`, {
         method: 'DELETE',
       });
-      alert(res.message);
+      toast.success(res.message);
       loadVehicles();
     } catch (err: any) {
-      alert(err.message || 'Failed to delete vehicle');
+      toast.error(err.message || 'Failed to delete vehicle');
     }
   };
 

@@ -55,14 +55,14 @@ export const AdminLayout: React.FC = () => {
         <AdminSidebar />
         <main className="flex-1 w-full min-w-0 space-y-4">
           {isExecutive && (
-            <div className="p-3.5 rounded-2xl bg-indigo-50 dark:bg-indigo-950/40 border border-indigo-200 dark:border-indigo-800/70 flex flex-wrap items-center justify-between gap-2 text-xs text-indigo-900 dark:text-indigo-200">
+            <div className="p-3.5 rounded-2xl bg-blue-50 dark:bg-slate-900 border border-blue-200 dark:border-slate-700 flex flex-wrap items-center justify-between gap-2 text-xs text-blue-950 dark:text-slate-200">
               <div className="flex items-center gap-2 font-semibold">
                 <span>👁️</span>
                 <span>
-                  <strong>COO Executive View (Read-Only):</strong> You can inspect all fleet data, trip records, audit logs, and download Gate Pass PDFs / CSV reports. Editing &amp; approvals are locked.
+                  <strong>COO View (Read-Only):</strong> View fleet, trips, logs, and download PDF / CSV reports.
                 </span>
               </div>
-              <span className="px-2.5 py-0.5 rounded-full bg-indigo-200/70 dark:bg-indigo-900 text-[10px] font-bold uppercase tracking-wider">
+              <span className="px-2.5 py-0.5 rounded-full bg-blue-100 dark:bg-slate-800 text-blue-900 dark:text-amber-300 text-[10px] font-bold uppercase tracking-wider">
                 View &amp; Download Only
               </span>
             </div>

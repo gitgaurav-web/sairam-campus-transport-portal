@@ -3,6 +3,7 @@ import { BrowserRouter, Routes, Route, Navigate } from 'react-router-dom';
 import { AuthProvider } from './contexts/AuthContext';
 import { ThemeProvider } from './contexts/ThemeContext';
 import { SettingsProvider } from './contexts/SettingsContext';
+import { ToastProvider } from './contexts/ToastContext';
 import { Navbar } from './components/Navbar';
 import { Footer } from './components/Footer';
 import { ProtectedRoute } from './components/ProtectedRoute';
@@ -49,10 +50,11 @@ const PageLoader = () => (
 export function App() {
   return (
     <ThemeProvider>
-      <AuthProvider>
-        <SettingsProvider>
-          <BrowserRouter>
-            <div className="min-h-screen flex flex-col bg-[#f7f6f1] dark:bg-slate-950 text-slate-900 dark:text-slate-100 transition-colors duration-200">
+      <ToastProvider>
+        <AuthProvider>
+          <SettingsProvider>
+            <BrowserRouter>
+              <div className="min-h-screen flex flex-col bg-slate-50 dark:bg-slate-950 text-slate-900 dark:text-slate-100 transition-colors duration-200">
               <Navbar />
               <TransportManagerAlertModal />
               <div className="flex-1">
@@ -168,9 +170,10 @@ export function App() {
               </div>
               <Footer />
             </div>
-          </BrowserRouter>
-        </SettingsProvider>
-      </AuthProvider>
+            </BrowserRouter>
+          </SettingsProvider>
+        </AuthProvider>
+      </ToastProvider>
     </ThemeProvider>
   );
 }

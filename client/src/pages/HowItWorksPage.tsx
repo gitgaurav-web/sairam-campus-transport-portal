@@ -18,26 +18,26 @@ export const HowItWorksPage: React.FC = () => {
   const steps = [
     {
       num: '01',
-      title: 'Submit Trip Route & Passenger Count',
-      desc: 'Enter your pickup bay, destination address, travel dates, timings, passenger headcount, and academic purpose (Industrial Visit, Conference, Sports, etc.).',
-      color: 'from-blue-600 to-indigo-600',
+      title: 'Enter Trip Route & Date',
+      desc: 'Select pickup, drop, date, timings, passengers, and trip purpose.',
+      color: 'from-blue-900 to-blue-700',
     },
     {
       num: '02',
-      title: 'Optional Food / Mess & Store Options',
-      desc: 'Add optional Food / Mess catering instructions (for Industrial Visits, etc.) or Campus Store / Logistics requirements. Unchecked departments receive zero spam.',
-      color: 'from-indigo-600 to-purple-600',
+      title: 'Optional Food & Store',
+      desc: 'Tick Food or Store only if needed. Unchecked departments receive nothing.',
+      color: 'from-blue-800 to-indigo-700',
     },
     {
       num: '03',
-      title: 'Stage 1: Transport Manager Allocation',
-      desc: 'New requests go ONLY to the Transport Manager via instant pop-up & email. The Manager checks live bus/car & driver availability, assigns the unit, and forwards to Principal.',
-      color: 'from-purple-600 to-pink-600',
+      title: 'Transport Manager Allocation',
+      desc: 'Transport Manager checks fleet & driver availability, assigns a vehicle, and forwards to Principal.',
+      color: 'from-amber-600 to-amber-500',
     },
     {
       num: '04',
-      title: 'Stage 2: Principal Approval & Multi-Copy Dispatch',
-      desc: 'Principal approves or rejects in the portal. On approval, Gate Pass PDFs go to You, Transport Manager, Principal, COO, IQAC (+ Store if ticked), and Free WhatsApp + Email slips are prepared for Food Manager (if food ticked) & Driver.',
+      title: 'Principal Approval & Gate Pass',
+      desc: 'After Principal approval, Gate Pass PDFs & driver slips are sent automatically.',
       color: 'from-emerald-600 to-teal-600',
     },
   ];
@@ -55,10 +55,10 @@ export const HowItWorksPage: React.FC = () => {
           <span>Sri Sairam College Institutional Fleet Regulations</span>
         </div>
         <h1 className="text-3xl sm:text-4xl font-extrabold text-slate-900 dark:text-white">
-          Vehicle Requisition &amp; Fleet Guidelines
+          How Vehicle Booking Works
         </h1>
         <p className="text-sm text-slate-600 dark:text-slate-400">
-          Our centralized transport desk manages safe, verified vehicle allocations for industrial visits, academic tours, and campus guest transfers.
+          Simple 4-step campus transport approval and Gate Pass workflow.
         </p>
       </div>
 
@@ -99,21 +99,21 @@ export const HowItWorksPage: React.FC = () => {
 
         <div className="grid grid-cols-1 md:grid-cols-3 gap-6 text-xs text-slate-300">
           <div className="space-y-1.5 p-4 rounded-2xl bg-slate-800/60 border border-slate-700/60">
-            <strong className="text-white font-semibold block text-sm">Designated Driver Slip</strong>
+            <strong className="text-white font-semibold block text-sm">Driver Duty Slip</strong>
             <p>
-              Every confirmed requisition prepares an official duty assignment slip via 1-click Free WhatsApp directly for the vehicle driver.
+              Approved trips generate a 1-click WhatsApp duty slip for the assigned driver.
             </p>
           </div>
           <div className="space-y-1.5 p-4 rounded-2xl bg-slate-800/60 border border-slate-700/60">
-            <strong className="text-white font-semibold block text-sm">Gate 1 Security Pass</strong>
+            <strong className="text-white font-semibold block text-sm">Gate 1 QR Pass</strong>
             <p>
-              Vehicles cannot exit campus without a verified QR Security Gate Pass inspected and logged by campus security guards.
+              Show the QR Gate Pass PDF at College Gate 1 before departure.
             </p>
           </div>
           <div className="space-y-1.5 p-4 rounded-2xl bg-slate-800/60 border border-slate-700/60">
-            <strong className="text-white font-semibold block text-sm">Speed Governor &amp; GPS</strong>
+            <strong className="text-white font-semibold block text-sm">GPS &amp; Speed Limit</strong>
             <p>
-              All college fleet buses and vans adhere to strict RTO speed governor limits and active GPS monitoring.
+              All campus buses and vans follow RTO speed governor and GPS norms.
             </p>
           </div>
         </div>
@@ -121,9 +121,9 @@ export const HowItWorksPage: React.FC = () => {
         <div className="pt-2 text-center">
           <Link
             to="/book"
-            className="inline-flex items-center gap-2 px-6 py-3 rounded-2xl bg-blue-600 hover:bg-blue-700 dark:bg-amber-500 dark:text-slate-950 dark:hover:bg-amber-400 text-white font-semibold text-xs shadow-md shadow-blue-500/20 transition"
+            className="inline-flex items-center gap-2 px-6 py-3 rounded-2xl bg-blue-900 hover:bg-blue-800 dark:bg-amber-500 dark:text-slate-950 dark:hover:bg-amber-400 text-white font-semibold text-xs shadow-md transition"
           >
-            <span>Reserve Campus Vehicle Now</span>
+            <span>Book a Vehicle</span>
             <ArrowRight className="w-4 h-4" />
           </Link>
         </div>

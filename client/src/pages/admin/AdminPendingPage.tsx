@@ -313,12 +313,12 @@ export const AdminPendingPage: React.FC = () => {
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
         <div>
           <h1 className="text-2xl font-extrabold text-slate-900 dark:text-white">
-            {isPrincipal ? 'Principal Stage 2 Approval Queue' : 'Stage 1: Transport Manager Allocation Desk'}
+            {isPrincipal ? 'Principal Approval Queue' : 'Pending Allocations'}
           </h1>
           <p className="text-xs text-slate-500 dark:text-slate-400 mt-1">
             {isPrincipal
-              ? 'Review Transport Manager vehicle & driver allocations, inspect catering/store requisitions, and grant Final Approval or Reject.'
-              : 'Inspect passenger headcount, route & optional Mess/Store requirements, assign an available vehicle & driver, and forward to the Principal.'}
+              ? 'Review assigned vehicles and grant final approval or rejection.'
+              : 'Assign an available vehicle & driver, then forward to Principal.'}
           </p>
         </div>
         <button
@@ -483,7 +483,7 @@ export const AdminPendingPage: React.FC = () => {
                   <div className="p-3 rounded-xl bg-amber-50 dark:bg-amber-950/40 border border-amber-300 dark:border-amber-800 text-amber-900 dark:text-amber-200 text-xs space-y-1">
                     <div className="font-bold flex items-center gap-1.5 text-amber-800 dark:text-amber-300">
                       <Utensils className="w-3.5 h-3.5" />
-                      <span>Food / Mess Catering Requested (Email + Free WhatsApp alert prepared for Food Manager on Principal Approval):</span>
+                      <span>Food / Mess Requested:</span>
                     </div>
                     <p className="whitespace-pre-wrap text-[11px]">{b.foodDetails}</p>
                   </div>
@@ -493,7 +493,7 @@ export const AdminPendingPage: React.FC = () => {
                 {b.storeRequired && b.storeDetails && (
                   <div className="p-3 rounded-xl bg-indigo-50 dark:bg-indigo-950/40 border border-indigo-300 dark:border-indigo-800 text-indigo-900 dark:text-indigo-200 text-xs space-y-1">
                     <div className="font-bold flex items-center gap-1.5 text-indigo-800 dark:text-indigo-300">
-                      <span>🏬 Store / Logistics Requisition (Copy sent to Store Manager on Principal Approval):</span>
+                      <span>🏬 Store / Logistics Requested:</span>
                     </div>
                     <p className="whitespace-pre-wrap text-[11px]">{b.storeDetails}</p>
                   </div>

@@ -4,6 +4,7 @@ import { jsPDF } from 'jspdf';
 import { apiRequest, downloadCsvFile } from '../../services/api';
 import { loadCollegeLogoDataUrl } from '../../utils/pdfBrand';
 import { useAuth } from '../../contexts/AuthContext';
+import { useToast } from '../../contexts/ToastContext';
 import { Booking, Hall, Department, Driver } from '../../types';
 import { StatusBadge } from '../../components/StatusBadge';
 import {
@@ -34,6 +35,7 @@ import {
 
 export const AdminBookingsPage: React.FC = () => {
   const { isAdmin, isPrincipal, isExecutive } = useAuth();
+  const { toast, confirmAction } = useToast();
   const [searchParams] = useSearchParams();
   const [bookings, setBookings] = useState<Booking[]>([]);
   const [halls, setHalls] = useState<Hall[]>([]);
@@ -320,7 +322,13 @@ export const AdminBookingsPage: React.FC = () => {
     const id = bookingId || selectedBookingForAction?.id;
     if (!id) return;
     const finalNotes = notes !== undefined ? notes : actionNotes;
-    if (!window.confirm('Are you sure you want to cancel this booking reservation?')) return;
+    const confirmed = await confirmAction({
+      title: 'Cancel Booking',
+      message: 'Cancel this vehicle reservation and free the assigned slot?',
+      confirmText: 'Yes, Cancel',
+      danger: true,
+    });
+    if (!confirmed) return;
     try {
       setActionSubmitting(true);
       await apiRequest(`/bookings/${id}/cancel`, {
@@ -345,7 +353,12 @@ export const AdminBookingsPage: React.FC = () => {
     const id = bookingId || selectedBookingForAction?.id;
     if (!id) return;
     const finalNotes = notes !== undefined ? notes : actionNotes;
-    if (!window.confirm('Are you sure you want to revert this booking back to Pending Review status? It will reappear in the Pending Requests desk.')) return;
+    const confirmed = await confirmAction({
+      title: 'Revert to Pending',
+      message: 'Move this booking back to the Pending Requests queue?',
+      confirmText: 'Revert to Pending',
+    });
+    if (!confirmed) return;
     try {
       setActionSubmitting(true);
       await apiRequest(`/bookings/${id}/pending`, {
@@ -364,9 +377,16 @@ export const AdminBookingsPage: React.FC = () => {
   };
 
   const handleDelete = async (id: string, bookingId: string) => {
-    if (!window.confirm(`Are you sure you want to permanently delete booking ${bookingId}?`)) return;
+    const confirmed = await confirmAction({
+      title: 'Delete Booking Permanently',
+      message: `Permanently delete booking ${bookingId}? This cannot be undone.`,
+      confirmText: 'Delete',
+      danger: true,
+    });
+    if (!confirmed) return;
     try {
       await apiRequest(`/bookings/${id}`, { method: 'DELETE' });
+      toast.success(`Booking ${bookingId} deleted.`);
       loadData();
     } catch (err: any) {
       setErrorToast(err.message || 'Delete failed');
@@ -384,13 +404,13 @@ export const AdminBookingsPage: React.FC = () => {
           adminNotes: actionNotes.trim() || undefined,
         }),
       });
-      alert('Booking rejected and rejection reason emailed to requester.');
+      toast.success('Booking rejected and requester notified by email.');
       setRejectModalTarget(null);
       setRejectReasonText('');
       closeActionModal();
       loadData();
     } catch (err: any) {
-      alert(err.message || 'Rejection failed');
+      toast.error(err.message || 'Rejection failed');
     } finally {
       setActionSubmitting(false);
     }
@@ -421,10 +441,10 @@ export const AdminBookingsPage: React.FC = () => {
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div>
           <h1 className="text-2xl font-extrabold text-slate-900 dark:text-white">
-            All Vehicle &amp; Fleet Bookings
+            All Fleet Bookings
           </h1>
           <p className="text-xs text-slate-500 dark:text-slate-400 mt-1">
-            Manage approvals, cancellations, and send official admin notices or instructions directly to faculty coordinators.
+            Search, filter, download Gate Pass PDFs, or send notices to faculty coordinators.
           </p>
         </div>
 
@@ -433,7 +453,7 @@ export const AdminBookingsPage: React.FC = () => {
             try {
               await downloadCsvFile('/reports/export-csv', 'fleet_bookings_report.csv');
             } catch (err: any) {
-              alert(err.message || 'Failed to download CSV');
+              toast.error(err.message || 'Failed to download CSV');
             }
           }}
           className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 dark:bg-slate-700 dark:hover:bg-slate-600 text-white font-semibold text-xs transition cursor-pointer"
@@ -554,7 +574,7 @@ export const AdminBookingsPage: React.FC = () => {
           </span>
         </div>
 
-        <div className="w-full overflow-x-auto overflow-y-auto max-h-[580px] scrollbar-thin scrollbar-thumb-slate-300 dark:scrollbar-thumb-slate-700 pb-28">
+        <div className="w-full overflow-x-auto overflow-y-auto max-h-[580px] min-h-[240px] pb-6 scrollbar-thin scrollbar-thumb-slate-300 dark:scrollbar-thumb-slate-700">
           <table className="w-full text-left text-xs border-collapse">
             <thead className="sticky top-0 z-20 bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 font-bold border-b border-slate-200 dark:border-slate-700 text-[11px] uppercase tracking-wider shadow-xs">
               <tr>

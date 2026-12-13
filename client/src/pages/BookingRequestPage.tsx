@@ -15,6 +15,7 @@ import confetti from 'canvas-confetti';
 import { apiRequest } from '../services/api';
 import { useAuth } from '../contexts/AuthContext';
 import { useSettings, parseBookingTerms } from '../contexts/SettingsContext';
+import { useToast } from '../contexts/ToastContext';
 import { Department } from '../types';
 import { validatePortalEmail } from '../utils/emailValidation';
 
@@ -23,6 +24,7 @@ export const BookingRequestPage: React.FC = () => {
   const navigate = useNavigate();
   const { user } = useAuth();
   const { settings } = useSettings();
+  const { toast } = useToast();
 
   const [departments, setDepartments] = useState<Department[]>([]);
   const [loading, setLoading] = useState(false);
@@ -192,7 +194,7 @@ export const BookingRequestPage: React.FC = () => {
     if (!file) return;
 
     if (file.size > 10 * 1024 * 1024) {
-      alert('File size exceeds maximum 10MB limit.');
+      toast.error('File size exceeds maximum 10MB limit.');
       return;
     }
 
@@ -214,7 +216,7 @@ export const BookingRequestPage: React.FC = () => {
       setAttachmentUrl(data.url);
       setUploadedFileName(data.originalName || file.name);
     } catch (err: any) {
-      alert(err.message || 'Failed to upload sanction document.');
+      toast.error(err.message || 'Failed to upload sanction document.');
     } finally {
       setUploadingFile(false);
     }
@@ -436,10 +438,10 @@ export const BookingRequestPage: React.FC = () => {
           <span>Institutional Mobility &amp; Charter Portal</span>
         </div>
         <h1 className="text-3xl font-extrabold text-slate-900 dark:text-white mt-1">
-          Vehicle Requisition &amp; Live Availability Checker
+          Book Campus Vehicle
         </h1>
         <p className="text-sm text-slate-500 dark:text-slate-400 mt-1">
-          Reserve Sri Sairam College of Engineering staff cars, buses, or vans. Enter your route locations to inspect real-time fleet availability.
+          Enter trip route, date, and passenger count to check live vehicle availability.
         </p>
       </div>
 
@@ -863,7 +865,7 @@ export const BookingRequestPage: React.FC = () => {
                         className="w-full px-3.5 py-2.5 rounded-xl border border-amber-300 dark:border-amber-700 bg-white dark:bg-slate-900 text-xs text-slate-900 dark:text-white focus:ring-2 focus:ring-amber-500 outline-hidden"
                       />
                       <p className="text-[11px] text-amber-800/80 dark:text-amber-300/80 mt-1">
-                        When filled, a catering copy (Email + Free WhatsApp slip) will be prepared for the <strong>Food / Mess Manager</strong> ONLY after Principal approval. Leave unchecked/empty if no food is required.
+                        Food / Mess Manager receives this catering copy ONLY after Principal approval.
                       </p>
                     </div>
                   </div>
@@ -881,10 +883,10 @@ export const BookingRequestPage: React.FC = () => {
                   />
                   <div>
                     <span className="text-xs font-bold text-slate-900 dark:text-white block">
-                      🏬 Optional Store / Logistics Items Required (College Store Desk)
+                      🏬 Optional Store / Logistics Items
                     </span>
                     <span className="text-[11px] text-slate-500 dark:text-slate-400">
-                      Only tick this if you need store items (PA Mic, Banner, Water Cans, First Aid Kit, Mementos). If unchecked, the Store Manager will NOT be emailed.
+                      Tick only if you need PA Mic, Banner, Water Cans, or First Aid Kit.
                     </span>
                   </div>
                 </label>
@@ -926,7 +928,7 @@ export const BookingRequestPage: React.FC = () => {
                         className="w-full px-3.5 py-2.5 rounded-xl border border-indigo-300 dark:border-indigo-700 bg-white dark:bg-slate-900 text-xs text-slate-900 dark:text-white focus:ring-2 focus:ring-indigo-500 outline-hidden"
                       />
                       <p className="text-[11px] text-indigo-800/80 dark:text-indigo-300/80 mt-1">
-                        When filled, the <strong>Store Manager</strong> will receive the approved copy + Gate Pass PDF after Principal approval. Leave unchecked/empty if no store items are needed.
+                        Store Manager receives this copy ONLY after Principal approval.
                       </p>
                     </div>
                   </div>
@@ -1173,7 +1175,7 @@ export const BookingRequestPage: React.FC = () => {
           <button
             type="submit"
             disabled={submitting}
-            className="w-full py-4 rounded-2xl bg-blue-600 hover:bg-blue-700 dark:bg-amber-500 dark:text-slate-950 dark:hover:bg-amber-400 text-white font-bold text-sm shadow-lg shadow-blue-500/20 transition flex items-center justify-center gap-2 active:scale-98 disabled:opacity-50 cursor-pointer"
+            className="w-full py-4 rounded-2xl bg-blue-900 hover:bg-blue-800 dark:bg-amber-500 dark:text-slate-950 dark:hover:bg-amber-400 text-white font-bold text-sm shadow-lg transition flex items-center justify-center gap-2 active:scale-98 disabled:opacity-50 cursor-pointer"
           >
             <Send className="w-4 h-4" />
             <span>{submitting ? 'Submitting Requisition...' : 'Submit Vehicle Requisition'}</span>

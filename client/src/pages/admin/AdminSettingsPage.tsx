@@ -29,12 +29,14 @@ import {
   DEFAULT_PRINCIPAL_REMINDER_12H_TEMPLATE,
 } from '../../contexts/SettingsContext';
 import { useAuth } from '../../contexts/AuthContext';
+import { useToast } from '../../contexts/ToastContext';
 import { DataArchivalManager } from '../../components/admin/DataArchivalManager';
 import { validatePortalEmail, DEFAULT_ALLOWED_EMAIL_DOMAINS } from '../../utils/emailValidation';
 
 export const AdminSettingsPage: React.FC = () => {
   const { refreshSettings } = useSettings();
   const { isSuperAdmin, isAdmin, isExecutive } = useAuth();
+  const { toast, confirmAction } = useToast();
   const [settings, setSettings] = useState<Record<string, string>>({});
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
@@ -92,7 +94,7 @@ export const AdminSettingsPage: React.FC = () => {
     for (const item of emailFieldsToCheck) {
       const check = getEmailValidation(settings[item.key], item.fallback, item.required);
       if (check.state === 'invalid') {
-        alert(`${item.label}: ${check.hint}`);
+        toast.error(`${item.label}: ${check.hint}`);
         return;
       }
     }
@@ -105,9 +107,10 @@ export const AdminSettingsPage: React.FC = () => {
       });
       await refreshSettings();
       setSavedSuccess(true);
+      toast.success('System configuration saved.');
       setTimeout(() => setSavedSuccess(false), 3000);
     } catch (err: any) {
-      alert(err.message || 'Failed to update settings');
+      toast.error(err.message || 'Failed to update settings');
     } finally {
       setSaving(false);
     }
@@ -156,7 +159,7 @@ export const AdminSettingsPage: React.FC = () => {
 
   const handleDeleteTerm = (index: number) => {
     if (currentTermsList.length <= 1) {
-      alert('At least one term and condition is required.');
+      toast.error('At least one term and condition is required.');
       return;
     }
     const updated = currentTermsList.filter((_, idx) => idx !== index);
@@ -195,10 +198,16 @@ export const AdminSettingsPage: React.FC = () => {
     handleChange('bookingTermsAndConditions', JSON.stringify(updated));
   };
 
-  const handleResetTerms = () => {
-    if (window.confirm('Are you sure you want to restore the official default institutional Terms & Conditions?')) {
+  const handleResetTerms = async () => {
+    const confirmed = await confirmAction({
+      title: 'Reset Terms & Conditions',
+      message: 'Restore the default institutional Terms & Conditions?',
+      confirmText: 'Reset Defaults',
+    });
+    if (confirmed) {
       handleChange('bookingTermsAndConditions', JSON.stringify(DEFAULT_BOOKING_TERMS));
       setEditingTermIndex(null);
+      toast.info('Default terms restored. Click Save to apply.');
     }
   };
 
@@ -216,7 +225,7 @@ export const AdminSettingsPage: React.FC = () => {
 
   const handleDeleteGuideline = (index: number) => {
     if (currentGuidelinesList.length <= 1) {
-      alert('At least one coordinator guideline is required.');
+      toast.error('At least one coordinator guideline is required.');
       return;
     }
     const updated = currentGuidelinesList.filter((_, idx) => idx !== index);
@@ -255,12 +264,18 @@ export const AdminSettingsPage: React.FC = () => {
     handleChange('emailFacultyGuidelines', JSON.stringify(updated));
   };
 
-  const handleResetEmailSettings = () => {
-    if (window.confirm('Are you sure you want to restore the official default institutional Email Templates and Content?')) {
+  const handleResetEmailSettings = async () => {
+    const confirmed = await confirmAction({
+      title: 'Reset Email Templates',
+      message: 'Restore the default email templates and coordinator guidelines?',
+      confirmText: 'Reset Defaults',
+    });
+    if (confirmed) {
       for (const [key, value] of Object.entries(DEFAULT_EMAIL_SETTINGS)) {
         handleChange(key, value);
       }
       setEditingGuidelineIndex(null);
+      toast.info('Default email templates restored. Click Save to apply.');
     }
   };
 
@@ -291,13 +306,13 @@ export const AdminSettingsPage: React.FC = () => {
   }
 
   return (
-    <div className="space-y-6 max-w-4xl">
+    <div className="space-y-6 max-w-5xl">
       <div>
         <h1 className="text-2xl font-extrabold text-slate-900 dark:text-white">
-          System Customization & Booking Rules
+          System Settings &amp; Alert Routing
         </h1>
         <p className="text-xs text-slate-500 dark:text-slate-400 mt-1">
-          Configure institutional identity, advance reservation window limits, and notification behavior.
+          Configure college branding, booking rules, email routing, and 24h/12h SLA alerts.
         </p>
       </div>
 
@@ -498,7 +513,7 @@ export const AdminSettingsPage: React.FC = () => {
               </label>
             </div>
 
-            <div className="flex items-center gap-2 pt-2">
+            <div className="flex items-center gap-2 pt-2 sm:col-span-2">
               <input
                 type="checkbox"
                 id="emailNotif"
@@ -510,19 +525,28 @@ export const AdminSettingsPage: React.FC = () => {
                 Enable In-App &amp; Email Dispatch Notifications for Approvals &amp; Cancellations
               </label>
             </div>
+          </div>
 
-            {/* Automated Dispatch Email Recipients (Strict Role Routing) */}
-            <div className="space-y-4 pt-3 border-t border-slate-100 dark:border-slate-800">
+          {/* Full-width Automated Dispatch Email Recipients (Fixed out of sm:grid-cols-2 squeeze) */}
+          <div className="space-y-4 pt-4 border-t border-slate-100 dark:border-slate-800 text-xs">
+            <div>
+              <h4 className="text-xs font-extrabold uppercase tracking-wider text-slate-800 dark:text-slate-200">
+                Email Routing &amp; Approval Alerts
+              </h4>
+              <p className="text-[11px] text-slate-500 dark:text-slate-400 mt-0.5">
+                Configure who receives pending requests, final approval PDFs, and optional Food/Store alerts.
+              </p>
+            </div>
               {(() => {
                 const primaryEmails = [
                   {
                     key: 'transportManagerEmail',
-                    label: 'Stage 1: Transport Manager Alert Email *',
+                    label: 'Stage 1: Transport Manager Email *',
                     placeholder: 'estate.admin@sairamce.edu.in',
                     fallback: 'estate.admin@sairamce.edu.in',
                     required: true,
-                    descBold: 'Stage 1 (PENDING) + On Approval PDF:',
-                    descText: 'Exclusively receives new booking requests to allocate bus/driver, plus final Gate Pass PDF copy upon Principal approval.',
+                    descBold: 'Stage 1 + Gate Pass PDF:',
+                    descText: 'Receives new pending requests for vehicle allocation + final approved PDF.',
                   },
                   {
                     key: 'principalNotificationEmail',
@@ -530,8 +554,8 @@ export const AdminSettingsPage: React.FC = () => {
                     placeholder: 'principal@sairamce.edu.in',
                     fallback: 'principal@sairamce.edu.in',
                     required: true,
-                    descBold: 'Stage 2 (Allocated) + Final PDF Copy:',
-                    descText: 'Receives vehicle-allocated requests for Approve/Reject decision, plus final Gate Pass PDF copy.',
+                    descBold: 'Stage 2 + Final PDF:',
+                    descText: 'Receives allocated trips for final approval/rejection + approved PDF.',
                   },
                   {
                     key: 'iqacNotificationEmail',
@@ -539,8 +563,8 @@ export const AdminSettingsPage: React.FC = () => {
                     placeholder: 'iqac@sairamce.edu.in',
                     fallback: 'iqac@sairamce.edu.in',
                     required: true,
-                    descBold: 'On Principal Approval:',
-                    descText: 'Automatically receives the identical confirmation email & Gate Pass PDF copy for institutional IQAC records.',
+                    descBold: 'On Approval:',
+                    descText: 'Receives approved trip summary & Gate Pass PDF copy.',
                   },
                   {
                     key: 'cooNotificationEmail',
@@ -548,26 +572,26 @@ export const AdminSettingsPage: React.FC = () => {
                     placeholder: 'coo@sairamce.edu.in',
                     fallback: 'coo@sairamce.edu.in',
                     required: true,
-                    descBold: 'On Principal Approval:',
-                    descText: 'Automatically receives confirmed vehicle/driver copy & identical official Gate Pass PDF.',
+                    descBold: 'On Approval:',
+                    descText: 'Receives confirmed vehicle/driver copy & Gate Pass PDF.',
                   },
                   {
                     key: 'messManagerNotificationEmail',
-                    label: 'Mess / Food Manager Email (Optional)',
+                    label: 'Food / Mess Manager Email (Optional)',
                     placeholder: 'mess@sairamce.edu.in',
                     fallback: 'mess@sairamce.edu.in',
                     required: false,
-                    descBold: 'Conditional (If Food Ticked):',
-                    descText: 'Receives catering details ONLY when Food Option is ticked on booking (paired with Food Manager SMS below).',
+                    descBold: 'Only if Food Ticked:',
+                    descText: 'Receives catering details only when Food option is checked.',
                   },
                   {
                     key: 'storeNotificationEmail',
-                    label: 'Store / Logistics Desk Email (Optional)',
+                    label: 'Store / Logistics Email (Optional)',
                     placeholder: 'store@sairamce.edu.in',
                     fallback: 'store@sairamce.edu.in',
                     required: false,
-                    descBold: 'Conditional (If Store Ticked):',
-                    descText: 'Receives Store requisition copy + PDF ONLY when Store Option is ticked on booking.',
+                    descBold: 'Only if Store Ticked:',
+                    descText: 'Receives store slip + PDF only when Store option is checked.',
                   },
                 ];
 
@@ -754,10 +778,10 @@ export const AdminSettingsPage: React.FC = () => {
               })()}
             </div>
 
-            {/* Public Upcoming Events Privacy Mode */}
-            <div className="pt-3 border-t border-slate-100 dark:border-slate-800">
+            {/* Public Upcoming Events Privacy Mode (Full Width Row) */}
+            <div className="pt-4 border-t border-slate-100 dark:border-slate-800 text-xs">
               <label className="block font-semibold text-slate-800 dark:text-slate-200 mb-1">
-                Public Upcoming Events Display Privacy (Homepage &amp; Campus Board)
+                Public Upcoming Events Privacy
               </label>
               <select
                 value={settings.publicUpcomingDisplay || 'EVENT_TITLE'}
@@ -769,10 +793,9 @@ export const AdminSettingsPage: React.FC = () => {
                 <option value="RESERVED_SLOT">Fully Anonymous (e.g. "Reserved Academic Session")</option>
               </select>
               <p className="text-[11px] text-slate-500 mt-1">
-                Controls how approved events are presented to unauthenticated visitors on the public landing page.
+                Controls how approved events are shown on public pages.
               </p>
             </div>
-          </div>
         </div>
 
         {/* Section 3: Technical Equipment & Facilities Catalog */}

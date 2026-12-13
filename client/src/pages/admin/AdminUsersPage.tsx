@@ -26,9 +26,11 @@ import {
 } from 'lucide-react';
 import { useAuth } from '../../contexts/AuthContext';
 import { useSettings } from '../../contexts/SettingsContext';
+import { useToast } from '../../contexts/ToastContext';
 
 export const AdminUsersPage: React.FC = () => {
   const { isAdmin, user: currentUser } = useAuth();
+  const { toast } = useToast();
   const canManageUsers = isAdmin;
   const { settings } = useSettings();
   const [users, setUsers] = useState<User[]>([]);
@@ -123,7 +125,7 @@ export const AdminUsersPage: React.FC = () => {
 
   const handleRoleChange = async (userId: string, newRole: string) => {
     if (!canManageUsers) {
-      alert('Only Master Admin / Transport Manager has authorization to alter user privileges.');
+      toast.error('Only Master Admin / Transport Manager can change user roles.');
       return;
     }
 
@@ -132,15 +134,16 @@ export const AdminUsersPage: React.FC = () => {
         method: 'PUT',
         body: JSON.stringify({ role: newRole }),
       });
+      toast.success('User role updated.');
       loadUsers();
     } catch (err: any) {
-      alert(err.message || 'Failed to update user role');
+      toast.error(err.message || 'Failed to update user role');
     }
   };
 
   const handleDepartmentChange = async (userId: string, newDeptId: string) => {
     if (!canManageUsers) {
-      alert('Only Master Admin / Transport Manager can reassign faculty departments.');
+      toast.error('Only Master Admin / Transport Manager can reassign departments.');
       return;
     }
 
@@ -149,15 +152,16 @@ export const AdminUsersPage: React.FC = () => {
         method: 'PUT',
         body: JSON.stringify({ departmentId: newDeptId || null }),
       });
+      toast.success('Department updated.');
       loadUsers();
     } catch (err: any) {
-      alert(err.message || 'Failed to update user department');
+      toast.error(err.message || 'Failed to update user department');
     }
   };
 
   const handleStatusChange = async (userId: string, newStatus: string) => {
     if (!canManageUsers) {
-      alert('Only Master Admin / Transport Manager can alter user account activation status.');
+      toast.error('Only Master Admin / Transport Manager can change account status.');
       return;
     }
 
@@ -166,9 +170,10 @@ export const AdminUsersPage: React.FC = () => {
         method: 'PUT',
         body: JSON.stringify({ status: newStatus }),
       });
+      toast.success('Account status updated.');
       loadUsers();
     } catch (err: any) {
-      alert(err.message || 'Failed to update account status');
+      toast.error(err.message || 'Failed to update account status');
     }
   };
 

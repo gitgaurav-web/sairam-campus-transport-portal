@@ -31,14 +31,18 @@ export const StatusBadge: React.FC<StatusBadgeProps> = ({
       Icon = Clock;
       break;
     case 'BOOKED':
+      bgClass = 'bg-blue-50 text-blue-700 border-blue-200 dark:bg-blue-950/60 dark:text-blue-300 dark:border-blue-800';
+      label = 'Booked';
+      Icon = CalendarIcon;
+      break;
     case 'APPROVED':
-      bgClass = 'bg-rose-50 text-rose-700 border-rose-200 dark:bg-rose-950/60 dark:text-rose-300 dark:border-rose-800';
-      label = 'Reserved / Dispatched';
+      bgClass = 'bg-emerald-50 text-emerald-700 border-emerald-200 dark:bg-emerald-950/60 dark:text-emerald-300 dark:border-emerald-800';
+      label = 'Approved';
       Icon = CheckCircle2;
       break;
     case 'IN_TRANSIT':
       bgClass = 'bg-blue-50 text-blue-700 border-blue-200 dark:bg-blue-950/60 dark:text-blue-300 dark:border-blue-800';
-      label = 'On Road / In Transit';
+      label = 'In Transit';
       Icon = Car;
       break;
     case 'COMPLETED':
@@ -47,13 +51,13 @@ export const StatusBadge: React.FC<StatusBadgeProps> = ({
       Icon = CheckCircle2;
       break;
     case 'PENDING':
-      bgClass = 'bg-amber-50 text-amber-700 border-amber-200 dark:bg-amber-950/60 dark:text-amber-300 dark:border-amber-800';
-      label = 'Pending (Transport Desk)';
+      bgClass = 'bg-amber-50 text-amber-800 border-amber-200 dark:bg-amber-950/60 dark:text-amber-300 dark:border-amber-800';
+      label = 'Pending (Transport)';
       Icon = Clock;
       break;
     case 'PENDING_PRINCIPAL':
       bgClass = 'bg-indigo-50 text-indigo-700 border-indigo-200 dark:bg-indigo-950/60 dark:text-indigo-300 dark:border-indigo-800';
-      label = 'Awaiting Principal Approval';
+      label = 'Pending (Principal)';
       Icon = Clock;
       break;
     case 'BLOCKED':

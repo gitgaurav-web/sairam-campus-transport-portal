@@ -30,11 +30,11 @@ export const Footer: React.FC = () => {
               </div>
             </div>
             <p className="text-xs leading-relaxed text-slate-500 dark:text-slate-400">
-              Official institutional vehicle and fleet requisition management portal. Providing safe, regulated, and verified transport logistics for academic industrial visits, student excursions, sports tours, and campus guest transfers.
+              Official campus transport portal for daily bus routes, vehicle booking, and digital Gate Passes.
             </p>
             <div className="flex items-center gap-2 text-[11px] font-semibold text-emerald-600 dark:text-emerald-400">
               <ShieldCheck className="w-4 h-4" />
-              <span>Campus Security Gate QR Pass Enabled</span>
+              <span>Gate 1 QR Pass Enabled</span>
             </div>
           </div>
 
@@ -117,24 +117,24 @@ export const Footer: React.FC = () => {
             </h4>
             <div className="space-y-2 text-xs">
               <div className="flex items-start gap-2">
-                <MapPin className="w-4 h-4 text-blue-500 shrink-0 mt-0.5" />
+                <MapPin className="w-4 h-4 text-blue-900 dark:text-amber-400 shrink-0 mt-0.5" />
                 <span>
                   {settings.address || 'Sai Leo Nagar, Guddanahalli Village, Anekal, Bengaluru, Karnataka - 562106'}
                 </span>
               </div>
               <div className="flex items-center gap-2">
-                <Phone className="w-4 h-4 text-blue-500 shrink-0" />
+                <Phone className="w-4 h-4 text-blue-900 dark:text-amber-400 shrink-0" />
                 <span>{settings.contactPhone || '080-27830221'} / Gate 1: +91 98765 00019</span>
               </div>
               <div className="flex items-center gap-2">
-                <Mail className="w-4 h-4 text-blue-500 shrink-0" />
+                <Mail className="w-4 h-4 text-blue-900 dark:text-amber-400 shrink-0" />
                 <span>{settings.contactEmail || 'transport@sairamce.edu.in'}</span>
               </div>
               <a
                 href="https://sairamce.edu.in"
                 target="_blank"
                 rel="noreferrer"
-                className="inline-flex items-center gap-1 text-blue-600 dark:text-amber-400 font-semibold hover:underline mt-1"
+                className="inline-flex items-center gap-1 text-blue-900 dark:text-amber-400 font-semibold hover:underline mt-1"
               >
                 <span>sairamce.edu.in</span>
                 <ExternalLink className="w-3 h-3" />

@@ -389,10 +389,10 @@ export const LoginPage: React.FC = () => {
   };
 
   return (
-    <div className="relative min-h-[92vh] flex items-center justify-center px-4 py-12 sm:px-6 lg:px-8 bg-[#060A12] text-white overflow-hidden">
-      {/* Ambient Radial Dark Blue Glows */}
-      <div className="absolute top-1/4 left-1/2 -translate-x-1/2 -translate-y-1/2 w-[520px] h-[520px] bg-blue-600/10 rounded-full blur-[120px] pointer-events-none" />
-      <div className="absolute top-1/3 left-1/2 -translate-x-1/2 -translate-y-1/2 w-[340px] h-[340px] bg-sky-500/10 rounded-full blur-[90px] pointer-events-none" />
+    <div className="relative min-h-[92vh] flex items-center justify-center px-4 py-12 sm:px-6 lg:px-8 bg-slate-100 dark:bg-[#060A12] text-slate-900 dark:text-white overflow-hidden transition-colors duration-200">
+      {/* Ambient Radial Glows */}
+      <div className="absolute top-1/4 left-1/2 -translate-x-1/2 -translate-y-1/2 w-[520px] h-[520px] bg-blue-500/10 dark:bg-blue-600/10 rounded-full blur-[120px] pointer-events-none" />
+      <div className="absolute top-1/3 left-1/2 -translate-x-1/2 -translate-y-1/2 w-[340px] h-[340px] bg-amber-400/10 dark:bg-sky-500/10 rounded-full blur-[90px] pointer-events-none" />
 
       <div className="relative z-10 w-full max-w-[460px] space-y-6">
         {/* Top Branding Header */}
@@ -402,38 +402,38 @@ export const LoginPage: React.FC = () => {
             <img
               src="/brand/sairam-emblem.png"
               alt="Sri Sairam College Seal"
-              className="w-14 h-14 object-contain filter drop-shadow-[0_2px_8px_rgba(56,189,248,0.25)]"
+              className="w-14 h-14 object-contain rounded-full bg-white p-0.5 shadow-sm border border-slate-200 dark:border-slate-700"
               onError={(e) => {
                 (e.currentTarget as HTMLImageElement).src = '/images/sairam-seal.png';
               }}
             />
             <div className="text-left leading-tight">
-              <span className="text-[11px] font-bold text-sky-400 italic tracking-wider block">Sri</span>
-              <span className="text-2xl font-black text-sky-400 tracking-tight leading-none block uppercase">
+              <span className="text-[11px] font-bold text-blue-900 dark:text-sky-400 italic tracking-wider block">Sri</span>
+              <span className="text-2xl font-black text-blue-900 dark:text-sky-400 tracking-tight leading-none block uppercase">
                 SAIRAM
               </span>
-              <span className="text-[10px] font-bold text-sky-300 tracking-wider block uppercase">
+              <span className="text-[10px] font-bold text-slate-700 dark:text-sky-300 tracking-wider block uppercase">
                 COLLEGE OF ENGINEERING
               </span>
-              <span className="text-[9px] text-slate-400 font-medium block">
-                Anekal, Bengaluru. www.sairamce.edu.in
+              <span className="text-[9px] text-slate-500 dark:text-slate-400 font-medium block">
+                Anekal, Bengaluru · sairamce.edu.in
               </span>
             </div>
           </div>
 
-          <h1 className="text-2xl sm:text-3xl font-extrabold text-white tracking-tight">
-            Institutional Portal Access
+          <h1 className="text-2xl sm:text-3xl font-extrabold text-slate-900 dark:text-white tracking-tight">
+            Transport Portal Sign In
           </h1>
-          <p className="text-xs sm:text-[13px] text-slate-400 max-w-sm mx-auto leading-relaxed">
-            Authorized sign-in restricted to Sri Sairam College of Engineering faculty, HODs &amp; administrators.
+          <p className="text-xs sm:text-[13px] text-slate-600 dark:text-slate-400 max-w-sm mx-auto leading-relaxed">
+            Sign in with your college email, password, or 6-digit Email OTP.
           </p>
         </div>
 
-        {/* Sleek Dark Login Card */}
-        <div className="rounded-[28px] border border-slate-800/90 bg-[#0B132B]/80 backdrop-blur-2xl p-6 sm:p-8 shadow-2xl shadow-blue-950/40 space-y-5 ring-1 ring-white/5">
+        {/* Theme-Aware Login Card */}
+        <div className="rounded-[28px] border border-slate-200 dark:border-slate-800/90 bg-white dark:bg-[#0B132B]/85 backdrop-blur-2xl p-6 sm:p-8 shadow-xl shadow-slate-900/5 dark:shadow-blue-950/40 space-y-5">
           {error && (
-            <div className="p-3.5 rounded-xl bg-rose-950/50 border border-rose-800/80 text-rose-200 text-xs flex items-start gap-2.5 animate-fadeIn">
-              <AlertCircle className="w-4 h-4 shrink-0 mt-0.5 text-rose-400" />
+            <div className="p-3.5 rounded-xl bg-rose-50 dark:bg-rose-950/50 border border-rose-200 dark:border-rose-800/80 text-rose-700 dark:text-rose-200 text-xs flex items-start gap-2.5 animate-fadeIn">
+              <AlertCircle className="w-4 h-4 shrink-0 mt-0.5 text-rose-500 dark:text-rose-400" />
               <span>{error}</span>
             </div>
           )}
@@ -442,7 +442,7 @@ export const LoginPage: React.FC = () => {
           <form onSubmit={handlePasswordLogin} className="space-y-4">
             {/* Field: Institutional Email */}
             <div className="space-y-1.5">
-              <label className="block text-xs font-semibold text-slate-300">
+              <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300">
                 Email Address ({allowedDomains.map((d) => `@${d}`).join(' / ')})
               </label>
               {(() => {
@@ -454,26 +454,26 @@ export const LoginPage: React.FC = () => {
                     ? 'border-emerald-500 ring-2 ring-emerald-500/20'
                     : emailValidation?.state === 'invalid'
                     ? 'border-rose-500 ring-2 ring-rose-500/20'
-                    : 'border-slate-700/80 focus:border-blue-500 focus:ring-2 focus:ring-blue-500/20';
+                    : 'border-slate-300 dark:border-slate-700/80 focus:border-blue-600 focus:ring-2 focus:ring-blue-500/20';
 
                 return (
                   <>
                     <div className="relative group">
-                      <Mail className="w-4 h-4 text-slate-400 absolute left-3.5 top-3.5 transition group-focus-within:text-blue-400" />
+                      <Mail className="w-4 h-4 text-slate-400 absolute left-3.5 top-3.5 transition group-focus-within:text-blue-600 dark:group-focus-within:text-blue-400" />
                       <input
                         type="email"
                         value={email}
                         onChange={(e) => setEmail(e.target.value)}
                         placeholder="faculty.dept@sairamce.edu.in"
                         required
-                        className={`w-full pl-10 pr-4 py-2.5 rounded-xl border bg-[#131E32] text-white text-xs font-medium placeholder:text-slate-500 focus:outline-hidden transition ${borderRing}`}
+                        className={`w-full pl-10 pr-4 py-2.5 rounded-xl border bg-slate-50 dark:bg-[#131E32] text-slate-900 dark:text-white text-xs font-medium placeholder:text-slate-400 dark:placeholder:text-slate-500 focus:outline-hidden transition ${borderRing}`}
                       />
                     </div>
                     {emailValidation?.state === 'valid' && (
-                      <p className="text-[11px] font-semibold text-emerald-400">✓ {emailValidation.hint}</p>
+                      <p className="text-[11px] font-semibold text-emerald-600 dark:text-emerald-400">✓ {emailValidation.hint}</p>
                     )}
                     {emailValidation?.state === 'invalid' && (
-                      <p className="text-[11px] font-semibold text-rose-400">✕ {emailValidation.hint}</p>
+                      <p className="text-[11px] font-semibold text-rose-600 dark:text-rose-400">✕ {emailValidation.hint}</p>
                     )}
                   </>
                 );
@@ -483,7 +483,7 @@ export const LoginPage: React.FC = () => {
             {/* Field: Password */}
             <div className="space-y-1.5">
               <div className="flex items-center justify-between">
-                <label className="block text-xs font-semibold text-slate-300">
+                <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300">
                   Password
                 </label>
                 <button
@@ -495,25 +495,25 @@ export const LoginPage: React.FC = () => {
                     setForgotMsg(null);
                     setForgotOpen(true);
                   }}
-                  className="text-[11px] font-semibold text-blue-400 hover:text-blue-300 hover:underline cursor-pointer"
+                  className="text-[11px] font-semibold text-blue-700 dark:text-blue-400 hover:underline cursor-pointer"
                 >
-                  Forgot Password (Email OTP)?
+                  Forgot Password?
                 </button>
               </div>
               <div className="relative group">
-                <Lock className="w-4 h-4 text-slate-400 absolute left-3.5 top-3.5 transition group-focus-within:text-blue-400" />
+                <Lock className="w-4 h-4 text-slate-400 absolute left-3.5 top-3.5 transition group-focus-within:text-blue-600 dark:group-focus-within:text-blue-400" />
                 <input
                   type={showPassword ? 'text' : 'password'}
                   value={password}
                   onChange={(e) => setPassword(e.target.value)}
                   placeholder="••••••••••••"
                   required
-                  className="w-full pl-10 pr-10 py-2.5 rounded-xl border border-slate-700/80 bg-[#131E32] text-white text-xs font-medium placeholder:text-slate-500 focus:outline-hidden focus:border-blue-500 focus:ring-2 focus:ring-blue-500/20 transition"
+                  className="w-full pl-10 pr-10 py-2.5 rounded-xl border border-slate-300 dark:border-slate-700/80 bg-slate-50 dark:bg-[#131E32] text-slate-900 dark:text-white text-xs font-medium placeholder:text-slate-400 dark:placeholder:text-slate-500 focus:outline-hidden focus:border-blue-600 focus:ring-2 focus:ring-blue-500/20 transition"
                 />
                 <button
                   type="button"
                   onClick={() => setShowPassword(!showPassword)}
-                  className="absolute right-3 top-3 text-slate-400 hover:text-slate-200 transition"
+                  className="absolute right-3 top-3 text-slate-400 hover:text-slate-700 dark:hover:text-slate-200 transition"
                   title={showPassword ? 'Hide password' : 'Show password'}
                 >
                   {showPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
@@ -525,9 +525,9 @@ export const LoginPage: React.FC = () => {
             <button
               type="submit"
               disabled={loading}
-              className="w-full py-3 px-5 rounded-xl bg-[#1A66FF] hover:bg-[#1557E0] active:scale-[0.99] text-white font-bold text-xs tracking-wide shadow-lg shadow-blue-600/30 transition flex items-center justify-center gap-2 cursor-pointer disabled:opacity-50"
+              className="w-full py-3 px-5 rounded-xl bg-blue-900 hover:bg-blue-800 dark:bg-amber-500 dark:hover:bg-amber-400 dark:text-slate-950 active:scale-[0.99] text-white font-bold text-xs tracking-wide shadow-md transition flex items-center justify-center gap-2 cursor-pointer disabled:opacity-50"
             >
-              <span>{loading ? 'Verifying Access...' : 'Sign In with Password'}</span>
+              <span>{loading ? 'Signing In...' : 'Sign In'}</span>
               <ArrowRight className="w-4 h-4" />
             </button>
 
@@ -541,18 +541,18 @@ export const LoginPage: React.FC = () => {
                 setLoginOtpMsg(null);
                 setLoginOtpOpen(true);
               }}
-              className="w-full py-2.5 px-4 rounded-xl border border-blue-500/40 bg-blue-950/30 hover:bg-blue-900/40 text-blue-300 font-semibold text-xs transition flex items-center justify-center gap-2 cursor-pointer"
+              className="w-full py-2.5 px-4 rounded-xl border border-slate-300 dark:border-slate-700 bg-slate-50 hover:bg-slate-100 dark:bg-slate-800/60 dark:hover:bg-slate-800 text-slate-800 dark:text-slate-200 font-semibold text-xs transition flex items-center justify-center gap-2 cursor-pointer"
             >
-              <Mail className="w-3.5 h-3.5" />
-              <span>Sign In with Email OTP (Instant 6-Digit Code)</span>
+              <Mail className="w-3.5 h-3.5 text-blue-700 dark:text-amber-400" />
+              <span>Sign In with Email OTP</span>
             </button>
           </form>
 
           {/* Divider */}
           <div className="relative my-5 flex items-center justify-center">
-            <div className="w-full border-t border-slate-800" />
-            <span className="absolute px-3 bg-[#0B132B] text-[10px] font-bold uppercase tracking-widest text-slate-500">
-              OR SIGN IN WITH GOOGLE
+            <div className="w-full border-t border-slate-200 dark:border-slate-800" />
+            <span className="absolute px-3 bg-white dark:bg-[#0B132B] text-[10px] font-bold uppercase tracking-widest text-slate-400 dark:text-slate-500">
+              OR
             </span>
           </div>
 
@@ -561,7 +561,7 @@ export const LoginPage: React.FC = () => {
             type="button"
             onClick={triggerGoogleSignIn}
             disabled={loading}
-            className="w-full flex items-center justify-center gap-3 px-4 py-3 rounded-xl border border-slate-700/80 hover:border-slate-600 bg-[#131D2E] hover:bg-[#18253A] text-white font-bold text-xs tracking-wide transition shadow-xs active:scale-[0.99] disabled:opacity-50 cursor-pointer"
+            className="w-full flex items-center justify-center gap-3 px-4 py-3 rounded-xl border border-slate-300 dark:border-slate-700/80 hover:border-slate-400 dark:hover:border-slate-600 bg-white hover:bg-slate-50 dark:bg-[#131D2E] dark:hover:bg-[#18253A] text-slate-800 dark:text-white font-bold text-xs tracking-wide transition shadow-xs active:scale-[0.99] disabled:opacity-50 cursor-pointer"
           >
             <svg className="w-4 h-4 shrink-0" viewBox="0 0 24 24">
               <path
@@ -581,14 +581,14 @@ export const LoginPage: React.FC = () => {
                 d="M12 5.38c1.62 0 3.06.56 4.21 1.64l3.15-3.15C17.45 2.09 14.97 1 12 1 7.7 1 3.99 3.47 2.18 7.06l3.66 2.84c.87-2.6 3.3-4.52 6.16-4.52z"
               />
             </svg>
-            <span>Sign in with Sairam Google Account</span>
+            <span>Continue with Google</span>
           </button>
 
           {/* Institutional Verification Active Notice */}
-          <div className="flex items-center justify-center gap-1.5 pt-2 text-[11px] font-medium text-emerald-400">
-            <ShieldCheck className="w-4 h-4 text-emerald-400 shrink-0" />
+          <div className="flex items-center justify-center gap-1.5 pt-2 text-[11px] font-medium text-emerald-700 dark:text-emerald-400">
+            <ShieldCheck className="w-4 h-4 shrink-0" />
             <span>
-              Allowed Domains: {allowedDomains.map((d) => `@${d}`).join(' & ')} (Yahoo / Temp Blocked)
+              Allowed: {allowedDomains.map((d) => `@${d}`).join(' & ')}
             </span>
           </div>
         </div>
@@ -651,33 +651,33 @@ export const LoginPage: React.FC = () => {
           onClick={(e) => { if (e.target === e.currentTarget) setForgotOpen(false); }}
           className="fixed inset-0 z-[120] flex items-start sm:items-center justify-center p-4 bg-slate-950/75 backdrop-blur-sm overflow-y-auto"
         >
-          <div className="w-full max-w-md my-auto rounded-2xl border border-slate-800 bg-[#0D1628] p-6 space-y-4 shadow-2xl text-white">
+          <div className="w-full max-w-md my-auto rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-[#0D1628] p-6 space-y-4 shadow-2xl text-slate-900 dark:text-white">
             <div className="flex items-center justify-between">
               <h3 className="text-base font-bold">Reset Password via Email OTP</h3>
               <button
                 type="button"
                 onClick={() => setForgotOpen(false)}
-                className="text-xs text-slate-400 hover:text-white cursor-pointer"
+                className="text-xs text-slate-500 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white cursor-pointer"
               >
                 Close ✕
               </button>
             </div>
 
             {forgotErr && (
-              <div className="p-2.5 rounded-xl bg-rose-950/60 border border-rose-800/70 text-xs text-rose-200">
+              <div className="p-2.5 rounded-xl bg-rose-50 dark:bg-rose-950/60 border border-rose-200 dark:border-rose-800/70 text-xs text-rose-700 dark:text-rose-200">
                 {forgotErr}
               </div>
             )}
             {forgotMsg && (
-              <div className="p-2.5 rounded-xl bg-emerald-950/60 border border-emerald-800/70 text-xs text-emerald-200">
+              <div className="p-2.5 rounded-xl bg-emerald-50 dark:bg-emerald-950/60 border border-emerald-200 dark:border-emerald-800/70 text-xs text-emerald-700 dark:text-emerald-200">
                 {forgotMsg}
               </div>
             )}
 
             {forgotStep === 'EMAIL' ? (
               <form onSubmit={handleSendForgotOtp} className="space-y-3">
-                <p className="text-xs text-slate-400">
-                  Enter your registered <code>@sairamce.edu.in</code> (or testing <code>@gmail.com</code>) email to receive a 6-digit recovery OTP.
+                <p className="text-xs text-slate-600 dark:text-slate-400">
+                  Enter your registered email to receive a 6-digit recovery OTP.
                 </p>
                 <input
                   type="email"
@@ -685,20 +685,20 @@ export const LoginPage: React.FC = () => {
                   value={forgotEmail}
                   onChange={(e) => setForgotEmail(e.target.value)}
                   placeholder="your.name@sairamce.edu.in"
-                  className="w-full px-3.5 py-2.5 rounded-xl border border-slate-700 bg-[#131E32] text-xs text-white"
+                  className="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-[#131E32] text-xs text-slate-900 dark:text-white"
                 />
                 <button
                   type="submit"
                   disabled={forgotBusy}
-                  className="w-full py-2.5 rounded-xl bg-blue-600 hover:bg-blue-700 disabled:opacity-50 text-xs font-bold cursor-pointer"
+                  className="w-full py-2.5 rounded-xl bg-blue-900 hover:bg-blue-800 dark:bg-amber-500 dark:hover:bg-amber-400 dark:text-slate-950 text-white disabled:opacity-50 text-xs font-bold cursor-pointer"
                 >
-                  {forgotBusy ? 'Sending OTP...' : 'Send 6-Digit Recovery OTP'}
+                  {forgotBusy ? 'Sending OTP...' : 'Send Recovery OTP'}
                 </button>
               </form>
             ) : (
               <form onSubmit={handleResetPasswordOtp} className="space-y-3">
                 <div>
-                  <label className="block text-[11px] font-semibold text-slate-300 mb-1">6-Digit OTP</label>
+                  <label className="block text-[11px] font-semibold text-slate-700 dark:text-slate-300 mb-1">6-Digit OTP</label>
                   <input
                     type="text"
                     required
@@ -706,11 +706,11 @@ export const LoginPage: React.FC = () => {
                     value={forgotOtp}
                     onChange={(e) => setForgotOtp(e.target.value)}
                     placeholder="123456"
-                    className="w-full px-3.5 py-2.5 rounded-xl border border-slate-700 bg-[#131E32] text-xs font-mono tracking-widest text-white"
+                    className="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-[#131E32] text-xs font-mono tracking-widest text-slate-900 dark:text-white"
                   />
                 </div>
                 <div>
-                  <label className="block text-[11px] font-semibold text-slate-300 mb-1">New Password (Min 8 chars)</label>
+                  <label className="block text-[11px] font-semibold text-slate-700 dark:text-slate-300 mb-1">New Password (Min 8 chars)</label>
                   <input
                     type="password"
                     required
@@ -718,16 +718,16 @@ export const LoginPage: React.FC = () => {
                     value={forgotNewPassword}
                     onChange={(e) => setForgotNewPassword(e.target.value)}
                     placeholder="••••••••"
-                    className="w-full px-3.5 py-2.5 rounded-xl border border-slate-700 bg-[#131E32] text-xs text-white"
+                    className="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-[#131E32] text-xs text-slate-900 dark:text-white"
                   />
                 </div>
                 <div className="flex items-center justify-between pt-0.5">
-                  <span className="text-[11px] text-slate-400">Didn&apos;t receive code?</span>
+                  <span className="text-[11px] text-slate-500 dark:text-slate-400">Didn&apos;t receive code?</span>
                   <button
                     type="button"
                     disabled={forgotBusy}
                     onClick={() => requestForgotOtp(forgotEmail)}
-                    className="text-[11px] font-bold text-blue-400 hover:text-blue-300 hover:underline disabled:opacity-50 cursor-pointer"
+                    className="text-[11px] font-bold text-blue-700 dark:text-blue-400 hover:underline disabled:opacity-50 cursor-pointer"
                   >
                     {forgotBusy ? 'Sending...' : 'Resend OTP'}
                   </button>
@@ -736,16 +736,16 @@ export const LoginPage: React.FC = () => {
                   <button
                     type="button"
                     onClick={() => setForgotStep('EMAIL')}
-                    className="px-4 py-2.5 rounded-xl border border-slate-700 text-xs font-semibold cursor-pointer"
+                    className="px-4 py-2.5 rounded-xl border border-slate-300 dark:border-slate-700 text-xs font-semibold cursor-pointer"
                   >
                     Back
                   </button>
                   <button
                     type="submit"
                     disabled={forgotBusy}
-                    className="flex-1 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 disabled:opacity-50 text-xs font-bold cursor-pointer"
+                    className="flex-1 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white disabled:opacity-50 text-xs font-bold cursor-pointer"
                   >
-                    {forgotBusy ? 'Verifying...' : 'Verify OTP & Reset Password'}
+                    {forgotBusy ? 'Verifying...' : 'Verify & Reset'}
                   </button>
                 </div>
               </form>
@@ -760,33 +760,33 @@ export const LoginPage: React.FC = () => {
           onClick={(e) => { if (e.target === e.currentTarget) setLoginOtpOpen(false); }}
           className="fixed inset-0 z-[120] flex items-start sm:items-center justify-center p-4 bg-slate-950/75 backdrop-blur-sm overflow-y-auto"
         >
-          <div className="w-full max-w-md my-auto rounded-2xl border border-slate-800 bg-[#0D1628] p-6 space-y-4 shadow-2xl text-white">
+          <div className="w-full max-w-md my-auto rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-[#0D1628] p-6 space-y-4 shadow-2xl text-slate-900 dark:text-white">
             <div className="flex items-center justify-between">
               <h3 className="text-base font-bold">Sign In with Email OTP</h3>
               <button
                 type="button"
                 onClick={() => setLoginOtpOpen(false)}
-                className="text-xs text-slate-400 hover:text-white cursor-pointer"
+                className="text-xs text-slate-500 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white cursor-pointer"
               >
                 Close ✕
               </button>
             </div>
 
             {loginOtpErr && (
-              <div className="p-2.5 rounded-xl bg-rose-950/60 border border-rose-800/70 text-xs text-rose-200">
+              <div className="p-2.5 rounded-xl bg-rose-50 dark:bg-rose-950/60 border border-rose-200 dark:border-rose-800/70 text-xs text-rose-700 dark:text-rose-200">
                 {loginOtpErr}
               </div>
             )}
             {loginOtpMsg && (
-              <div className="p-2.5 rounded-xl bg-emerald-950/60 border border-emerald-800/70 text-xs text-emerald-200">
+              <div className="p-2.5 rounded-xl bg-emerald-50 dark:bg-emerald-950/60 border border-emerald-200 dark:border-emerald-800/70 text-xs text-emerald-700 dark:text-emerald-200">
                 {loginOtpMsg}
               </div>
             )}
 
             {loginOtpStep === 'EMAIL' ? (
               <form onSubmit={handleSendLoginOtp} className="space-y-3">
-                <p className="text-xs text-slate-400">
-                  Enter your registered email ({allowedDomains.map((d) => `@${d}`).join(' / ')}) to get a 6-digit login OTP anytime.
+                <p className="text-xs text-slate-600 dark:text-slate-400">
+                  Enter your email ({allowedDomains.map((d) => `@${d}`).join(' / ')}) to get a 6-digit OTP.
                 </p>
                 <input
                   type="email"
@@ -794,20 +794,20 @@ export const LoginPage: React.FC = () => {
                   value={loginOtpEmail}
                   onChange={(e) => setLoginOtpEmail(e.target.value)}
                   placeholder="your.name@sairamce.edu.in"
-                  className="w-full px-3.5 py-2.5 rounded-xl border border-slate-700 bg-[#131E32] text-xs text-white"
+                  className="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-[#131E32] text-xs text-slate-900 dark:text-white"
                 />
                 <button
                   type="submit"
                   disabled={loginOtpBusy}
-                  className="w-full py-2.5 rounded-xl bg-blue-600 hover:bg-blue-700 disabled:opacity-50 text-xs font-bold cursor-pointer"
+                  className="w-full py-2.5 rounded-xl bg-blue-900 hover:bg-blue-800 dark:bg-amber-500 dark:hover:bg-amber-400 dark:text-slate-950 text-white disabled:opacity-50 text-xs font-bold cursor-pointer"
                 >
-                  {loginOtpBusy ? 'Sending OTP...' : 'Send 6-Digit Login OTP'}
+                  {loginOtpBusy ? 'Sending OTP...' : 'Send Login OTP'}
                 </button>
               </form>
             ) : (
               <form onSubmit={handleVerifyLoginOtp} className="space-y-3">
                 <div>
-                  <label className="block text-[11px] font-semibold text-slate-300 mb-1">
+                  <label className="block text-[11px] font-semibold text-slate-700 dark:text-slate-300 mb-1">
                     6-Digit OTP sent to {loginOtpEmail}
                   </label>
                   <input
@@ -817,16 +817,16 @@ export const LoginPage: React.FC = () => {
                     value={loginOtpCode}
                     onChange={(e) => setLoginOtpCode(e.target.value)}
                     placeholder="123456"
-                    className="w-full px-3.5 py-2.5 rounded-xl border border-slate-700 bg-[#131E32] text-xs font-mono tracking-widest text-white"
+                    className="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-[#131E32] text-xs font-mono tracking-widest text-slate-900 dark:text-white"
                   />
                 </div>
                 <div className="flex items-center justify-between pt-0.5">
-                  <span className="text-[11px] text-slate-400">Need a fresh OTP?</span>
+                  <span className="text-[11px] text-slate-500 dark:text-slate-400">Need a fresh OTP?</span>
                   <button
                     type="button"
                     disabled={loginOtpBusy}
                     onClick={() => requestLoginOtp(loginOtpEmail)}
-                    className="text-[11px] font-bold text-blue-400 hover:text-blue-300 hover:underline disabled:opacity-50 cursor-pointer"
+                    className="text-[11px] font-bold text-blue-700 dark:text-blue-400 hover:underline disabled:opacity-50 cursor-pointer"
                   >
                     {loginOtpBusy ? 'Sending...' : 'Resend OTP'}
                   </button>
@@ -835,16 +835,16 @@ export const LoginPage: React.FC = () => {
                   <button
                     type="button"
                     onClick={() => setLoginOtpStep('EMAIL')}
-                    className="px-4 py-2.5 rounded-xl border border-slate-700 text-xs font-semibold cursor-pointer"
+                    className="px-4 py-2.5 rounded-xl border border-slate-300 dark:border-slate-700 text-xs font-semibold cursor-pointer"
                   >
                     Change Email
                   </button>
                   <button
                     type="submit"
                     disabled={loginOtpBusy}
-                    className="flex-1 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 disabled:opacity-50 text-xs font-bold cursor-pointer"
+                    className="flex-1 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white disabled:opacity-50 text-xs font-bold cursor-pointer"
                   >
-                    {loginOtpBusy ? 'Signing In...' : 'Verify OTP & Sign In'}
+                    {loginOtpBusy ? 'Signing In...' : 'Verify & Sign In'}
                   </button>
                 </div>
               </form>

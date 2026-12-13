@@ -270,8 +270,7 @@ export const TrackStatusPage: React.FC = () => {
             Track Booking Status
           </h1>
           <p className="text-sm text-slate-500 dark:text-slate-400 mt-1">
-            Check exactly where your application stands — whether it is waiting with the{' '}
-            <strong>Transport Manager</strong>, waiting with the <strong>Principal</strong>, approved with PDF dispatched, or rejected.
+            Check live approval status — <strong>Transport Manager</strong> → <strong>Principal</strong> → <strong>Gate Pass PDF</strong>.
           </p>
         </div>
 
@@ -289,7 +288,7 @@ export const TrackStatusPage: React.FC = () => {
           <button
             type="submit"
             disabled={searching}
-            className="px-4 py-2.5 rounded-xl bg-blue-600 hover:bg-blue-700 disabled:opacity-50 text-white font-bold text-xs shadow-sm transition cursor-pointer shrink-0"
+            className="px-4 py-2.5 rounded-xl bg-blue-900 hover:bg-blue-800 dark:bg-amber-500 dark:hover:bg-amber-400 dark:text-slate-950 disabled:opacity-50 text-white font-bold text-xs shadow-sm transition cursor-pointer shrink-0"
           >
             {searching ? 'Checking...' : 'Check Status'}
           </button>
@@ -324,7 +323,7 @@ export const TrackStatusPage: React.FC = () => {
           </p>
           <Link
             to="/book"
-            className="inline-flex items-center gap-1.5 px-5 py-2.5 rounded-xl bg-blue-600 hover:bg-blue-700 text-white font-bold text-xs mt-2"
+            className="inline-flex items-center gap-1.5 px-5 py-2.5 rounded-xl bg-blue-900 hover:bg-blue-800 dark:bg-amber-500 dark:hover:bg-amber-400 dark:text-slate-950 text-white font-bold text-xs mt-2"
           >
             <span>Book a Vehicle</span>
             <ArrowRight className="w-3.5 h-3.5" />
@@ -446,14 +445,13 @@ export const TrackStatusPage: React.FC = () => {
                           <div className="flex-1 p-4 rounded-2xl border border-slate-200 dark:border-slate-800 bg-slate-50/70 dark:bg-slate-800/40 space-y-2">
                             <div className="flex flex-wrap items-center justify-between gap-2">
                               <h4 className="text-sm font-bold text-slate-900 dark:text-white">
-                                1. Booking Application Submitted
+                                1. Request Submitted
                               </h4>
                               {stepBadge(tl.stage1State, 'Submitted')}
                             </div>
                             <p className="text-xs text-slate-600 dark:text-slate-300">
                               Submitted by <strong>{selectedBooking.coordinatorName || selectedBooking.requestedBy}</strong>
                               {formatIst(selectedBooking.createdAt) ? ` on ${formatIst(selectedBooking.createdAt)}` : ''}.
-                              Pending alert sent to Transport Manager.
                             </p>
                             <div className="flex flex-wrap gap-2 pt-1 text-[11px]">
                               <span
@@ -494,20 +492,20 @@ export const TrackStatusPage: React.FC = () => {
                           >
                             <div className="flex flex-wrap items-center justify-between gap-2">
                               <h4 className="text-sm font-bold text-slate-900 dark:text-white">
-                                2. Stage 1 — Transport Manager (Vehicle &amp; Driver Selection)
+                                2. Transport Manager (Vehicle &amp; Driver)
                               </h4>
                               {stepBadge(tl.stage2State, tl.stage2Label)}
                             </div>
 
                             {tl.stage2State === 'WAITING' ? (
                               <p className="text-xs text-amber-900 dark:text-amber-200">
-                                Currently waiting with the <strong>Transport Manager</strong> to check bus/car &amp; driver availability, allocate a vehicle, and forward to the Principal.
+                                Waiting for <strong>Transport Manager</strong> to assign a vehicle &amp; driver.
                               </p>
                             ) : tl.stage2State === 'DONE' ? (
                               <div className="text-xs text-slate-700 dark:text-slate-300 space-y-1">
                                 <p>
-                                  Transport Manager checked availability and allocated the vehicle
-                                  {formatIst(selectedBooking.allocatedAt) ? ` on ${formatIst(selectedBooking.allocatedAt)}` : ''}, then forwarded to Principal.
+                                  Vehicle allocated
+                                  {formatIst(selectedBooking.allocatedAt) ? ` on ${formatIst(selectedBooking.allocatedAt)}` : ''}, forwarded to Principal.
                                 </p>
                                 {selectedBooking.vehicle && (
                                   <div className="mt-1.5 p-2.5 rounded-xl bg-white dark:bg-slate-900 border border-emerald-200 dark:border-emerald-800/60 flex flex-wrap gap-x-4 gap-y-1 font-semibold">
@@ -545,19 +543,19 @@ export const TrackStatusPage: React.FC = () => {
                           >
                             <div className="flex flex-wrap items-center justify-between gap-2">
                               <h4 className="text-sm font-bold text-slate-900 dark:text-white">
-                                3. Stage 2 — Principal (Final Approve / Reject)
+                                3. Principal (Final Approval)
                               </h4>
                               {stepBadge(tl.stage3State, tl.stage3Label)}
                             </div>
 
                             {tl.stage3State === 'UPCOMING' && (
                               <p className="text-xs text-slate-500">
-                                Waiting for Stage 1. Once the Transport Manager assigns a vehicle and forwards it, this application will appear in the <strong>Principal Approval Queue</strong>.
+                                Pending Stage 1 vehicle allocation before Principal review.
                               </p>
                             )}
                             {tl.stage3State === 'WAITING' && (
                               <p className="text-xs text-indigo-900 dark:text-indigo-200">
-                                Vehicle is allocated and notification has been sent to the <strong>Principal</strong>. Currently waiting for Principal&apos;s final Approve / Reject decision.
+                                Vehicle assigned — waiting for <strong>Principal</strong> approval.
                               </p>
                             )}
                             {tl.stage3State === 'DONE' && (
