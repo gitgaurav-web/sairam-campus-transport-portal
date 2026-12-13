@@ -849,15 +849,15 @@ export const TrackStatusPage: React.FC = () => {
       ) : (
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
           {/* LEFT: Booking Picker ("कौन सा बुक देखना चाहता है") */}
-          <div className="lg:col-span-4 space-y-3">
+          <div className="lg:col-span-4 space-y-3 lg:sticky lg:top-24">
             <div className="flex items-center justify-between px-1">
               <h2 className="text-xs font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400">
                 {canViewAllTrips ? `All Applications (${bookings.length})` : `My Bookings (${bookings.length})`}
               </h2>
-              <span className="text-[11px] text-slate-400">Click any trip to track</span>
+              <span className="text-[11px] text-slate-400">Scroll &amp; click to track</span>
             </div>
 
-            <div className="space-y-2.5 max-h-[680px] overflow-y-auto pr-1">
+            <div className="space-y-2.5 max-h-[380px] lg:max-h-[calc(100vh-260px)] overflow-y-auto pr-1.5">
               {bookings.map((b) => {
                 const isSelected = selectedBooking?.id === b.id;
                 return (
@@ -899,9 +899,9 @@ export const TrackStatusPage: React.FC = () => {
                 const hasStore = Boolean(selectedBooking.storeRequired && selectedBooking.storeDetails);
 
                 return (
-                  <div className="rounded-3xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 shadow-sm overflow-hidden">
+                  <div className="rounded-3xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 shadow-sm overflow-hidden flex flex-col lg:max-h-[calc(100vh-210px)]">
                     {/* Summary Banner */}
-                    <div className="p-6 border-b border-slate-200 dark:border-slate-800 bg-gradient-to-r from-slate-50 to-blue-50/40 dark:from-slate-900 dark:to-blue-950/20 space-y-4">
+                    <div className="p-6 border-b border-slate-200 dark:border-slate-800 bg-gradient-to-r from-slate-50 to-blue-50/40 dark:from-slate-900 dark:to-blue-950/20 space-y-4 shrink-0">
                       <div className="flex flex-wrap items-center justify-between gap-3">
                         <div className="flex items-start gap-3">
                           <img
@@ -962,8 +962,8 @@ export const TrackStatusPage: React.FC = () => {
                       </div>
                     </div>
 
-                    {/* 4-Stage Pipeline */}
-                    <div className="p-6 space-y-6">
+                    {/* 4-Stage Pipeline (Independently Scrollable Pane) */}
+                    <div className="p-6 space-y-6 flex-1 overflow-y-auto">
                       <h3 className="text-xs font-bold uppercase tracking-wider text-slate-400">
                         Stage-by-Stage Approval Progress
                       </h3>
@@ -1041,7 +1041,13 @@ export const TrackStatusPage: React.FC = () => {
                                 {selectedBooking.vehicle && (
                                   <div className="mt-1.5 p-2.5 rounded-xl bg-white dark:bg-slate-900 border border-emerald-200 dark:border-emerald-800/60 flex flex-wrap gap-x-4 gap-y-1 font-semibold">
                                     <span>
-                                      🚌 Vehicle: {selectedBooking.vehicle.name} ({selectedBooking.vehicle.registrationNo})
+                                      🚌 Vehicle:{' '}
+                                      {selectedBooking.vehicle.registrationNo &&
+                                      !selectedBooking.vehicle.name
+                                        .toLowerCase()
+                                        .includes(selectedBooking.vehicle.registrationNo.toLowerCase())
+                                        ? `${selectedBooking.vehicle.name} (${selectedBooking.vehicle.registrationNo})`
+                                        : selectedBooking.vehicle.name}
                                     </span>
                                     <span>
                                       👤 Driver: {selectedBooking.assignedDriverName || selectedBooking.vehicle.driverName || 'Assigned'}{' '}

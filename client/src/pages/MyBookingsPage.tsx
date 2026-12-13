@@ -337,7 +337,7 @@ export const MyBookingsPage: React.FC = () => {
       ) : (
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
           {/* Requisitions List */}
-          <div className="lg:col-span-7 space-y-4">
+          <div className="lg:col-span-7 space-y-4 lg:max-h-[calc(100vh-200px)] lg:overflow-y-auto lg:pr-2">
             {bookings.map((b) => (
               <div
                 key={b.id}
@@ -427,7 +427,7 @@ export const MyBookingsPage: React.FC = () => {
           {/* Selected Booking Gate Pass & Details */}
           <div className="lg:col-span-5">
             {selectedBooking ? (
-              <div className="p-6 rounded-3xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 sticky top-24 space-y-6 shadow-md">
+              <div className="p-6 rounded-3xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 sticky top-24 lg:max-h-[calc(100vh-140px)] overflow-y-auto space-y-6 shadow-md">
                 <div className="flex items-center justify-between border-b border-slate-100 dark:border-slate-800 pb-3">
                   <span className="text-xs font-bold uppercase tracking-wider text-slate-400">
                     Transport Gate Pass
