@@ -80,6 +80,36 @@ export const DEFAULT_FOOD_MENU_CATALOG: FoodMenuCatalog = {
   dinner: ['Chapati & Paneer Kurma', 'Veg Pulao & Raita'],
 };
 
+export const DEFAULT_STORE_ITEMS_CATALOG: string[] = [
+  'College Banner & Standee',
+  'PA System / Cordless Mic',
+  '20L Drinking Water Cans (2 Nos)',
+  'First Aid & Medical Box',
+  'Chief Guest Mementos / Bouquets',
+];
+
+const normalizeStoreItemsCatalog = (raw: any): string[] | null => {
+  try {
+    const parsed = typeof raw === 'string' ? JSON.parse(raw) : raw;
+    const rawArr = Array.isArray(parsed) ? parsed : Array.isArray(parsed?.items) ? parsed.items : null;
+    if (!rawArr) return null;
+    const seen = new Set<string>();
+    const cleaned: string[] = [];
+    for (const entry of rawArr) {
+      const val = String(entry || '').trim();
+      if (!val) continue;
+      const key = val.toLowerCase();
+      if (seen.has(key)) continue;
+      seen.add(key);
+      cleaned.push(val);
+      if (cleaned.length >= 40) break;
+    }
+    return cleaned.length ? cleaned : null;
+  } catch {
+    return null;
+  }
+};
+
 const normalizeFoodMenuCatalog = (raw: any): FoodMenuCatalog | null => {
   try {
     const parsed = typeof raw === 'string' ? JSON.parse(raw) : raw;
@@ -137,6 +167,7 @@ export const ALLOWED_SETTING_KEYS = new Set([
   'publicUpcomingDisplay',
   'customEquipmentCatalog',
   'foodMenuCatalog',
+  'storeItemsCatalog',
   'transportManagerEmail',
   'principalNotificationEmail',
   'cooNotificationEmail',
@@ -176,6 +207,7 @@ router.get('/', async (_req: Request, res: Response): Promise<void> => {
       publicUpcomingDisplay: 'EVENT_TITLE', // 'EVENT_TITLE' | 'DEPARTMENT_EVENT' | 'RESERVED_SLOT'
       customEquipmentCatalog: '',
       foodMenuCatalog: JSON.stringify(DEFAULT_FOOD_MENU_CATALOG),
+      storeItemsCatalog: JSON.stringify(DEFAULT_STORE_ITEMS_CATALOG),
       transportManagerEmail: 'estate.admin@sairamce.edu.in',
       principalNotificationEmail: 'principal@sairamce.edu.in',
       cooNotificationEmail: 'coo@sairamce.edu.in',
@@ -300,6 +332,15 @@ router.put('/', authenticate, requireRole('ADMIN', 'SUPER_ADMIN'), apiMutationRa
         return;
       }
       updates.foodMenuCatalog = JSON.stringify(normalizedMenu);
+    }
+
+    if (updates.storeItemsCatalog !== undefined) {
+      const normalizedStore = normalizeStoreItemsCatalog(updates.storeItemsCatalog);
+      if (!normalizedStore) {
+        res.status(400).json({ error: 'storeItemsCatalog must be a non-empty array of store item names.' });
+        return;
+      }
+      updates.storeItemsCatalog = JSON.stringify(normalizedStore);
     }
 
     // 2. Validate boolean settings strictly
@@ -498,6 +539,47 @@ router.put(
       });
     } catch (error) {
       res.status(500).json({ error: 'Failed to update food menu catalog.' });
+    }
+  }
+);
+
+// PUT /api/settings/store-items - Update editable Store / Logistics quick-pick options (College Admin & Transport Admin)
+router.put(
+  '/store-items',
+  authenticate,
+  requireRole('ADMIN', 'SUPER_ADMIN'),
+  apiMutationRateLimiter,
+  async (req: AuthRequest, res: Response): Promise<void> => {
+    try {
+      const rawItems = req.body?.storeItemsCatalog ?? req.body?.items ?? req.body;
+      const normalizedStore = normalizeStoreItemsCatalog(rawItems);
+      if (!normalizedStore) {
+        res.status(400).json({ error: 'Please provide at least one valid Store / Logistics item.' });
+        return;
+      }
+
+      const serialized = JSON.stringify(normalizedStore);
+      await prisma.systemSetting.upsert({
+        where: { key: 'storeItemsCatalog' },
+        update: { value: serialized },
+        create: { key: 'storeItemsCatalog', value: serialized },
+      });
+
+      await logActivity(
+        req.user!.id,
+        'UPDATE_STORE_CATALOG',
+        'SYSTEM_SETTING',
+        null,
+        `Updated Store / Logistics Items Catalog (${normalizedStore.length} items)`
+      );
+
+      res.json({
+        message: 'Store / Logistics catalog updated successfully!',
+        storeItemsCatalog: serialized,
+        items: normalizedStore,
+      });
+    } catch (error) {
+      res.status(500).json({ error: 'Failed to update store catalog.' });
     }
   }
 );

@@ -20,6 +20,7 @@ export interface SystemSettings {
   publicUpcomingDisplay: string;
   customEquipmentCatalog?: string;
   foodMenuCatalog?: string;
+  storeItemsCatalog?: string;
   transportOfficerEmail?: string;
   transportManagerEmail?: string;
   principalNotificationEmail?: string;
@@ -150,6 +151,54 @@ export const parseFoodMenuCatalog = (raw?: string): FoodMenuCatalog => {
   }
 };
 
+export const DEFAULT_STORE_ITEMS_CATALOG: string[] = [
+  'College Banner & Standee',
+  'PA System / Cordless Mic',
+  '20L Drinking Water Cans (2 Nos)',
+  'First Aid & Medical Box',
+  'Chief Guest Mementos / Bouquets',
+];
+
+export const parseStoreItemsCatalog = (raw?: string): string[] => {
+  if (!raw) return DEFAULT_STORE_ITEMS_CATALOG;
+  try {
+    const parsed = JSON.parse(raw);
+    if (Array.isArray(parsed)) {
+      const cleaned = parsed.map((x) => String(x || '').trim()).filter(Boolean);
+      if (cleaned.length > 0) return cleaned;
+    }
+  } catch {
+    const lines = raw.split(/[\n,]+/).map((x) => x.trim()).filter(Boolean);
+    if (lines.length > 0) return lines;
+  }
+  return DEFAULT_STORE_ITEMS_CATALOG;
+};
+
+export const isCatalogItemSelected = (currentText: string, itemText: string): boolean => {
+  const clean = currentText.trim();
+  if (!clean || !itemText.trim()) return false;
+  const escaped = itemText.trim().replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+  return new RegExp(`(?:^|,|\\n)\\s*${escaped}\\s*(?=,|\\n|$)`, 'i').test(clean);
+};
+
+export const toggleCatalogItem = (currentText: string, itemText: string): string => {
+  const clean = currentText.trim();
+  const target = itemText.trim();
+  if (!target) return clean;
+  if (!clean) return target;
+  const escaped = target.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+  const matcher = new RegExp(`(?:^|,|\\n)\\s*${escaped}(?=\\s*(?:,|\\n|$))`, 'i');
+  if (matcher.test(clean)) {
+    return clean
+      .replace(matcher, '')
+      .replace(/^\s*[,\n]+\s*/, '')
+      .replace(/\s*[,\n]+\s*$/, '')
+      .replace(/,\s*,+/g, ',')
+      .trim();
+  }
+  return `${clean}, ${target}`;
+};
+
 export const parseBookingTerms = (termsString?: string): string[] => {
   if (!termsString) return DEFAULT_BOOKING_TERMS;
   try {
@@ -213,6 +262,7 @@ const defaultSettings: SystemSettings = {
   gateSecurityPhone: '+91 98765 00019',
   bookingTermsAndConditions: JSON.stringify(DEFAULT_BOOKING_TERMS),
   foodMenuCatalog: JSON.stringify(DEFAULT_FOOD_MENU_CATALOG),
+  storeItemsCatalog: JSON.stringify(DEFAULT_STORE_ITEMS_CATALOG),
   ...DEFAULT_EMAIL_SETTINGS,
 };
 

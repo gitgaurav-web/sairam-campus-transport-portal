@@ -15,7 +15,14 @@ import {
 import confetti from 'canvas-confetti';
 import { apiRequest, getAuthToken } from '../services/api';
 import { useAuth } from '../contexts/AuthContext';
-import { useSettings, parseBookingTerms, parseFoodMenuCatalog } from '../contexts/SettingsContext';
+import {
+  useSettings,
+  parseBookingTerms,
+  parseFoodMenuCatalog,
+  parseStoreItemsCatalog,
+  isCatalogItemSelected,
+  toggleCatalogItem,
+} from '../contexts/SettingsContext';
 import { useToast } from '../contexts/ToastContext';
 import { Department } from '../types';
 import { validatePortalEmail } from '../utils/emailValidation';
@@ -361,15 +368,6 @@ export const BookingRequestPage: React.FC = () => {
     } finally {
       setSubmitting(false);
     }
-  };
-
-  const appendFoodItem = (itemText: string) => {
-    setFoodDetails((prev) => {
-      const clean = prev.trim();
-      if (!clean) return itemText;
-      if (clean.toLowerCase().includes(itemText.toLowerCase())) return clean;
-      return `${clean}, ${itemText}`;
-    });
   };
 
   if (successBookingId) {
@@ -933,7 +931,7 @@ export const BookingRequestPage: React.FC = () => {
                       {/* Meal Filter Tabs */}
                       <div className="flex flex-wrap items-center justify-between gap-2">
                         <span className="text-[10px] font-bold uppercase tracking-wider text-amber-800 dark:text-amber-300">
-                          Select Meal &amp; Items (Click to Add):
+                          Select Meal &amp; Items (Click to Select / Deselect):
                         </span>
                         <div className="inline-flex items-center gap-1 p-0.5 rounded-xl bg-amber-100/80 dark:bg-slate-800 border border-amber-200 dark:border-slate-700 text-[11px] font-bold">
                           {[
@@ -971,16 +969,16 @@ export const BookingRequestPage: React.FC = () => {
                             <div className="flex flex-wrap gap-1.5">
                               {group.items.map((item) => {
                                 const tagged = `${group.badge}: ${item}`;
-                                const isAdded = foodDetails.toLowerCase().includes(tagged.toLowerCase());
+                                const isAdded = isCatalogItemSelected(foodDetails, tagged);
                                 return (
                                   <button
                                     key={item}
                                     type="button"
-                                    onClick={() => appendFoodItem(tagged)}
+                                    onClick={() => setFoodDetails((prev) => toggleCatalogItem(prev, tagged))}
                                     className={`text-[11px] px-2.5 py-1 rounded-lg border font-semibold transition cursor-pointer ${
                                       isAdded
-                                        ? 'bg-amber-500 text-slate-950 border-amber-600 shadow-2xs'
-                                        : 'bg-white dark:bg-slate-900 border-amber-200 dark:border-amber-700 text-amber-900 dark:text-amber-200 hover:bg-amber-100 dark:hover:bg-amber-900/40'
+                                        ? 'bg-amber-500 hover:bg-amber-400 text-slate-950 border-amber-600 shadow-2xs'
+                                        : 'bg-white dark:bg-slate-900 border-amber-200 dark:border-amber-700 text-amber-900 dark:text-amber-200 hover:bg-amber-100 hover:text-amber-950 dark:hover:bg-amber-900/50 dark:hover:text-amber-100'
                                     }`}
                                   >
                                     {isAdded ? '✓ ' : '+ '}
@@ -1032,48 +1030,52 @@ export const BookingRequestPage: React.FC = () => {
                   </div>
                 </label>
 
-                {storeRequired && (
-                  <div className="pt-2 space-y-2.5 animate-in fade-in duration-150">
-                    <div className="flex flex-wrap gap-1.5">
-                      {[
-                        'College Banner & Standee',
-                        'PA System / Cordless Mic',
-                        '20L Drinking Water Cans (2 Nos)',
-                        'First Aid & Medical Box',
-                        'Chief Guest Mementos / Bouquets',
-                      ].map((chip) => (
-                        <button
-                          key={chip}
-                          type="button"
-                          onClick={() =>
-                            setStoreDetails((prev) =>
-                              prev ? (prev.includes(chip) ? prev : `${prev}, ${chip}`) : chip
-                            )
-                          }
-                          className="text-[10px] font-semibold px-2.5 py-1 rounded-full border border-indigo-300 dark:border-indigo-700 bg-white dark:bg-slate-900 text-indigo-800 dark:text-indigo-200 hover:bg-indigo-100 transition"
-                        >
-                          + {chip}
-                        </button>
-                      ))}
-                    </div>
+                {storeRequired && (() => {
+                  const storeCatalog = parseStoreItemsCatalog(settings.storeItemsCatalog);
+                  return (
+                    <div className="pt-2 space-y-2.5 border-t border-indigo-200/70 dark:border-indigo-800/50 animate-fadeIn">
+                      <span className="text-[10px] font-bold uppercase tracking-wider text-indigo-800 dark:text-indigo-300 block">
+                        Select Store Items (Click to Select / Deselect):
+                      </span>
+                      <div className="flex flex-wrap gap-1.5">
+                        {storeCatalog.map((chip) => {
+                          const isAdded = isCatalogItemSelected(storeDetails, chip);
+                          return (
+                            <button
+                              key={chip}
+                              type="button"
+                              onClick={() => setStoreDetails((prev) => toggleCatalogItem(prev, chip))}
+                              className={`text-[11px] font-semibold px-2.5 py-1 rounded-lg border transition cursor-pointer ${
+                                isAdded
+                                  ? 'bg-indigo-600 hover:bg-indigo-700 dark:bg-indigo-500 dark:hover:bg-indigo-400 text-white border-indigo-600 dark:border-indigo-400 shadow-2xs'
+                                  : 'bg-white dark:bg-slate-900 border-indigo-300 dark:border-indigo-700 text-indigo-800 dark:text-indigo-200 hover:bg-indigo-100 hover:text-indigo-950 dark:hover:bg-indigo-900/50 dark:hover:text-indigo-100'
+                              }`}
+                            >
+                              {isAdded ? '✓ ' : '+ '}
+                              {chip}
+                            </button>
+                          );
+                        })}
+                      </div>
 
-                    <div>
-                      <label className="block text-xs font-bold text-slate-800 dark:text-slate-200 mb-1">
-                        Specify Store Items, Quantity &amp; Pickup Timing (Manual Entry)
-                      </label>
-                      <textarea
-                        rows={2}
-                        value={storeDetails}
-                        onChange={(e) => setStoreDetails(e.target.value)}
-                        placeholder="Type what store items are required (e.g. 2 Water Cans, 1 First Aid Kit, 1 SSCE IV Banner by 7:30 AM)"
-                        className="w-full px-3.5 py-2.5 rounded-xl border border-indigo-300 dark:border-indigo-700 bg-white dark:bg-slate-900 text-xs text-slate-900 dark:text-white focus:ring-2 focus:ring-indigo-500 outline-hidden"
-                      />
-                      <p className="text-[11px] text-indigo-800/80 dark:text-indigo-300/80 mt-1">
-                        Store Manager receives this copy ONLY after Principal approval.
-                      </p>
+                      <div>
+                        <label className="block text-xs font-bold text-slate-800 dark:text-slate-200 mb-1">
+                          Specify Store Items, Quantity &amp; Pickup Timing (Manual Entry)
+                        </label>
+                        <textarea
+                          rows={2}
+                          value={storeDetails}
+                          onChange={(e) => setStoreDetails(e.target.value)}
+                          placeholder="Type what store items are required (e.g. 2 Water Cans, 1 First Aid Kit, 1 SSCE IV Banner by 7:30 AM)"
+                          className="w-full px-3.5 py-2.5 rounded-xl border border-indigo-300 dark:border-indigo-700 bg-white dark:bg-slate-900 text-xs text-slate-900 dark:text-white focus:ring-2 focus:ring-indigo-500 outline-hidden"
+                        />
+                        <p className="text-[11px] text-indigo-800/80 dark:text-indigo-300/80 mt-1">
+                          Store Manager receives this copy ONLY after Principal approval.
+                        </p>
+                      </div>
                     </div>
-                  </div>
-                )}
+                  );
+                })()}
               </div>
             </div>
           </div>

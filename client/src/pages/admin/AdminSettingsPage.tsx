@@ -19,6 +19,7 @@ import {
   Eye,
   Sparkles,
   Utensils,
+  Package,
 } from 'lucide-react';
 import {
   useSettings,
@@ -31,6 +32,8 @@ import {
   DEFAULT_FOOD_MENU_CATALOG,
   parseFoodMenuCatalog,
   FoodMenuCatalog,
+  DEFAULT_STORE_ITEMS_CATALOG,
+  parseStoreItemsCatalog,
 } from '../../contexts/SettingsContext';
 import { useAuth } from '../../contexts/AuthContext';
 import { useToast } from '../../contexts/ToastContext';
@@ -58,6 +61,11 @@ export const AdminSettingsPage: React.FC = () => {
   });
   const [savingFoodMenu, setSavingFoodMenu] = useState(false);
 
+  // Editable Store / Logistics Catalog State (College Master Admin & Transport Admin)
+  const [storeItems, setStoreItems] = useState<string[]>(DEFAULT_STORE_ITEMS_CATALOG);
+  const [newStoreItemInput, setNewStoreItemInput] = useState('');
+  const [savingStoreItems, setSavingStoreItems] = useState(false);
+
   // Facility Terms & Conditions State (Super Admin Exclusive)
   const [newTermInput, setNewTermInput] = useState('');
   const [editingTermIndex, setEditingTermIndex] = useState<number | null>(null);
@@ -80,6 +88,7 @@ export const AdminSettingsPage: React.FC = () => {
       const data = await apiRequest<Record<string, string>>('/settings');
       setSettings(data);
       setFoodMenu(parseFoodMenuCatalog(data.foodMenuCatalog));
+      setStoreItems(parseStoreItemsCatalog(data.storeItemsCatalog));
     } catch (err) {
       console.error(err);
     } finally {
@@ -363,6 +372,57 @@ export const AdminSettingsPage: React.FC = () => {
       toast.error(err.message || 'Failed to save food menu.');
     } finally {
       setSavingFoodMenu(false);
+    }
+  };
+
+  const handleAddStoreItem = () => {
+    const val = newStoreItemInput.trim();
+    if (!val) return;
+    setStoreItems((prev) => {
+      if (prev.some((x) => x.toLowerCase() === val.toLowerCase())) return prev;
+      return [...prev, val];
+    });
+    setNewStoreItemInput('');
+  };
+
+  const handleRemoveStoreItem = (idx: number) => {
+    setStoreItems((prev) => {
+      if (prev.length <= 1) {
+        toast.error('Keep at least 1 store item option.');
+        return prev;
+      }
+      return prev.filter((_, i) => i !== idx);
+    });
+  };
+
+  const handleResetStoreItems = async () => {
+    const confirmed = await confirmAction({
+      title: 'Reset Store Items',
+      message: 'Restore default Store / Logistics quick-pick options?',
+      confirmText: 'Reset Defaults',
+    });
+    if (confirmed) {
+      setStoreItems(DEFAULT_STORE_ITEMS_CATALOG);
+      toast.info('Default store items restored. Click Save Store Items to publish.');
+    }
+  };
+
+  const handleSaveStoreItems = async () => {
+    try {
+      setSavingStoreItems(true);
+      const res = await apiRequest<{ message?: string; storeItemsCatalog?: string }>('/settings/store-items', {
+        method: 'PUT',
+        body: JSON.stringify({ items: storeItems }),
+      });
+      if (res.storeItemsCatalog) {
+        setSettings((prev) => ({ ...prev, storeItemsCatalog: res.storeItemsCatalog! }));
+      }
+      await refreshSettings();
+      toast.success(res.message || 'Store / Logistics catalog saved!');
+    } catch (err: any) {
+      toast.error(err.message || 'Failed to save store catalog.');
+    } finally {
+      setSavingStoreItems(false);
     }
   };
 
@@ -1917,6 +1977,107 @@ export const AdminSettingsPage: React.FC = () => {
             >
               <Save className="w-3.5 h-3.5" />
               <span>{savingFoodMenu ? 'Saving Food Menu...' : 'Save Food Menu'}</span>
+            </button>
+          </div>
+        </div>
+      )}
+
+      {/* Editable Store / Logistics Items Catalog (College Admin & Transport Admin) */}
+      {isAdmin && (
+        <div className="p-6 sm:p-8 rounded-3xl border border-indigo-200 dark:border-indigo-800/70 bg-white dark:bg-slate-900 shadow-xs space-y-5">
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-slate-100 dark:border-slate-800 pb-4">
+            <div className="flex items-start gap-3">
+              <div className="w-10 h-10 rounded-2xl bg-indigo-100 dark:bg-indigo-950/60 text-indigo-700 dark:text-indigo-400 flex items-center justify-center shrink-0">
+                <Package className="w-5 h-5" />
+              </div>
+              <div>
+                <div className="flex flex-wrap items-center gap-2">
+                  <h3 className="text-sm font-extrabold text-slate-900 dark:text-white">
+                    Store / Logistics Items Catalog
+                  </h3>
+                  <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-indigo-100 text-indigo-800 dark:bg-indigo-950/70 dark:text-indigo-300 border border-indigo-200 dark:border-indigo-800">
+                    Editable by College Admin
+                  </span>
+                </div>
+                <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
+                  Add, remove, or customize Store quick-pick options shown on the Vehicle Booking form.
+                </p>
+              </div>
+            </div>
+
+            <button
+              type="button"
+              onClick={handleResetStoreItems}
+              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl border border-slate-200 dark:border-slate-700 text-xs font-semibold text-slate-700 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-800 transition cursor-pointer self-start sm:self-auto"
+            >
+              <RotateCcw className="w-3.5 h-3.5" />
+              <span>Reset Defaults</span>
+            </button>
+          </div>
+
+          <div className="p-4 rounded-2xl border border-slate-200 dark:border-slate-800 bg-slate-50/70 dark:bg-slate-800/40 space-y-4">
+            <div className="flex items-center justify-between">
+              <h4 className="text-xs font-extrabold text-slate-900 dark:text-white">
+                Available Store &amp; Logistics Options
+              </h4>
+              <span className="text-[10px] font-bold text-slate-500 dark:text-slate-400">
+                {storeItems.length} items
+              </span>
+            </div>
+
+            <div className="flex flex-wrap gap-2">
+              {storeItems.map((item, idx) => (
+                <span
+                  key={`store-item-${idx}`}
+                  className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-indigo-50 dark:bg-indigo-950/60 border border-indigo-200 dark:border-indigo-800/80 text-indigo-900 dark:text-indigo-200 text-[11px] font-semibold"
+                >
+                  <span>{item}</span>
+                  <button
+                    type="button"
+                    onClick={() => handleRemoveStoreItem(idx)}
+                    className="p-0.5 rounded hover:bg-rose-100 dark:hover:bg-rose-950/70 text-indigo-700 hover:text-rose-600 dark:text-indigo-300 dark:hover:text-rose-400 cursor-pointer"
+                    title={`Remove ${item}`}
+                  >
+                    <X className="w-3 h-3" />
+                  </button>
+                </span>
+              ))}
+            </div>
+
+            <div className="flex gap-2 pt-2 border-t border-slate-200/70 dark:border-slate-700/60">
+              <input
+                type="text"
+                value={newStoreItemInput}
+                onChange={(e) => setNewStoreItemInput(e.target.value)}
+                onKeyDown={(e) => {
+                  if (e.key === 'Enter') {
+                    e.preventDefault();
+                    handleAddStoreItem();
+                  }
+                }}
+                placeholder="e.g. Portable Projector & Extension Cord, Umbrella Set..."
+                className="flex-1 min-w-0 px-3 py-2 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 text-xs text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-indigo-500/30"
+              />
+              <button
+                type="button"
+                onClick={handleAddStoreItem}
+                disabled={!newStoreItemInput.trim()}
+                className="px-3.5 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-700 dark:bg-indigo-500 dark:hover:bg-indigo-400 disabled:opacity-40 text-white text-xs font-bold shrink-0 cursor-pointer"
+              >
+                + Add Option
+              </button>
+            </div>
+          </div>
+
+          <div className="flex justify-end pt-1">
+            <button
+              type="button"
+              onClick={handleSaveStoreItems}
+              disabled={savingStoreItems}
+              className="px-5 py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-700 dark:bg-indigo-500 dark:hover:bg-indigo-400 disabled:opacity-50 text-white font-bold text-xs shadow-sm transition flex items-center gap-2 cursor-pointer"
+            >
+              <Save className="w-3.5 h-3.5" />
+              <span>{savingStoreItems ? 'Saving Store Items...' : 'Save Store Items'}</span>
             </button>
           </div>
         </div>
