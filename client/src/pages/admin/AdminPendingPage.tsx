@@ -24,8 +24,18 @@ import {
   Mail,
   Search,
   ExternalLink,
+  Calendar,
+  Package,
+  FileText,
 } from 'lucide-react';
 import { buildTripGoogleMapsUrl } from '../../utils/mapLink';
+
+const formatVehicleDisplay = (v?: Vehicle | null) => {
+  if (!v) return '';
+  const reg = (v.registrationNo || '').trim();
+  if (!reg || v.name.toLowerCase().includes(reg.toLowerCase())) return v.name;
+  return `${v.name} (${reg})`;
+};
 
 export const AdminPendingPage: React.FC = () => {
   const { isAdmin, isPrincipal, isExecutive } = useAuth();
@@ -400,149 +410,130 @@ export const AdminPendingPage: React.FC = () => {
                   : 'border-slate-200 dark:border-slate-800'
               }`}
             >
-              <div className="space-y-3">
-                <div className="flex items-center justify-between gap-2">
-                  <div className="flex items-center gap-2">
-                    <span className="font-mono text-xs font-black text-blue-600 dark:text-amber-400">
-                      {b.bookingId}
-                    </span>
-                    <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300">
-                      {b.purpose?.replace(/_/g, ' ') || 'TRIP'}
-                    </span>
+              <div className="space-y-2.5">
+                {/* Header: Voucher ID, Short Category Tag & Status */}
+                <div className="flex items-start justify-between gap-2">
+                  <div className="min-w-0 space-y-1">
+                    <div className="flex flex-wrap items-center gap-2">
+                      <span className="font-mono text-xs font-black text-blue-600 dark:text-amber-400">
+                        {b.bookingId}
+                      </span>
+                      <span className="text-[10px] font-semibold px-2 py-0.5 rounded-full bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 max-w-[200px] truncate" title={b.purpose?.replace(/_/g, ' ') || 'TRIP'}>
+                        {b.purpose?.replace(/_/g, ' ') || 'TRIP'}
+                      </span>
+                    </div>
+                    <h3 className="font-bold text-sm sm:text-base text-slate-900 dark:text-white leading-snug">
+                      {b.eventName}
+                    </h3>
+                    <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5 text-[11px] text-slate-500 dark:text-slate-400">
+                      <span>{b.department?.name || 'Department'}</span>
+                      <span>•</span>
+                      <span className="font-semibold text-blue-700 dark:text-blue-300 inline-flex items-center gap-1">
+                        <Users className="w-3 h-3" />
+                        <span>{b.passengerCount || b.participantCount || 1} Pax</span>
+                      </span>
+                      {!b.vehicle && b.preferredVehicleType && (
+                        <>
+                          <span>•</span>
+                          <span>Pref: {b.preferredVehicleType}</span>
+                        </>
+                      )}
+                    </div>
                   </div>
                   <StatusBadge status={b.status} size="sm" />
                 </div>
 
-                <div>
-                  <h3 className="font-bold text-base text-slate-900 dark:text-white leading-snug">
-                    {b.eventName}
-                  </h3>
-                  <div className="flex flex-wrap items-center gap-2 text-xs text-slate-500 dark:text-slate-400 mt-1">
-                    <span className="font-semibold text-amber-700 dark:text-amber-400">
-                      {b.vehicle?.name || b.hall?.name || `⏳ Needs Assignment (${b.preferredVehicleType || 'Any Vehicle'})`}
+                {/* Single Clean Trip Details Strip */}
+                <div className="p-3 rounded-xl bg-slate-50 dark:bg-slate-800/50 border border-slate-100 dark:border-slate-800 space-y-2 text-xs">
+                  <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1 text-slate-700 dark:text-slate-200">
+                    <span className="inline-flex items-center gap-1.5 font-semibold">
+                      <Calendar className="w-3.5 h-3.5 text-blue-500 shrink-0" />
+                      <span>
+                        {b.bookingDate}
+                        {b.endDate && b.endDate !== b.bookingDate ? ` to ${b.endDate}` : ''} • {b.startTime}–{b.endTime}
+                      </span>
                     </span>
-                    <span>•</span>
-                    <span>{b.department?.name || 'Department'}</span>
+                    <span className="inline-flex items-center gap-1.5 text-slate-600 dark:text-slate-300">
+                      <Phone className="w-3.5 h-3.5 text-slate-400 shrink-0" />
+                      <span>
+                        <strong>{b.coordinatorName || b.requestedBy}</strong> ({b.contactNumber})
+                      </span>
+                    </span>
                   </div>
+
+                  <div className="flex items-center justify-between gap-2 pt-1 border-t border-slate-200/70 dark:border-slate-700/60">
+                    <div className="flex items-center gap-1.5 min-w-0 text-slate-700 dark:text-slate-200">
+                      <MapPin className="w-3.5 h-3.5 text-rose-500 shrink-0" />
+                      <span className="truncate">
+                        {b.pickupLocation || 'Campus Gate 1'} ➔ <strong>{b.dropLocation || 'Destination'}</strong>
+                      </span>
+                    </div>
+                    {buildTripGoogleMapsUrl(b.googleMapUrl, b.pickupLocation, b.dropLocation) && (
+                      <a
+                        href={buildTripGoogleMapsUrl(b.googleMapUrl, b.pickupLocation, b.dropLocation)!}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="inline-flex items-center gap-1 px-2 py-0.5 rounded-lg bg-blue-50 dark:bg-blue-950/60 border border-blue-200 dark:border-blue-800 text-blue-700 dark:text-blue-300 text-[11px] font-bold hover:bg-blue-100 shrink-0 transition"
+                        title="Open route in Google Maps"
+                      >
+                        <span>Map</span>
+                        <ExternalLink className="w-3 h-3" />
+                      </a>
+                    )}
+                  </div>
+
+                  {b.vehicle && (
+                    <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5 pt-1 border-t border-slate-200/70 dark:border-slate-700/60 text-emerald-700 dark:text-emerald-300 font-semibold text-[11px]">
+                      <Bus className="w-3.5 h-3.5 shrink-0" />
+                      <span>{formatVehicleDisplay(b.vehicle)}</span>
+                      <span>•</span>
+                      <span>
+                        Driver: {b.assignedDriverName || b.vehicle.driverName || 'Assigned'}
+                        {(b.assignedDriverPhone || b.vehicle.driverPhone)
+                          ? ` (${b.assignedDriverPhone || b.vehicle.driverPhone})`
+                          : ''}
+                      </span>
+                    </div>
+                  )}
                 </div>
 
-                <div className="grid grid-cols-2 gap-2 p-3 rounded-xl bg-slate-50 dark:bg-slate-800/60 text-xs">
-                  <div>
-                    <span className="text-slate-400 block text-[11px]">Requested Date(s)</span>
-                    <span className="font-semibold text-slate-800 dark:text-slate-200">
-                      {b.bookingDate}
-                      {b.endDate && b.endDate !== b.bookingDate && (
-                        <span className="block text-[10px] text-blue-600 dark:text-blue-400 font-bold">
-                          to {b.endDate} (Multi-Day)
+                {/* Compact Optional Requisition Tags (Food, Store, Sanction Letter) */}
+                {(b.foodRequired && b.foodDetails) || (b.storeRequired && b.storeDetails) || b.attachmentUrl ? (
+                  <div className="space-y-1.5 text-[11px]">
+                    {b.foodRequired && b.foodDetails && (
+                      <div className="flex items-start gap-2 px-3 py-1.5 rounded-lg bg-amber-50/70 dark:bg-amber-950/30 border border-amber-200/80 dark:border-amber-800/60 text-amber-900 dark:text-amber-200">
+                        <Utensils className="w-3.5 h-3.5 text-amber-600 dark:text-amber-400 shrink-0 mt-0.5" />
+                        <span className="line-clamp-2">
+                          <strong>Food:</strong> {b.foodDetails}
                         </span>
-                      )}
-                    </span>
+                      </div>
+                    )}
+                    {b.storeRequired && b.storeDetails && (
+                      <div className="flex items-start gap-2 px-3 py-1.5 rounded-lg bg-indigo-50/70 dark:bg-indigo-950/30 border border-indigo-200/80 dark:border-indigo-800/60 text-indigo-900 dark:text-indigo-200">
+                        <Package className="w-3.5 h-3.5 text-indigo-600 dark:text-indigo-400 shrink-0 mt-0.5" />
+                        <span className="line-clamp-2">
+                          <strong>Store:</strong> {b.storeDetails}
+                        </span>
+                      </div>
+                    )}
+                    {b.attachmentUrl && (
+                      <div className="flex items-center justify-between px-3 py-1.5 rounded-lg bg-slate-50 dark:bg-slate-800/40 border border-slate-200 dark:border-slate-700/70">
+                        <span className="inline-flex items-center gap-1.5 text-slate-600 dark:text-slate-300 font-medium">
+                          <FileText className="w-3.5 h-3.5 text-blue-500" />
+                          <span>Sanction Letter Attached</span>
+                        </span>
+                        <a
+                          href={b.attachmentUrl}
+                          target="_blank"
+                          rel="noreferrer"
+                          className="font-bold text-blue-600 dark:text-blue-400 hover:underline"
+                        >
+                          Open ↗
+                        </a>
+                      </div>
+                    )}
                   </div>
-                  <div>
-                    <span className="text-slate-400 block text-[11px]">Schedule Window</span>
-                    <span className="font-semibold text-slate-800 dark:text-slate-200">
-                      {b.startTime} - {b.endTime}
-                    </span>
-                  </div>
-                  <div>
-                    <span className="text-slate-400 block text-[11px]">Coordinator</span>
-                    <span className="font-semibold text-slate-800 dark:text-slate-200">
-                      {b.coordinatorName || b.requestedBy}
-                    </span>
-                  </div>
-                  <div>
-                    <span className="text-slate-400 block text-[11px]">Contact Mobile</span>
-                    <span className="font-semibold text-slate-800 dark:text-slate-200">
-                      {b.contactNumber}
-                    </span>
-                  </div>
-                </div>
-
-                {/* Route Corridor */}
-                <div className="flex items-start justify-between gap-2 text-xs text-slate-700 dark:text-slate-300 bg-slate-50 dark:bg-slate-800/40 p-2.5 rounded-xl border border-slate-100 dark:border-slate-800">
-                  <div className="flex items-start gap-2 min-w-0">
-                    <MapPin className="w-4 h-4 text-rose-500 shrink-0 mt-0.5" />
-                    <span>
-                      {b.pickupLocation || 'Campus Gate 1'} ➔ <strong>{b.dropLocation || 'Destination'}</strong>
-                    </span>
-                  </div>
-                  {buildTripGoogleMapsUrl(b.googleMapUrl, b.pickupLocation, b.dropLocation) && (
-                    <a
-                      href={buildTripGoogleMapsUrl(b.googleMapUrl, b.pickupLocation, b.dropLocation)!}
-                      target="_blank"
-                      rel="noopener noreferrer"
-                      className="inline-flex items-center gap-1 px-2 py-0.5 rounded-lg bg-blue-50 dark:bg-blue-950/60 border border-blue-200 dark:border-blue-800 text-blue-700 dark:text-blue-300 text-[11px] font-bold hover:bg-blue-100 shrink-0 transition"
-                      title="Open route in Google Maps"
-                    >
-                      <span>Map</span>
-                      <ExternalLink className="w-3 h-3" />
-                    </a>
-                  )}
-                </div>
-
-                {/* Passengers & Preferences */}
-                <div className="flex flex-wrap gap-2 text-xs">
-                  <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-blue-50 dark:bg-blue-950/40 border border-blue-200 dark:border-blue-800 text-blue-700 dark:text-blue-300 font-bold">
-                    <Users className="w-3.5 h-3.5" />
-                    <span>{b.passengerCount || b.participantCount || 1} Passengers</span>
-                  </span>
-                  {b.preferredVehicleType && (
-                    <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300 font-medium">
-                      <Bus className="w-3.5 h-3.5" />
-                      <span>Preference: {b.preferredVehicleType}</span>
-                    </span>
-                  )}
-                </div>
-
-                {/* Food / Mess Requirement Box (If filled) */}
-                {b.foodRequired && b.foodDetails && (
-                  <div className="p-3 rounded-xl bg-amber-50 dark:bg-amber-950/40 border border-amber-300 dark:border-amber-800 text-amber-900 dark:text-amber-200 text-xs space-y-1">
-                    <div className="font-bold flex items-center gap-1.5 text-amber-800 dark:text-amber-300">
-                      <Utensils className="w-3.5 h-3.5" />
-                      <span>Food / Mess Requested:</span>
-                    </div>
-                    <p className="whitespace-pre-wrap text-[11px]">{b.foodDetails}</p>
-                  </div>
-                )}
-
-                {/* Store / Logistics Requirement Box (If filled) */}
-                {b.storeRequired && b.storeDetails && (
-                  <div className="p-3 rounded-xl bg-indigo-50 dark:bg-indigo-950/40 border border-indigo-300 dark:border-indigo-800 text-indigo-900 dark:text-indigo-200 text-xs space-y-1">
-                    <div className="font-bold flex items-center gap-1.5 text-indigo-800 dark:text-indigo-300">
-                      <span>🏬 Store / Logistics Requested:</span>
-                    </div>
-                    <p className="whitespace-pre-wrap text-[11px]">{b.storeDetails}</p>
-                  </div>
-                )}
-
-                {/* Allocated Vehicle & Driver Summary for Stage 2 */}
-                {b.status === 'PENDING_PRINCIPAL' && b.vehicle && (
-                  <div className="p-3 rounded-xl bg-emerald-50/70 dark:bg-emerald-950/30 border border-emerald-200 dark:border-emerald-800 text-xs space-y-1">
-                    <span className="font-bold text-emerald-800 dark:text-emerald-300 block">
-                      🚌 Transport Manager Allocation:
-                    </span>
-                    <p className="text-slate-800 dark:text-slate-200 font-semibold">
-                      {b.vehicle.name} ({b.vehicle.registrationNo}) • Driver: {b.assignedDriverName || b.vehicle.driverName || 'Assigned'}{' '}
-                      {(b.assignedDriverPhone || b.vehicle.driverPhone) ? `(${b.assignedDriverPhone || b.vehicle.driverPhone})` : ''}
-                    </p>
-                  </div>
-                )}
-
-                {b.attachmentUrl && (
-                  <div className="p-2.5 rounded-xl bg-blue-50/70 dark:bg-blue-950/40 border border-blue-100 dark:border-blue-900 text-xs flex items-center justify-between">
-                    <span className="font-medium text-blue-900 dark:text-blue-200 text-[11px]">
-                      📄 Attached Sanction Letter
-                    </span>
-                    <a
-                      href={b.attachmentUrl}
-                      target="_blank"
-                      rel="noreferrer"
-                      className="font-bold text-blue-600 dark:text-blue-400 hover:underline text-[11px]"
-                    >
-                      Open Document ↗
-                    </a>
-                  </div>
-                )}
+                ) : null}
               </div>
 
               {/* Action Buttons */}
@@ -605,26 +596,28 @@ export const AdminPendingPage: React.FC = () => {
 
                   if (b.status === 'PENDING_PRINCIPAL') {
                     return (
-                      <div className="flex items-center gap-2 flex-wrap">
-                        <span className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-indigo-50 dark:bg-indigo-950/40 text-indigo-700 dark:text-indigo-300 font-semibold text-xs border border-indigo-200 dark:border-indigo-800">
-                          🏛️ Forwarded to Principal (Awaiting Final Approval)
+                      <div className="w-full flex flex-wrap items-center justify-between gap-2">
+                        <span className="text-[11px] font-semibold text-indigo-700 dark:text-indigo-300">
+                          Awaiting Principal Approval
                         </span>
-                        <button
-                          type="button"
-                          onClick={() => openFreeWhatsAppReminder(b)}
-                          className="px-3 py-1.5 rounded-xl border border-emerald-300 dark:border-emerald-800 bg-emerald-50 dark:bg-emerald-950/30 text-emerald-700 dark:text-emerald-300 text-xs font-semibold hover:bg-emerald-100 cursor-pointer"
-                          title="Open 1-click pre-filled English WhatsApp reminder for Principal (Free)"
-                        >
-                          📲 WhatsApp Principal
-                        </button>
-                        <button
-                          type="button"
-                          disabled={actionLoading}
-                          onClick={() => openAllocationModal(b)}
-                          className="px-3 py-1.5 rounded-xl border border-slate-200 dark:border-slate-700 text-xs font-semibold text-slate-600 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-800 cursor-pointer"
-                        >
-                          Update Vehicle
-                        </button>
+                        <div className="flex items-center gap-2">
+                          <button
+                            type="button"
+                            onClick={() => openFreeWhatsAppReminder(b)}
+                            className="px-3 py-1.5 rounded-xl border border-emerald-300 dark:border-emerald-800 bg-emerald-50 dark:bg-emerald-950/30 text-emerald-700 dark:text-emerald-300 text-xs font-semibold hover:bg-emerald-100 cursor-pointer"
+                            title="Open 1-click pre-filled English WhatsApp reminder for Principal (Free)"
+                          >
+                            📲 Remind Principal
+                          </button>
+                          <button
+                            type="button"
+                            disabled={actionLoading}
+                            onClick={() => openAllocationModal(b)}
+                            className="px-3 py-1.5 rounded-xl border border-slate-200 dark:border-slate-700 text-xs font-semibold text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-800 cursor-pointer"
+                          >
+                            Change Vehicle
+                          </button>
+                        </div>
                       </div>
                     );
                   }
