@@ -23,7 +23,9 @@ import {
   Check,
   Mail,
   Search,
+  ExternalLink,
 } from 'lucide-react';
+import { buildTripGoogleMapsUrl } from '../../utils/mapLink';
 
 export const AdminPendingPage: React.FC = () => {
   const { isAdmin, isPrincipal, isExecutive } = useAuth();
@@ -457,11 +459,25 @@ export const AdminPendingPage: React.FC = () => {
                 </div>
 
                 {/* Route Corridor */}
-                <div className="flex items-start gap-2 text-xs text-slate-700 dark:text-slate-300 bg-slate-50 dark:bg-slate-800/40 p-2.5 rounded-xl border border-slate-100 dark:border-slate-800">
-                  <MapPin className="w-4 h-4 text-rose-500 shrink-0 mt-0.5" />
-                  <span>
-                    {b.pickupLocation || 'Campus Gate 1'} ➔ <strong>{b.dropLocation || 'Destination'}</strong>
-                  </span>
+                <div className="flex items-start justify-between gap-2 text-xs text-slate-700 dark:text-slate-300 bg-slate-50 dark:bg-slate-800/40 p-2.5 rounded-xl border border-slate-100 dark:border-slate-800">
+                  <div className="flex items-start gap-2 min-w-0">
+                    <MapPin className="w-4 h-4 text-rose-500 shrink-0 mt-0.5" />
+                    <span>
+                      {b.pickupLocation || 'Campus Gate 1'} ➔ <strong>{b.dropLocation || 'Destination'}</strong>
+                    </span>
+                  </div>
+                  {buildTripGoogleMapsUrl(b.googleMapUrl, b.pickupLocation, b.dropLocation) && (
+                    <a
+                      href={buildTripGoogleMapsUrl(b.googleMapUrl, b.pickupLocation, b.dropLocation)!}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="inline-flex items-center gap-1 px-2 py-0.5 rounded-lg bg-blue-50 dark:bg-blue-950/60 border border-blue-200 dark:border-blue-800 text-blue-700 dark:text-blue-300 text-[11px] font-bold hover:bg-blue-100 shrink-0 transition"
+                      title="Open route in Google Maps"
+                    >
+                      <span>Map</span>
+                      <ExternalLink className="w-3 h-3" />
+                    </a>
+                  )}
                 </div>
 
                 {/* Passengers & Preferences */}
@@ -1019,6 +1035,20 @@ export const AdminPendingPage: React.FC = () => {
                   {selectedBooking.assignedDriverPhone || selectedBooking.vehicle?.driverPhone || ''}
                 </span>
               </div>
+              {buildTripGoogleMapsUrl(selectedBooking.googleMapUrl, selectedBooking.pickupLocation, selectedBooking.dropLocation) && (
+                <div className="flex justify-between items-center pt-1 border-t border-slate-200/70 dark:border-slate-700/70">
+                  <span className="text-slate-500">Destination Route:</span>
+                  <a
+                    href={buildTripGoogleMapsUrl(selectedBooking.googleMapUrl, selectedBooking.pickupLocation, selectedBooking.dropLocation)!}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="inline-flex items-center gap-1 font-bold text-blue-700 dark:text-amber-400 hover:underline"
+                  >
+                    <span>Open in Google Maps</span>
+                    <ExternalLink className="w-3 h-3" />
+                  </a>
+                </div>
+              )}
             </div>
 
             <div>

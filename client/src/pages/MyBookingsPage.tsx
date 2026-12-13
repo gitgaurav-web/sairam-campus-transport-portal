@@ -20,9 +20,11 @@ import {
   MapPin,
   Users,
   Compass,
+  ExternalLink,
 } from 'lucide-react';
 import { Link } from 'react-router-dom';
 import { QRCodeSVG } from 'qrcode.react';
+import { buildTripGoogleMapsUrl } from '../utils/mapLink';
 
 export const MyBookingsPage: React.FC = () => {
   const { toast, confirmAction } = useToast();
@@ -376,6 +378,25 @@ export const MyBookingsPage: React.FC = () => {
                   <div className="flex items-center gap-1.5 sm:col-span-2">
                     <MapPin className="w-3.5 h-3.5 text-rose-500 shrink-0" />
                     <span className="truncate">Drop: {b.dropLocation || 'Campus Gate 1'}</span>
+                    {(() => {
+                      const mapHref = buildTripGoogleMapsUrl(
+                        b.googleMapUrl,
+                        b.pickupLocation,
+                        b.dropLocation
+                      );
+                      return mapHref ? (
+                        <a
+                          href={mapHref}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          onClick={(e) => e.stopPropagation()}
+                          className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-bold bg-emerald-500/10 text-emerald-400 border border-emerald-500/20 hover:bg-emerald-500/20 shrink-0"
+                        >
+                          Map
+                          <ExternalLink className="w-2.5 h-2.5" />
+                        </a>
+                      ) : null;
+                    })()}
                   </div>
                   <div className="flex items-center gap-1.5">
                     <Users className="w-3.5 h-3.5 text-emerald-500" />

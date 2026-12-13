@@ -81,6 +81,7 @@ model Booking {
   email                String
   pickupLocation       String?     @default("College Campus Gate 1")
   dropLocation         String?     // Destination Address
+  googleMapUrl         String?     // Optional Google Maps pin / directions URL
   passengerCount       Int         @default(1)
   participantCount     Int         @default(1)
   guestCount           Int?        @default(0)

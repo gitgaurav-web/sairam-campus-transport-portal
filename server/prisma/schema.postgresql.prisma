@@ -88,6 +88,7 @@ model Booking {
   tollPaymentRequired Boolean     @default(false)
   specialRequirements String?     // JSON array: Extra Luggage, Night Halt, AC Mandatory, Student Name List Attached
   attachmentUrl       String?     // PDF of HOD Approval / Event Sanction Letter
+  googleMapUrl        String?     // Optional Google Maps pin / directions URL
   additionalNotes     String?
   
   // Administrative Workflow

@@ -10,6 +10,7 @@ import {
   Compass,
   FileUp,
   Utensils,
+  ExternalLink,
 } from 'lucide-react';
 import confetti from 'canvas-confetti';
 import { apiRequest, getAuthToken } from '../services/api';
@@ -18,6 +19,7 @@ import { useSettings, parseBookingTerms, parseFoodMenuCatalog } from '../context
 import { useToast } from '../contexts/ToastContext';
 import { Department } from '../types';
 import { validatePortalEmail } from '../utils/emailValidation';
+import { buildTripGoogleMapsUrl } from '../utils/mapLink';
 
 export const BookingRequestPage: React.FC = () => {
   const [searchParams] = useSearchParams();
@@ -104,6 +106,7 @@ export const BookingRequestPage: React.FC = () => {
   // Step 1: Trip Route & Logistics Form State
   const [pickupLocation, setPickupLocation] = useState<string>(initialPickup);
   const [dropLocation, setDropLocation] = useState<string>(initialDrop);
+  const [googleMapUrl, setGoogleMapUrl] = useState<string>('');
   const [tripTitle, setTripTitle] = useState<string>(initialTitle);
   const [tripPurpose, setTripPurpose] = useState<string>('INDUSTRIAL_VISIT');
   const [customPurpose, setCustomPurpose] = useState<string>('');
@@ -308,6 +311,7 @@ export const BookingRequestPage: React.FC = () => {
         purpose: finalPurpose,
         pickupLocation: pickupLocation.trim(),
         dropLocation: dropLocation.trim(),
+        googleMapUrl: googleMapUrl.trim() || null,
         departmentId: departmentId || null,
         startDate,
         bookingDate: startDate,
@@ -594,6 +598,53 @@ export const BookingRequestPage: React.FC = () => {
                   </button>
                 ))}
               </div>
+            </div>
+
+            {/* Optional Google Maps Link (So Approvers / Judges Can Inspect Exact Location) */}
+            <div id="field-googleMapUrl" className="sm:col-span-2 space-y-1.5">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <label className="block text-xs font-bold text-slate-700 dark:text-slate-300 uppercase tracking-wider">
+                  Google Map Location Link (Optional)
+                </label>
+                <div className="flex items-center gap-2">
+                  {dropLocation.trim() && (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        const autoUrl = buildTripGoogleMapsUrl('', pickupLocation, dropLocation);
+                        if (autoUrl) setGoogleMapUrl(autoUrl);
+                      }}
+                      className="text-[11px] font-bold text-blue-700 dark:text-amber-400 hover:underline cursor-pointer"
+                    >
+                      Auto-Generate from Route
+                    </button>
+                  )}
+                  {buildTripGoogleMapsUrl(googleMapUrl, pickupLocation, dropLocation) && (
+                    <a
+                      href={buildTripGoogleMapsUrl(googleMapUrl, pickupLocation, dropLocation)!}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-lg bg-emerald-50 dark:bg-emerald-950/50 border border-emerald-200 dark:border-emerald-800 text-emerald-700 dark:text-emerald-300 text-[11px] font-bold hover:bg-emerald-100 transition"
+                    >
+                      <span>Open Map</span>
+                      <ExternalLink className="w-3 h-3" />
+                    </a>
+                  )}
+                </div>
+              </div>
+              <div className="relative">
+                <MapPin className="w-4 h-4 text-blue-600 dark:text-amber-400 absolute left-3.5 top-3" />
+                <input
+                  type="url"
+                  value={googleMapUrl}
+                  onChange={(e) => setGoogleMapUrl(e.target.value)}
+                  placeholder="Paste Google Maps pin/route link (e.g. https://maps.app.goo.gl/... or leave blank to auto-link)"
+                  className="w-full pl-10 pr-4 py-2.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50/50 dark:bg-slate-800 text-slate-900 dark:text-white text-xs font-medium focus:ring-2 focus:ring-blue-500 outline-hidden"
+                />
+              </div>
+              <p className="text-[11px] text-slate-500 dark:text-slate-400">
+                Helps Transport Manager &amp; Principal view the exact trip location on Google Maps before approval.
+              </p>
             </div>
 
             {/* Trip Title */}

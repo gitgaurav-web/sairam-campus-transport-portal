@@ -124,6 +124,7 @@ export interface Booking {
   // Logistics & Passengers
   pickupLocation?: string;
   dropLocation?: string;
+  googleMapUrl?: string | null;
   passengerCount: number;
   participantCount?: number;
   guestCount?: number;

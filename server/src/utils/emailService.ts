@@ -374,6 +374,7 @@ export interface BookingEmailPayload {
   assignedDriverPhone?: string;
   pickupLocation?: string;
   dropLocation?: string;
+  googleMapUrl?: string;
   hallLocation?: string;
   departmentName?: string;
   bookingDate: string;
@@ -570,6 +571,12 @@ export async function sendBookingNotificationEmail(payload: BookingEmailPayload)
     ? escapeHtml(`${payload.assignedDriverName}${payload.assignedDriverPhone ? ` (${payload.assignedDriverPhone})` : ''}`)
     : '';
   const safeLocation = escapeHtml(payload.pickupLocation ? `${payload.pickupLocation} ➔ ${payload.dropLocation || 'Destination'}` : (hallLocation || 'Campus Transport Bay'));
+  const rawMapUrl = (payload.googleMapUrl || '').trim();
+  const safeMapHref = rawMapUrl && /^https?:\/\//i.test(rawMapUrl)
+    ? escapeHtml(rawMapUrl)
+    : payload.dropLocation
+    ? escapeHtml(`https://www.google.com/maps/dir/?api=1&origin=${encodeURIComponent(payload.pickupLocation || 'Sri Sairam College of Engineering, Bengaluru')}&destination=${encodeURIComponent(payload.dropLocation)}&travelmode=driving`)
+    : '';
   const safeDate = escapeHtml(bookingDate + (endDate && endDate !== bookingDate ? ` to ${endDate}` : ''));
   const safeTimeSlot = escapeHtml(timeSlot);
   const safeStatus = escapeHtml(status);
@@ -699,6 +706,12 @@ export async function sendBookingNotificationEmail(payload: BookingEmailPayload)
             <td style="padding: 10px 0; color: #64748b; font-weight: 500;">Assigned Fleet Unit:</td>
             <td style="padding: 10px 0; font-weight: 600; color: #0f172a;">${safeVehicleName} ${payload.vehicleRegistrationNo ? `<span style="font-size: 12px; color: #1d4ed8; font-weight: 700;">[${escapeHtml(payload.vehicleRegistrationNo)}]</span>` : ''} <span style="font-size: 12px; color: #64748b; font-weight: 400;">(${safeLocation})</span></td>
           </tr>
+          ${safeMapHref ? `
+          <tr style="border-bottom: 1px solid #f1f5f9;">
+            <td style="padding: 10px 0; color: #64748b; font-weight: 500;">Route Google Map:</td>
+            <td style="padding: 10px 0;"><a href="${safeMapHref}" target="_blank" rel="noopener noreferrer" style="color: #1d4ed8; font-weight: 700; text-decoration: none;">📍 View Route / Pin in Google Maps &nearr;</a></td>
+          </tr>
+          ` : ''}
           ${safePreferredType && status === 'PENDING' ? `
           <tr style="border-bottom: 1px solid #f1f5f9;">
             <td style="padding: 10px 0; color: #64748b; font-weight: 500;">Preferred Category:</td>

@@ -20,11 +20,13 @@ import {
   RefreshCw,
   ShieldCheck,
   AlertTriangle,
+  ExternalLink,
 } from 'lucide-react';
 import { apiRequest } from '../services/api';
 import { useAuth } from '../contexts/AuthContext';
 import { Booking } from '../types';
 import { StatusBadge } from '../components/StatusBadge';
+import { buildTripGoogleMapsUrl } from '../utils/mapLink';
 
 type StepState = 'DONE' | 'WAITING' | 'UPCOMING' | 'REJECTED' | 'SKIPPED';
 
@@ -437,12 +439,25 @@ export const TrackStatusPage: React.FC = () => {
                             ({selectedBooking.startTime} - {selectedBooking.endTime})
                           </span>
                         </div>
-                        <div className="flex items-center gap-2 bg-white/80 dark:bg-slate-800/70 px-3 py-2 rounded-xl border border-slate-200/70 dark:border-slate-700/60">
-                          <MapPin className="w-4 h-4 text-rose-500 shrink-0" />
-                          <span className="truncate">
-                            {selectedBooking.pickupLocation || 'Campus Gate 1'} ➔{' '}
-                            <strong>{selectedBooking.dropLocation || 'Destination'}</strong>
-                          </span>
+                        <div className="flex items-center justify-between gap-2 bg-white/80 dark:bg-slate-800/70 px-3 py-2 rounded-xl border border-slate-200/70 dark:border-slate-700/60">
+                          <div className="flex items-center gap-2 min-w-0">
+                            <MapPin className="w-4 h-4 text-rose-500 shrink-0" />
+                            <span className="truncate">
+                              {selectedBooking.pickupLocation || 'Campus Gate 1'} ➔{' '}
+                              <strong>{selectedBooking.dropLocation || 'Destination'}</strong>
+                            </span>
+                          </div>
+                          {buildTripGoogleMapsUrl(selectedBooking.googleMapUrl, selectedBooking.pickupLocation, selectedBooking.dropLocation) && (
+                            <a
+                              href={buildTripGoogleMapsUrl(selectedBooking.googleMapUrl, selectedBooking.pickupLocation, selectedBooking.dropLocation)!}
+                              target="_blank"
+                              rel="noopener noreferrer"
+                              className="inline-flex items-center gap-1 text-[11px] font-bold text-blue-700 dark:text-amber-400 hover:underline shrink-0"
+                            >
+                              <span>Map</span>
+                              <ExternalLink className="w-3 h-3" />
+                            </a>
+                          )}
                         </div>
                         <div className="flex items-center gap-2 bg-white/80 dark:bg-slate-800/70 px-3 py-2 rounded-xl border border-slate-200/70 dark:border-slate-700/60">
                           <Users className="w-4 h-4 text-emerald-500 shrink-0" />

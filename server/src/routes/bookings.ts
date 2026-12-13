@@ -145,6 +145,7 @@ router.post('/', authenticate, apiMutationRateLimiter, async (req: AuthRequest, 
       tollPaymentRequired = false,
       pickupLocation,
       dropLocation,
+      googleMapUrl,
       estimatedKilometers = 0,
       attachmentUrl,
       additionalNotes,
@@ -162,6 +163,11 @@ router.post('/', authenticate, apiMutationRateLimiter, async (req: AuthRequest, 
     const resolvedStartTime = departureTime || startTime || '08:30';
     const resolvedEndTime = returnTime || endTime || '17:30';
     const resolvedPassengers = parseInt(String(passengerCount || participantCount || 1), 10);
+    const resolvedPickup = (pickupLocation || 'College Campus Gate 1').trim();
+    const resolvedDrop = dropLocation ? String(dropLocation).trim() : null;
+    const rawMapUrl = googleMapUrl ? String(googleMapUrl).trim() : '';
+    const resolvedGoogleMapUrl =
+      rawMapUrl && /^https?:\/\//i.test(rawMapUrl) ? rawMapUrl.slice(0, 500) : null;
     const resolvedContactNumber = (contactNumber || req.body.coordinatorPhone || req.body.phone || '').trim();
     const resolvedEmail = (email || user.email || '').trim();
 
@@ -324,8 +330,9 @@ router.post('/', authenticate, apiMutationRateLimiter, async (req: AuthRequest, 
           coordinatorName: coordinatorName || user.name,
           contactNumber: resolvedContactNumber,
           email: resolvedEmail,
-          pickupLocation: pickupLocation || 'College Campus Gate 1',
-          dropLocation: dropLocation || null,
+          pickupLocation: resolvedPickup,
+          dropLocation: resolvedDrop,
+          googleMapUrl: resolvedGoogleMapUrl,
           passengerCount: resolvedPassengers,
           participantCount: resolvedPassengers,
           guestCount: Number(guestCount) || 0,
@@ -409,6 +416,7 @@ router.post('/', authenticate, apiMutationRateLimiter, async (req: AuthRequest, 
       assignedDriverPhone: booking.assignedDriverPhone || undefined,
       pickupLocation: booking.pickupLocation || undefined,
       dropLocation: booking.dropLocation || undefined,
+      googleMapUrl: booking.googleMapUrl || undefined,
       departmentName: booking.department?.name,
       bookingDate: booking.bookingDate,
       endDate: booking.endDate,
@@ -847,6 +855,7 @@ router.patch('/:id/allocate', authenticate, requireRole('ADMIN', 'SUPER_ADMIN'),
       assignedDriverPhone: updated.assignedDriverPhone || undefined,
       pickupLocation: updated.pickupLocation || undefined,
       dropLocation: updated.dropLocation || undefined,
+      googleMapUrl: updated.googleMapUrl || undefined,
       departmentName: updated.department?.name,
       bookingDate: updated.bookingDate,
       endDate: updated.endDate,
@@ -1020,6 +1029,7 @@ router.patch('/:id/approve', authenticate, requireRole('PRINCIPAL'), apiMutation
       assignedDriverPhone: updated.assignedDriverPhone || undefined,
       pickupLocation: updated.pickupLocation || undefined,
       dropLocation: updated.dropLocation || undefined,
+      googleMapUrl: updated.googleMapUrl || undefined,
       departmentName: updated.department?.name,
       bookingDate: updated.bookingDate,
       endDate: updated.endDate,
