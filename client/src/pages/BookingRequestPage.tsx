@@ -39,6 +39,7 @@ export const BookingRequestPage: React.FC = () => {
     dropLocation: 'Destination / Drop Location',
     tripTitle: 'Trip Title / Purpose',
     tripPurpose: 'Purpose Category',
+    customPurpose: 'Custom Purpose Category',
     departmentId: 'Hosting Department',
     startDate: 'Trip Departure Date',
     endDate: 'Return Date',
@@ -105,6 +106,7 @@ export const BookingRequestPage: React.FC = () => {
   const [dropLocation, setDropLocation] = useState<string>(initialDrop);
   const [tripTitle, setTripTitle] = useState<string>(initialTitle);
   const [tripPurpose, setTripPurpose] = useState<string>('INDUSTRIAL_VISIT');
+  const [customPurpose, setCustomPurpose] = useState<string>('');
   const [departmentId, setDepartmentId] = useState<string>('');
   const [passengerCount, setPassengerCount] = useState<number>(initialPax ? (parseInt(initialPax, 10) || 15) : 15);
   const [estimatedKilometers, setEstimatedKilometers] = useState<number | ''>(initialKm ? (parseInt(initialKm, 10) || 60) : 60);
@@ -246,6 +248,9 @@ export const BookingRequestPage: React.FC = () => {
     if (!tripPurpose.trim()) {
       validationErrors.tripPurpose = 'Trip purpose category is required.';
     }
+    if (tripPurpose === 'OTHER' && !customPurpose.trim()) {
+      validationErrors.customPurpose = 'Please specify your custom trip purpose category.';
+    }
     if (!departmentId) {
       validationErrors.departmentId = 'Hosting department is required.';
     }
@@ -293,12 +298,13 @@ export const BookingRequestPage: React.FC = () => {
       setSubmitting(true);
       const hasFoodText = Boolean(foodRequired && foodDetails.trim());
       const hasStoreText = Boolean(storeRequired && storeDetails.trim());
+      const finalPurpose = tripPurpose === 'OTHER' ? customPurpose.trim() : tripPurpose;
       const payload = {
         preferredVehicleType: 'ANY',
         tripTitle: tripTitle.trim(),
         eventName: tripTitle.trim(),
-        tripPurpose,
-        purpose: tripPurpose,
+        tripPurpose: finalPurpose,
+        purpose: finalPurpose,
         pickupLocation: pickupLocation.trim(),
         dropLocation: dropLocation.trim(),
         departmentId: departmentId || null,
@@ -620,8 +626,12 @@ export const BookingRequestPage: React.FC = () => {
               <select
                 value={tripPurpose}
                 onChange={(e) => {
-                  setTripPurpose(e.target.value);
+                  const val = e.target.value;
+                  setTripPurpose(val);
                   clearFieldError('tripPurpose');
+                  if (val !== 'OTHER') {
+                    clearFieldError('customPurpose');
+                  }
                 }}
                 className={getInputClass('tripPurpose', 'px-4')}
               >
@@ -632,6 +642,7 @@ export const BookingRequestPage: React.FC = () => {
                 <option value="EXCURSION">Student Excursion / Campus Tour</option>
                 <option value="OFFICIAL_DUTY">University Official Examination Duty</option>
                 <option value="EMERGENCY">Emergency / Hospital Transfer</option>
+                <option value="OTHER">Other (Specify Category)</option>
               </select>
               {fieldErrors.tripPurpose && (
                 <p className="text-[11px] font-semibold text-rose-600 dark:text-rose-400 mt-1 flex items-center gap-1.5">
@@ -666,6 +677,30 @@ export const BookingRequestPage: React.FC = () => {
                 </p>
               )}
             </div>
+
+            {tripPurpose === 'OTHER' && (
+              <div id="field-customPurpose" className="sm:col-span-2 animate-fadeIn">
+                <label className="block text-xs font-bold text-slate-700 dark:text-slate-300 uppercase tracking-wider mb-1">
+                  Specify Other Purpose Category *
+                </label>
+                <input
+                  type="text"
+                  value={customPurpose}
+                  onChange={(e) => {
+                    setCustomPurpose(e.target.value);
+                    clearFieldError('customPurpose');
+                  }}
+                  placeholder="e.g. NSS Camp, Blood Donation Drive, Cultural Fest, Placement Drive"
+                  className={getInputClass('customPurpose', 'px-4')}
+                />
+                {fieldErrors.customPurpose && (
+                  <p className="text-[11px] font-semibold text-rose-600 dark:text-rose-400 mt-1 flex items-center gap-1.5">
+                    <AlertCircle className="w-3.5 h-3.5 shrink-0" />
+                    <span>{fieldErrors.customPurpose}</span>
+                  </p>
+                )}
+              </div>
+            )}
 
             {/* Date & Shift Times */}
             <div id="field-startDate">
