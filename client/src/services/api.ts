@@ -1,14 +1,17 @@
 const API_BASE = ((import.meta as any).env?.VITE_API_URL as string) || '/api';
 
 export function getAuthToken(): string | null {
-  return localStorage.getItem('token');
+  return sessionStorage.getItem('token');
 }
 
 export function setAuthToken(token: string) {
-  localStorage.setItem('token', token);
+  sessionStorage.setItem('token', token);
+  // Ensure any legacy shared token in localStorage never leaks across tabs
+  localStorage.removeItem('token');
 }
 
 export function clearAuthToken() {
+  sessionStorage.removeItem('token');
   localStorage.removeItem('token');
 }
 

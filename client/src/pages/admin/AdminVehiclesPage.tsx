@@ -1,5 +1,5 @@
 import React, { useState, useEffect, useRef } from 'react';
-import { apiRequest } from '../../services/api';
+import { apiRequest, getAuthToken } from '../../services/api';
 import { useAuth } from '../../contexts/AuthContext';
 import { useToast } from '../../contexts/ToastContext';
 import { Vehicle } from '../../types';
@@ -91,7 +91,7 @@ export const AdminVehiclesPage: React.FC = () => {
       const form = new FormData();
       form.append('file', file);
 
-      const token = localStorage.getItem('token');
+      const token = getAuthToken();
       const res = await fetch('/api/upload', {
         method: 'POST',
         headers: token ? { Authorization: `Bearer ${token}` } : {},
