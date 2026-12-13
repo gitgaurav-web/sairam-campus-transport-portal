@@ -977,3 +977,100 @@ export async function sendAccountOtpEmail(opts: {
     html,
   });
 }
+
+/**
+ * Sends a Principal Query / In-Person Meeting Request email to the booking applicant
+ * without rejecting the trip, so Principal can approve after clarification/meeting.
+ */
+export async function sendPrincipalClarificationEmail(opts: {
+  to: string[];
+  recipientName: string;
+  bookingId: string;
+  eventName: string;
+  bookingDate: string;
+  startTime: string;
+  endTime: string;
+  pickupLocation?: string;
+  dropLocation?: string;
+  messageText: string;
+  remark?: string;
+  principalName?: string;
+  portalTrackUrl?: string;
+}): Promise<{ delivered: boolean; channel: 'BREVO' | 'SMTP' | 'SIMULATED'; error?: string }> {
+  const recipients = Array.from(
+    new Set((opts.to || []).map((e) => String(e || '').trim().toLowerCase()).filter(Boolean))
+  );
+  if (!recipients.length) {
+    return { delivered: false, channel: 'SIMULATED', error: 'No applicant email address found.' };
+  }
+
+  const safeMsgHtml = escapeHtml(opts.messageText).replace(/\n/g, '<br />');
+  const cleanRemark = (opts.remark || '').trim();
+  const safeRemarkHtml = cleanRemark ? escapeHtml(cleanRemark).replace(/\n/g, '<br />') : '';
+  const routeText = `${opts.pickupLocation || 'Campus Gate 1'} -> ${opts.dropLocation || 'Destination'}`;
+  const clientUrlBase = (
+    process.env.CLIENT_URL ||
+    process.env.APP_URL ||
+    'https://sairam-campus-transport-portal.onrender.com'
+  )
+    .trim()
+    .replace(/\/+$/, '');
+  const trackUrl =
+    opts.portalTrackUrl || `${clientUrlBase}/track-status?booking=${encodeURIComponent(opts.bookingId)}`;
+
+  const html = `
+    <div style="font-family: 'Segoe UI', Arial, sans-serif; max-width: 620px; margin: 0 auto; border: 1px solid #cbd5e1; border-radius: 14px; overflow: hidden; background: #ffffff; color: #0f172a;">
+      ${buildCollegeEmailHeaderHtml({
+        title: 'Principal Clarification / Meeting Request',
+        subtitle: 'Central Transport Desk • Action Required Before Approval',
+        gradientCss: 'background: linear-gradient(135deg, #0f2b5c, #1d4ed8);',
+      })}
+      <div style="padding: 24px; space-y: 16px;">
+        <p style="margin: 0 0 14px; font-size: 13.5px; color: #334155;">
+          Dear <strong>${escapeHtml(opts.recipientName || 'Applicant')}</strong>,
+        </p>
+        <p style="margin: 0 0 16px; font-size: 13px; color: #475569; line-height: 1.5;">
+          <strong>${escapeHtml(opts.principalName || 'The Principal')}</strong> has reviewed your vehicle requisition <strong>${escapeHtml(opts.bookingId)}</strong> and sent the following message before granting final approval:
+        </p>
+        <div style="background: #eff6ff; border: 1.5px solid #93c5fd; border-radius: 10px; padding: 16px; font-size: 13.5px; line-height: 1.6; color: #0f172a; margin-bottom: 14px;">
+          ${safeMsgHtml}
+        </div>
+        ${safeRemarkHtml ? `
+        <div style="background: #fffbeb; border: 1px solid #fde68a; border-radius: 10px; padding: 12px 14px; font-size: 12.5px; color: #78350f; margin-bottom: 14px;">
+          <strong>Optional Remark:</strong> ${safeRemarkHtml}
+        </div>` : ''}
+        <table style="width: 100%; border-collapse: collapse; font-size: 12.5px; margin-bottom: 18px; background: #f8fafc; border-radius: 8px;">
+          <tr>
+            <td style="padding: 8px 12px; color: #64748b; width: 130px;">Booking ID:</td>
+            <td style="padding: 8px 12px; font-weight: 700; font-family: monospace; color: #1d4ed8;">${escapeHtml(opts.bookingId)}</td>
+          </tr>
+          <tr>
+            <td style="padding: 8px 12px; color: #64748b;">Trip / Purpose:</td>
+            <td style="padding: 8px 12px; font-weight: 600;">${escapeHtml(opts.eventName)}</td>
+          </tr>
+          <tr>
+            <td style="padding: 8px 12px; color: #64748b;">Date &amp; Time:</td>
+            <td style="padding: 8px 12px;">${escapeHtml(opts.bookingDate)} (${escapeHtml(opts.startTime)} - ${escapeHtml(opts.endTime)})</td>
+          </tr>
+          <tr>
+            <td style="padding: 8px 12px; color: #64748b;">Route:</td>
+            <td style="padding: 8px 12px;">${escapeHtml(routeText)}</td>
+          </tr>
+        </table>
+        <p style="margin: 0 0 16px; font-size: 12px; color: #475569;">
+          Your requisition remains active in <strong>Pending Principal Review</strong>. Once you meet / clarify with the Principal, your request can be approved directly without re-booking.
+        </p>
+        <a href="${escapeHtml(trackUrl)}" style="display: inline-block; background: #0f2b5c; color: #ffffff; text-decoration: none; padding: 10px 18px; border-radius: 8px; font-weight: 700; font-size: 12.5px;">
+          View Live Booking Status ➔
+        </a>
+      </div>
+    </div>
+  `;
+
+  return deliverOutboundEmail({
+    to: recipients.join(', '),
+    subject: `[Principal Meeting / Clarification Needed] ${opts.eventName} (${opts.bookingId})`,
+    text: `Dear ${opts.recipientName},\n\nRegarding Booking ${opts.bookingId} (${opts.eventName} on ${opts.bookingDate}):\n${opts.messageText}${cleanRemark ? `\nRemark: ${cleanRemark}` : ''}\n\nYour booking remains Pending Principal Review until you meet/clarify with the Principal.\nTrack: ${trackUrl}`,
+    html,
+  });
+}

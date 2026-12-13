@@ -52,7 +52,10 @@ export const AdminPendingPage: React.FC = () => {
   const [selectedBooking, setSelectedBooking] = useState<Booking | null>(null);
   const [approvalModal, setApprovalModal] = useState(false);
   const [principalApprovalModal, setPrincipalApprovalModal] = useState(false);
+  const [principalQueryModal, setPrincipalQueryModal] = useState(false);
   const [rejectionModal, setRejectionModal] = useState(false);
+  const [queryMessage, setQueryMessage] = useState('');
+  const [queryRemark, setQueryRemark] = useState('');
 
   // Allocation & Approval Modal States
   const [availabilityMap, setAvailabilityMap] = useState<Record<string, Record<string, AvailabilityDayInfo>>>({});
@@ -257,6 +260,41 @@ export const AdminPendingPage: React.FC = () => {
       loadPending();
     } catch (err: any) {
       setModalError(err.message || 'Rejection failed.');
+    } finally {
+      setActionLoading(false);
+    }
+  };
+
+  const handleSendPrincipalQuery = async () => {
+    if (!selectedBooking) return;
+    try {
+      setActionLoading(true);
+      setModalError(null);
+      const targetId = selectedBooking.bookingId;
+      const targetEmail = selectedBooking.email;
+      const res = await apiRequest<{ message?: string }>(`/bookings/${selectedBooking.id}/principal-query`, {
+        method: 'POST',
+        body: JSON.stringify({
+          message: queryMessage.trim() || undefined,
+          remark: queryRemark.trim() || undefined,
+        }),
+      });
+      setDispatchBanner({
+        bookingId: targetId,
+        heading: `📩 Clarification / Meeting Email Sent (${targetId})`,
+        message:
+          res.message ||
+          `Email sent to ${targetEmail}. Once the applicant meets you, you can approve or reject right here.`,
+        driverWaUrl: null,
+        foodWaUrl: null,
+      });
+      setPrincipalQueryModal(false);
+      setSelectedBooking(null);
+      setQueryMessage('');
+      setQueryRemark('');
+      loadPending();
+    } catch (err: any) {
+      setModalError(err.message || 'Could not send email to applicant.');
     } finally {
       setActionLoading(false);
     }
@@ -498,8 +536,14 @@ export const AdminPendingPage: React.FC = () => {
                 </div>
 
                 {/* Compact Optional Requisition Tags (Food, Store, Sanction Letter) */}
-                {(b.foodRequired && b.foodDetails) || (b.storeRequired && b.storeDetails) || b.attachmentUrl ? (
+                {(b.foodRequired && b.foodDetails) || (b.storeRequired && b.storeDetails) || b.attachmentUrl || b.adminNotes ? (
                   <div className="space-y-1.5 text-[11px]">
+                    {b.adminNotes && (
+                      <div className="flex items-start gap-2 px-3 py-1.5 rounded-lg bg-sky-50/80 dark:bg-sky-950/40 border border-sky-200 dark:border-sky-800/70 text-sky-900 dark:text-sky-200">
+                        <Mail className="w-3.5 h-3.5 text-sky-600 dark:text-sky-400 shrink-0 mt-0.5" />
+                        <span className="line-clamp-2">{b.adminNotes}</span>
+                      </div>
+                    )}
                     {b.foodRequired && b.foodDetails && (
                       <div className="flex items-start gap-2 px-3 py-1.5 rounded-lg bg-amber-50/70 dark:bg-amber-950/30 border border-amber-200/80 dark:border-amber-800/60 text-amber-900 dark:text-amber-200">
                         <Utensils className="w-3.5 h-3.5 text-amber-600 dark:text-amber-400 shrink-0 mt-0.5" />
@@ -557,15 +601,16 @@ export const AdminPendingPage: React.FC = () => {
 
                   if (isPrincipal) {
                     return (
-                      <>
+                      <div className="w-full flex flex-wrap items-center justify-end gap-2">
                         <button
                           type="button"
                           onClick={() => {
                             setSelectedBooking(b);
+                            setModalError(null);
                             setAdminNotes(b.adminNotes || '');
                             setRejectionModal(true);
                           }}
-                          className="px-4 py-2 rounded-xl border border-rose-200 dark:border-rose-900/60 bg-rose-50 dark:bg-rose-950/30 hover:bg-rose-100 text-rose-600 font-semibold text-xs transition cursor-pointer"
+                          className="px-3.5 py-2 rounded-xl border border-rose-200 dark:border-rose-900/60 bg-rose-50 dark:bg-rose-950/30 hover:bg-rose-100 text-rose-600 dark:text-rose-300 font-semibold text-xs transition cursor-pointer"
                         >
                           Reject
                         </button>
@@ -574,15 +619,34 @@ export const AdminPendingPage: React.FC = () => {
                           disabled={actionLoading}
                           onClick={() => {
                             setSelectedBooking(b);
+                            setModalError(null);
+                            setQueryMessage(
+                              'Please meet me in my office regarding this vehicle requisition before final approval.'
+                            );
+                            setQueryRemark('');
+                            setPrincipalQueryModal(true);
+                          }}
+                          className="px-3.5 py-2 rounded-xl border border-blue-200 dark:border-blue-800 bg-blue-50 dark:bg-blue-950/40 hover:bg-blue-100 dark:hover:bg-blue-900/50 text-blue-700 dark:text-blue-300 font-bold text-xs transition flex items-center gap-1.5 cursor-pointer"
+                          title="Have a doubt or want the applicant to meet you before approving? Send them an email while keeping this booking ready to approve."
+                        >
+                          <Mail className="w-3.5 h-3.5" />
+                          <span>Meet / Email Applicant</span>
+                        </button>
+                        <button
+                          type="button"
+                          disabled={actionLoading}
+                          onClick={() => {
+                            setSelectedBooking(b);
+                            setModalError(null);
                             setAdminNotes(b.adminNotes || '');
                             setPrincipalApprovalModal(true);
                           }}
-                          className="px-5 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 disabled:opacity-50 text-white font-bold text-xs shadow-xs transition flex items-center gap-1.5 cursor-pointer"
+                          className="px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 disabled:opacity-50 text-white font-bold text-xs shadow-xs transition flex items-center gap-1.5 cursor-pointer"
                         >
                           <CheckCircle2 className="w-3.5 h-3.5" />
                           <span>Approve &amp; Dispatch PDFs</span>
                         </button>
-                      </>
+                      </div>
                     );
                   }
 
@@ -1096,7 +1160,113 @@ export const AdminPendingPage: React.FC = () => {
       )}
 
       {/* ================================================================= */}
-      {/* REJECT MODAL (SENDBACK ONLY TO REQUESTER WITH REASON) */}
+      {/* PRINCIPAL MEET / CLARIFICATION EMAIL MODAL (BOOKING STAYS PENDING) */}
+      {/* ================================================================= */}
+      {principalQueryModal && selectedBooking && (
+        <div
+          onClick={(e) => { if (e.target === e.currentTarget) setPrincipalQueryModal(false); }}
+          className="fixed inset-0 z-[120] flex items-start sm:items-center justify-center p-4 bg-slate-950/70 backdrop-blur-sm overflow-y-auto"
+        >
+          <div className="bg-white dark:bg-slate-900 rounded-3xl border border-slate-200 dark:border-slate-800 shadow-2xl p-6 max-w-lg w-full space-y-4 my-auto max-h-[90vh] overflow-y-auto">
+            <div className="flex items-start justify-between pb-3 border-b border-slate-200 dark:border-slate-800">
+              <div>
+                <span className="font-mono text-xs font-bold text-blue-600 dark:text-amber-400">
+                  {selectedBooking.bookingId}
+                </span>
+                <h3 className="text-lg font-extrabold text-slate-900 dark:text-white mt-0.5">
+                  Ask Doubt / Call Applicant to Meet
+                </h3>
+                <p className="text-xs text-slate-500 dark:text-slate-400">
+                  Email goes directly to <strong>{selectedBooking.coordinatorName || selectedBooking.requestedBy}</strong> ({selectedBooking.email}). Booking stays <strong>Pending Principal Approval</strong> so you can approve after meeting.
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={() => setPrincipalQueryModal(false)}
+                className="p-1.5 rounded-full text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 cursor-pointer"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+
+            {modalError && (
+              <div className="p-3 rounded-xl bg-rose-50 dark:bg-rose-950/40 border border-rose-200 dark:border-rose-800 text-xs text-rose-700 dark:text-rose-300 font-semibold">
+                {modalError}
+              </div>
+            )}
+
+            <div className="space-y-1.5">
+              <span className="text-[10px] font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400 block">
+                Quick Templates (Click to Fill):
+              </span>
+              <div className="flex flex-wrap gap-1.5">
+                {[
+                  'Please meet me in my office regarding this vehicle requisition before final approval.',
+                  'Please clarify the passenger count and destination schedule for this trip.',
+                  'Please bring the HOD signed approval letter and meet me before departure approval.',
+                ].map((preset) => (
+                  <button
+                    key={preset}
+                    type="button"
+                    onClick={() => setQueryMessage(preset)}
+                    className="text-[11px] px-2.5 py-1 rounded-lg border border-blue-200 dark:border-blue-800 bg-blue-50/70 dark:bg-blue-950/40 text-blue-800 dark:text-blue-200 hover:bg-blue-100 dark:hover:bg-blue-900/50 transition text-left cursor-pointer"
+                  >
+                    {preset}
+                  </button>
+                ))}
+              </div>
+            </div>
+
+            <div>
+              <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">
+                Message to Applicant (Sent via Email)
+              </label>
+              <textarea
+                rows={3}
+                value={queryMessage}
+                onChange={(e) => setQueryMessage(e.target.value)}
+                placeholder="Write what you want to ask or tell the applicant..."
+                className="w-full px-3 py-2 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-xs text-slate-900 dark:text-white"
+              />
+            </div>
+
+            <div>
+              <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">
+                Additional Remark (Optional)
+              </label>
+              <textarea
+                rows={2}
+                value={queryRemark}
+                onChange={(e) => setQueryRemark(e.target.value)}
+                placeholder="Optional note or meeting time/room (you can leave this blank)..."
+                className="w-full px-3 py-2 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-xs text-slate-900 dark:text-white"
+              />
+            </div>
+
+            <div className="flex justify-end gap-2 pt-2 border-t border-slate-100 dark:border-slate-800">
+              <button
+                type="button"
+                onClick={() => setPrincipalQueryModal(false)}
+                className="px-4 py-2.5 rounded-xl border border-slate-200 dark:border-slate-700 text-xs font-medium cursor-pointer"
+              >
+                Cancel
+              </button>
+              <button
+                type="button"
+                disabled={actionLoading}
+                onClick={handleSendPrincipalQuery}
+                className="px-5 py-2.5 rounded-xl bg-blue-600 hover:bg-blue-700 disabled:opacity-50 text-white text-xs font-bold flex items-center gap-1.5 cursor-pointer shadow-sm"
+              >
+                <Mail className="w-4 h-4" />
+                <span>{actionLoading ? 'Sending Email...' : 'Send Email to Applicant'}</span>
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* ================================================================= */}
+      {/* REJECT MODAL (SENDBACK ONLY TO REQUESTER WITH OPTIONAL REMARK) */}
       {/* ================================================================= */}
       {rejectionModal && selectedBooking && (
         <div
@@ -1108,20 +1278,25 @@ export const AdminPendingPage: React.FC = () => {
               Reject Booking {selectedBooking.bookingId}
             </h3>
             <p className="text-xs text-slate-500">
-              Provide a clear reason for declining this request. Only the requester ({selectedBooking.email}) will receive the rejection reason email.
+              Optionally add a remark/reason for declining this request. Only the requester ({selectedBooking.email}) will receive the rejection notification email.
             </p>
+
+            {modalError && (
+              <div className="p-3 rounded-xl bg-rose-50 dark:bg-rose-950/40 border border-rose-200 dark:border-rose-800 text-xs text-rose-700 dark:text-rose-300 font-semibold">
+                {modalError}
+              </div>
+            )}
 
             <div>
               <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">
-                Reason for Rejection *
+                Remark / Rejection Reason (Optional)
               </label>
               <textarea
                 rows={3}
-                required
-                placeholder="e.g. No buses available on selected date due to VTU exam duty..."
+                placeholder="Optional: e.g. No buses available on selected date due to VTU exam duty..."
                 value={rejectionReason}
                 onChange={(e) => setRejectionReason(e.target.value)}
-                className="w-full px-3 py-2 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-xs"
+                className="w-full px-3 py-2 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-xs text-slate-900 dark:text-white"
               />
             </div>
 
@@ -1135,7 +1310,7 @@ export const AdminPendingPage: React.FC = () => {
               </button>
               <button
                 type="button"
-                disabled={actionLoading || !rejectionReason.trim()}
+                disabled={actionLoading}
                 onClick={handleReject}
                 className="px-4 py-2 rounded-xl bg-rose-600 hover:bg-rose-700 disabled:opacity-50 text-white text-xs font-semibold cursor-pointer"
               >

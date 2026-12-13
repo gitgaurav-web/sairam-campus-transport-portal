@@ -5,7 +5,7 @@ import { prisma } from '../prisma';
 import { authenticate, requireRole, AuthRequest } from '../middleware/auth';
 import { logActivity, createNotification } from '../utils/helpers';
 import { isValidStrictIsoDate, getLocalIsoDate, getLocalTime, isValidStrictTime } from '../utils/dateValidation';
-import { sendBookingNotificationEmail } from '../utils/emailService';
+import { sendBookingNotificationEmail, sendPrincipalClarificationEmail } from '../utils/emailService';
 import { sendDriverTripAssignmentSmsWhatsApp, sendFoodManagerSmsNotification } from '../utils/smsWhatsAppService';
 import { runDueApprovalReminders } from '../utils/reminderService';
 import { apiMutationRateLimiter } from '../middleware/rateLimiter';
@@ -1321,7 +1321,95 @@ router.post(
   }
 );
 
-// PATCH /api/bookings/:id/reject - STAGE 2: Principal Rejects Booking With Reason
+// POST /api/bookings/:id/principal-query - Principal asks doubt / requests meeting via Email without rejecting
+router.post('/:id/principal-query', authenticate, requireRole('PRINCIPAL'), apiMutationRateLimiter, async (req: AuthRequest, res: Response): Promise<void> => {
+  try {
+    const id = req.params.id as string;
+    const rawMsg = String(req.body?.message || '').trim();
+    const rawRemark = String(req.body?.remark || '').trim();
+
+    const existing = await prisma.booking.findUnique({
+      where: { id },
+      include: { vehicle: true, department: true, user: { select: { id: true, name: true, email: true } } },
+    });
+    if (!existing) {
+      res.status(404).json({ error: 'Booking not found.' });
+      return;
+    }
+
+    if (existing.status !== 'PENDING_PRINCIPAL' && existing.status !== 'PENDING') {
+      res.status(400).json({
+        error: 'Clarification or meeting emails can only be sent while the requisition is pending review.',
+      });
+      return;
+    }
+
+    const finalMessage =
+      rawMsg ||
+      'Please meet the Principal in person regarding your vehicle requisition before final approval.';
+
+    const mailRes = await sendPrincipalClarificationEmail({
+      to: [existing.email, existing.user?.email || ''],
+      recipientName: existing.coordinatorName || existing.requestedBy || existing.user?.name || 'Applicant',
+      bookingId: existing.bookingId,
+      eventName: existing.eventName,
+      bookingDate: existing.bookingDate,
+      startTime: existing.startTime,
+      endTime: existing.endTime,
+      pickupLocation: existing.pickupLocation || undefined,
+      dropLocation: existing.dropLocation || undefined,
+      messageText: finalMessage,
+      remark: rawRemark || undefined,
+      principalName: req.user?.name || 'Principal',
+    });
+
+    if (!mailRes.delivered) {
+      res.status(503).json({
+        error: mailRes.error || 'Could not deliver clarification email to applicant.',
+      });
+      return;
+    }
+
+    const noteLine = `[Principal Meet/Query]: ${finalMessage}${rawRemark ? ` (Remark: ${rawRemark})` : ''}`;
+    const updated = await prisma.booking.update({
+      where: { id },
+      data: { adminNotes: noteLine },
+      include: {
+        vehicle: true,
+        department: true,
+        user: { select: { id: true, name: true, email: true, phone: true } },
+      },
+    });
+
+    await logActivity(
+      req.user!.id,
+      'PRINCIPAL_QUERY_APPLICANT',
+      'BOOKING',
+      id,
+      `Principal sent meeting/clarification email for ${existing.bookingId} (${mailRes.channel}): ${finalMessage}`
+    );
+
+    await createNotification(
+      existing.userId,
+      `Principal Requested Meeting / Clarification (${existing.bookingId})`,
+      `${finalMessage}${rawRemark ? ` • Remark: ${rawRemark}` : ''}`,
+      'WARNING'
+    );
+
+    res.json({
+      ...updated,
+      hall: updated.vehicle,
+      hallId: updated.vehicleId,
+      specialRequirements: JSON.parse(updated.specialRequirements || '[]'),
+      message: `Email sent to ${existing.email}. Booking stays in your queue so you can approve after meeting.`,
+    });
+  } catch (error) {
+    console.error('Principal query email error:', error);
+    res.status(500).json({ error: 'Failed to send meeting/clarification email to applicant.' });
+  }
+});
+
+// PATCH /api/bookings/:id/reject - STAGE 2: Principal Rejects Booking With Optional Reason/Remark
 router.patch('/:id/reject', authenticate, requireRole('PRINCIPAL'), apiMutationRateLimiter, async (req: AuthRequest, res: Response): Promise<void> => {
   try {
     const id = req.params.id as string;
