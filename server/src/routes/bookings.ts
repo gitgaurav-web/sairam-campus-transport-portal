@@ -11,6 +11,7 @@ import { runDueApprovalReminders } from '../utils/reminderService';
 import { apiMutationRateLimiter } from '../middleware/rateLimiter';
 import { checkDriverConflict } from '../utils/driverConflict';
 import { validateAllowedEmail } from '../utils/emailDomainPolicy';
+import { generateBookingPdfBuffer } from '../utils/pdfGenerator';
 
 const router = Router();
 
@@ -584,6 +585,10 @@ router.get('/track/:bookingId', authenticate, async (req: AuthRequest, res: Resp
       return;
     }
 
+    const pdfDownloadCount = await prisma.activityLog.count({
+      where: { action: 'DOWNLOAD_GATE_PASS_PDF', entityId: booking.id },
+    });
+
     res.json({
       ...booking,
       hall: booking.vehicle,
@@ -595,6 +600,7 @@ router.get('/track/:bookingId', authenticate, async (req: AuthRequest, res: Resp
       returnTime: booking.endTime,
       coordinatorPhone: booking.contactNumber,
       specialRequirements: JSON.parse(booking.specialRequirements || '[]'),
+      pdfDownloadCount,
     });
   } catch (error) {
     res.status(500).json({ error: 'Failed to fetch booking status.' });
@@ -650,16 +656,114 @@ router.get('/', authenticate, requireRole('ADMIN', 'SUPER_ADMIN', 'PRINCIPAL', '
       orderBy: { createdAt: 'desc' },
     });
 
+    const bookingIds = bookings.map((b) => b.id);
+    const downloadRows = bookingIds.length
+      ? await prisma.activityLog.groupBy({
+          by: ['entityId'],
+          where: { action: 'DOWNLOAD_GATE_PASS_PDF', entityId: { in: bookingIds } },
+          _count: { _all: true },
+        })
+      : [];
+    const downloadCounts: Record<string, number> = {};
+    for (const row of downloadRows) {
+      if (row.entityId) downloadCounts[row.entityId] = row._count._all;
+    }
+
     const mapped = bookings.map((b) => ({
       ...b,
       hall: b.vehicle,
       hallId: b.vehicleId,
       specialRequirements: JSON.parse(b.specialRequirements || '[]'),
+      pdfDownloadCount: downloadCounts[b.id] || 0,
     }));
 
     res.json(mapped);
   } catch (error) {
     res.status(500).json({ error: 'Failed to retrieve bookings.' });
+  }
+});
+
+// GET /api/bookings/:id/pdf - Generate & download exact official Email Gate Pass / Requisition PDF
+router.get('/:id/pdf', authenticate, async (req: AuthRequest, res: Response): Promise<void> => {
+  try {
+    const id = req.params.id as string;
+    const booking = await prisma.booking.findUnique({
+      where: { id },
+      include: {
+        vehicle: true,
+        department: true,
+        user: { select: { id: true, name: true, email: true, phone: true } },
+      },
+    });
+
+    if (!booking) {
+      res.status(404).json({ error: 'Booking not found.' });
+      return;
+    }
+
+    const isPrivileged = ['ADMIN', 'SUPER_ADMIN', 'PRINCIPAL', 'EXECUTIVE'].includes(req.user!.role);
+    if (!isPrivileged && booking.userId !== req.user!.id) {
+      res.status(403).json({ error: 'Unauthorized to download PDF for this booking.' });
+      return;
+    }
+
+    const pdfBuffer = await generateBookingPdfBuffer({
+      bookingId: booking.bookingId,
+      eventName: booking.eventName,
+      tripTitle: booking.eventName,
+      hallName: booking.vehicle?.name || 'Pending Fleet Allocation',
+      vehicleName: booking.vehicle?.name || 'Pending Fleet Allocation',
+      vehicleRegistrationNo: booking.vehicle?.registrationNo || undefined,
+      pickupLocation: booking.pickupLocation || undefined,
+      dropLocation: booking.dropLocation || undefined,
+      assignedDriverName: booking.assignedDriverName || booking.vehicle?.driverName || undefined,
+      assignedDriverPhone: booking.assignedDriverPhone || booking.vehicle?.driverPhone || undefined,
+      estimatedKilometers: booking.estimatedKilometers || undefined,
+      departmentName: booking.department?.name || 'Institutional',
+      bookingDate: booking.bookingDate,
+      endDate: booking.endDate,
+      startTime: booking.startTime,
+      endTime: booking.endTime,
+      bookingType: booking.bookingType,
+      status: booking.status,
+      coordinatorName: booking.coordinatorName || booking.requestedBy,
+      contactNumber: booking.contactNumber,
+      email: booking.email,
+      passengerCount: booking.passengerCount,
+      participantCount: booking.passengerCount,
+      guestCount: booking.guestCount || 0,
+      mementoCount: booking.mementoCount || 0,
+      purpose: booking.purpose,
+      description: booking.description || undefined,
+      specialRequirements: booking.specialRequirements || '[]',
+      foodRequired: booking.foodRequired,
+      foodDetails: booking.foodDetails,
+      storeRequired: booking.storeRequired,
+      storeDetails: booking.storeDetails,
+      adminNotes: booking.adminNotes || undefined,
+      rejectionReason: booking.rejectionReason || undefined,
+    });
+
+    await logActivity(
+      req.user!.id,
+      'DOWNLOAD_GATE_PASS_PDF',
+      'BOOKING',
+      booking.id,
+      `Downloaded Official PDF for ${booking.bookingId} (${booking.status})`
+    );
+
+    const prefix =
+      booking.status === 'APPROVED'
+        ? 'Gate_Pass'
+        : booking.status === 'REJECTED'
+        ? 'Rejected_Requisition'
+        : 'Trip_Requisition';
+    res.setHeader('Content-Type', 'application/pdf');
+    res.setHeader('Content-Disposition', `attachment; filename="${prefix}_${booking.bookingId}.pdf"`);
+    res.send(pdfBuffer);
+  } catch (error) {
+    console.error('Official PDF generation error:', error);
+    res.status(500).json({ error: 'Failed to generate official PDF document.' });
   }
 });
 

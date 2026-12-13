@@ -21,12 +21,17 @@ import {
   ShieldCheck,
   AlertTriangle,
   ExternalLink,
+  Download,
+  BarChart3,
+  ListChecks,
 } from 'lucide-react';
 import { apiRequest } from '../services/api';
 import { useAuth } from '../contexts/AuthContext';
 import { Booking } from '../types';
 import { StatusBadge } from '../components/StatusBadge';
 import { buildTripGoogleMapsUrl } from '../utils/mapLink';
+import { downloadOfficialBookingPdf } from '../utils/bookingPdfDownload';
+import { useToast } from '../contexts/ToastContext';
 
 type StepState = 'DONE' | 'WAITING' | 'UPCOMING' | 'REJECTED' | 'SKIPPED';
 
@@ -130,9 +135,17 @@ const stepBadge = (state: StepState, customLabel?: string) => {
 };
 
 export const TrackStatusPage: React.FC = () => {
-  const { isAdmin, isPrincipal } = useAuth();
+  const { isAdmin, isPrincipal, isExecutive } = useAuth();
+  const canViewAllTrips = isAdmin || isPrincipal || isExecutive;
+  const { toast } = useToast();
   const [searchParams, setSearchParams] = useSearchParams();
   const initialQueryId = searchParams.get('booking') || searchParams.get('id') || '';
+  const initialTabParam = searchParams.get('tab') === 'data' ? 'DATA' : 'TRACKER';
+
+  const [activeTab, setActiveTab] = useState<'TRACKER' | 'DATA'>(initialTabParam);
+  const [dataFilter, setDataFilter] = useState<'ALL' | 'PENDING' | 'UPCOMING' | 'PREVIOUS' | 'APPROVED' | 'REJECTED'>('ALL');
+  const [dataSearch, setDataSearch] = useState('');
+  const [downloadingPdfId, setDownloadingPdfId] = useState<string | null>(null);
 
   const [bookings, setBookings] = useState<Booking[]>([]);
   const [selectedBooking, setSelectedBooking] = useState<Booking | null>(null);
@@ -143,13 +156,54 @@ export const TrackStatusPage: React.FC = () => {
 
   useEffect(() => {
     loadBookings();
-  }, [isAdmin, isPrincipal]);
+  }, [canViewAllTrips]);
+
+  useEffect(() => {
+    if (searchParams.get('tab') === 'data' && canViewAllTrips) {
+      setActiveTab('DATA');
+    }
+  }, [searchParams, canViewAllTrips]);
+
+  const handleDownloadPdf = async (b: Booking) => {
+    try {
+      setDownloadingPdfId(b.id);
+      await downloadOfficialBookingPdf(b);
+      setBookings((prev) =>
+        prev.map((item) =>
+          item.id === b.id
+            ? { ...item, pdfDownloadCount: (item.pdfDownloadCount || 0) + 1 }
+            : item
+        )
+      );
+      setSelectedBooking((prev) =>
+        prev && prev.id === b.id
+          ? { ...prev, pdfDownloadCount: (prev.pdfDownloadCount || 0) + 1 }
+          : prev
+      );
+      toast.success(`Official PDF downloaded for ${b.bookingId}`);
+    } catch (err: any) {
+      toast.error(err.message || 'Failed to download PDF.');
+    } finally {
+      setDownloadingPdfId(null);
+    }
+  };
+
+  const switchTab = (tab: 'TRACKER' | 'DATA') => {
+    setActiveTab(tab);
+    const next = new URLSearchParams(searchParams);
+    if (tab === 'DATA') {
+      next.set('tab', 'data');
+    } else {
+      next.delete('tab');
+    }
+    setSearchParams(next, { replace: true });
+  };
 
   const loadBookings = async () => {
     try {
       setLoadingList(true);
       setErrorMsg(null);
-      const endpoint = isAdmin || isPrincipal ? '/bookings' : '/bookings/my-bookings';
+      const endpoint = canViewAllTrips ? '/bookings' : '/bookings/my-bookings';
       const data = await apiRequest<Booking[]>(endpoint);
       const list = Array.isArray(data) ? data : [];
       setBookings(list);
@@ -334,8 +388,447 @@ export const TrackStatusPage: React.FC = () => {
         </div>
       )}
 
+      {/* Principal / COO / Admin Oversight Tab Switcher */}
+      {canViewAllTrips && !loadingList && (
+        <div className="flex flex-wrap items-center justify-between gap-3 p-1.5 rounded-2xl bg-slate-100 dark:bg-slate-900 border border-slate-200 dark:border-slate-800">
+          <div className="flex flex-wrap items-center gap-1.5">
+            <button
+              type="button"
+              onClick={() => switchTab('TRACKER')}
+              className={`inline-flex items-center gap-2 px-4 py-2 rounded-xl text-xs font-bold transition cursor-pointer ${
+                activeTab === 'TRACKER'
+                  ? 'bg-white dark:bg-slate-800 text-blue-900 dark:text-amber-400 shadow-xs border border-slate-200 dark:border-slate-700'
+                  : 'text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white'
+              }`}
+            >
+              <ListChecks className="w-4 h-4" />
+              <span>Live Application Tracker</span>
+            </button>
+            <button
+              type="button"
+              onClick={() => switchTab('DATA')}
+              className={`inline-flex items-center gap-2 px-4 py-2 rounded-xl text-xs font-bold transition cursor-pointer ${
+                activeTab === 'DATA'
+                  ? 'bg-blue-900 dark:bg-amber-500 text-white dark:text-slate-950 shadow-xs'
+                  : 'text-slate-700 dark:text-slate-200 hover:bg-white/70 dark:hover:bg-slate-800/70'
+              }`}
+            >
+              <BarChart3 className="w-4 h-4" />
+              <span>
+                {isPrincipal ? 'Principal' : isExecutive ? 'COO / CEO' : 'Admin'} Data &amp; PDF Oversight
+              </span>
+              <span
+                className={`px-2 py-0.5 rounded-full text-[10px] font-extrabold ${
+                  activeTab === 'DATA'
+                    ? 'bg-white/20 text-white dark:bg-slate-950/20 dark:text-slate-950'
+                    : 'bg-blue-100 dark:bg-slate-800 text-blue-800 dark:text-amber-300'
+                }`}
+              >
+                {bookings.length}
+              </span>
+            </button>
+          </div>
+          <span className="text-[11px] font-medium text-slate-500 dark:text-slate-400 px-3 hidden sm:inline">
+            Going / Previous Pax • Pending • Approvals &amp; Rejections • Mail PDF Downloads
+          </span>
+        </div>
+      )}
+
       {loadingList ? (
-        <div className="p-12 text-center text-slate-500 text-sm">Loading your submitted bookings...</div>
+        <div className="p-12 text-center text-slate-500 text-sm">Loading submitted bookings...</div>
+      ) : canViewAllTrips && activeTab === 'DATA' ? (
+        (() => {
+          const todayIso = new Date(Date.now() - new Date().getTimezoneOffset() * 60000).toISOString().slice(0, 10);
+          const isPastTrip = (b: Booking) => (b.endDate || b.bookingDate) < todayIso;
+
+          const pendingTm = bookings.filter((b) => b.status === 'PENDING');
+          const pendingPrincipal = bookings.filter((b) => b.status === 'PENDING_PRINCIPAL');
+          const pendingAll = bookings.filter((b) => b.status === 'PENDING' || b.status === 'PENDING_PRINCIPAL');
+          const approvedAll = bookings.filter((b) => b.status === 'APPROVED');
+          const rejectedAll = bookings.filter((b) => b.status === 'REJECTED');
+          const upcomingGoing = approvedAll.filter((b) => !isPastTrip(b));
+          const previousCompleted = approvedAll.filter((b) => isPastTrip(b));
+          const previousAll = bookings.filter((b) => isPastTrip(b));
+
+          const sumPax = (arr: Booking[]) => arr.reduce((acc, item) => acc + (Number(item.passengerCount) || 0), 0);
+          const goingPax = sumPax(upcomingGoing);
+          const completedPax = sumPax(previousCompleted);
+          const pendingPax = sumPax(pendingAll);
+          const totalDownloads = bookings.reduce((acc, item) => acc + (item.pdfDownloadCount || 0), 0);
+
+          // Route headcount summary ("From -> To: Going vs Went vs Pending")
+          const routeSummaryMap = new Map<
+            string,
+            {
+              pickup: string;
+              drop: string;
+              mapHref: string | null;
+              goingPax: number;
+              goingTrips: number;
+              wentPax: number;
+              wentTrips: number;
+              pendingPax: number;
+              pendingTrips: number;
+            }
+          >();
+          for (const b of bookings) {
+            const pickup = (b.pickupLocation || 'Campus Gate 1').trim();
+            const drop = (b.dropLocation || 'Destination').trim();
+            const key = `${pickup.toLowerCase()}__${drop.toLowerCase()}`;
+            if (!routeSummaryMap.has(key)) {
+              routeSummaryMap.set(key, {
+                pickup,
+                drop,
+                mapHref: buildTripGoogleMapsUrl(b.googleMapUrl, pickup, drop),
+                goingPax: 0,
+                goingTrips: 0,
+                wentPax: 0,
+                wentTrips: 0,
+                pendingPax: 0,
+                pendingTrips: 0,
+              });
+            }
+            const entry = routeSummaryMap.get(key)!;
+            if (!entry.mapHref && b.googleMapUrl) {
+              entry.mapHref = buildTripGoogleMapsUrl(b.googleMapUrl, pickup, drop);
+            }
+            const pax = Number(b.passengerCount) || 0;
+            if (b.status === 'APPROVED') {
+              if (isPastTrip(b)) {
+                entry.wentPax += pax;
+                entry.wentTrips += 1;
+              } else {
+                entry.goingPax += pax;
+                entry.goingTrips += 1;
+              }
+            } else if (b.status === 'PENDING' || b.status === 'PENDING_PRINCIPAL') {
+              entry.pendingPax += pax;
+              entry.pendingTrips += 1;
+            }
+          }
+          const routeSummaries = Array.from(routeSummaryMap.values()).slice(0, 8);
+
+          const filteredRows = bookings.filter((b) => {
+            if (dataFilter === 'PENDING' && b.status !== 'PENDING' && b.status !== 'PENDING_PRINCIPAL') return false;
+            if (dataFilter === 'UPCOMING' && !(b.status === 'APPROVED' && !isPastTrip(b))) return false;
+            if (dataFilter === 'PREVIOUS' && !isPastTrip(b)) return false;
+            if (dataFilter === 'APPROVED' && b.status !== 'APPROVED') return false;
+            if (dataFilter === 'REJECTED' && b.status !== 'REJECTED') return false;
+
+            const q = dataSearch.trim().toLowerCase();
+            if (!q) return true;
+            return (
+              b.bookingId.toLowerCase().includes(q) ||
+              (b.eventName || '').toLowerCase().includes(q) ||
+              (b.coordinatorName || b.requestedBy || '').toLowerCase().includes(q) ||
+              (b.pickupLocation || '').toLowerCase().includes(q) ||
+              (b.dropLocation || '').toLowerCase().includes(q) ||
+              (b.rejectionReason || '').toLowerCase().includes(q) ||
+              (b.vehicle?.name || '').toLowerCase().includes(q)
+            );
+          });
+
+          return (
+            <div className="space-y-6 animate-fadeIn">
+              {/* 4 KPI Summary Cards */}
+              <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4">
+                <div className="p-5 rounded-2xl bg-white dark:bg-slate-900 border border-emerald-200 dark:border-emerald-800/60 shadow-xs space-y-1.5">
+                  <span className="text-[11px] font-bold uppercase tracking-wider text-emerald-700 dark:text-emerald-400">
+                    Going / Upcoming Trips
+                  </span>
+                  <div className="flex items-baseline justify-between">
+                    <span className="text-2xl font-black text-slate-900 dark:text-white">{goingPax} Pax</span>
+                    <span className="text-xs font-bold text-emerald-700 dark:text-emerald-300 bg-emerald-50 dark:bg-emerald-950/60 px-2.5 py-0.5 rounded-full">
+                      {upcomingGoing.length} Approved
+                    </span>
+                  </div>
+                  <p className="text-[11px] text-slate-500 dark:text-slate-400">
+                    Passengers scheduled to depart today or later
+                  </p>
+                </div>
+
+                <div className="p-5 rounded-2xl bg-white dark:bg-slate-900 border border-blue-200 dark:border-blue-800/60 shadow-xs space-y-1.5">
+                  <span className="text-[11px] font-bold uppercase tracking-wider text-blue-700 dark:text-blue-400">
+                    Previous / Completed Data
+                  </span>
+                  <div className="flex items-baseline justify-between">
+                    <span className="text-2xl font-black text-slate-900 dark:text-white">{completedPax} Pax</span>
+                    <span className="text-xs font-bold text-blue-700 dark:text-blue-300 bg-blue-50 dark:bg-blue-950/60 px-2.5 py-0.5 rounded-full">
+                      {previousCompleted.length} Completed ({previousAll.length} Past)
+                    </span>
+                  </div>
+                  <p className="text-[11px] text-slate-500 dark:text-slate-400">
+                    Total passengers traveled in previous trips
+                  </p>
+                </div>
+
+                <div className="p-5 rounded-2xl bg-white dark:bg-slate-900 border border-amber-200 dark:border-amber-800/60 shadow-xs space-y-1.5">
+                  <span className="text-[11px] font-bold uppercase tracking-wider text-amber-700 dark:text-amber-400">
+                    Pending Queue Data
+                  </span>
+                  <div className="flex items-baseline justify-between">
+                    <span className="text-2xl font-black text-slate-900 dark:text-white">{pendingAll.length} Trips</span>
+                    <span className="text-xs font-bold text-amber-700 dark:text-amber-300 bg-amber-50 dark:bg-amber-950/60 px-2.5 py-0.5 rounded-full">
+                      {pendingPax} Pax
+                    </span>
+                  </div>
+                  <p className="text-[11px] text-slate-500 dark:text-slate-400">
+                    Transport Mgr: <strong>{pendingTm.length}</strong> • Awaiting Principal: <strong>{pendingPrincipal.length}</strong>
+                  </p>
+                </div>
+
+                <div className="p-5 rounded-2xl bg-white dark:bg-slate-900 border border-indigo-200 dark:border-indigo-800/60 shadow-xs space-y-1.5">
+                  <span className="text-[11px] font-bold uppercase tracking-wider text-indigo-700 dark:text-indigo-400">
+                    Decisions &amp; Mail PDFs
+                  </span>
+                  <div className="flex items-baseline justify-between gap-2">
+                    <span className="text-2xl font-black text-slate-900 dark:text-white">{totalDownloads} PDFs</span>
+                    <div className="flex items-center gap-1.5 text-[11px] font-bold">
+                      <span className="px-2 py-0.5 rounded-full bg-emerald-50 dark:bg-emerald-950/60 text-emerald-700 dark:text-emerald-300">
+                        {approvedAll.length} Approved
+                      </span>
+                      <span className="px-2 py-0.5 rounded-full bg-rose-50 dark:bg-rose-950/60 text-rose-700 dark:text-rose-300">
+                        {rejectedAll.length} Rejected
+                      </span>
+                    </div>
+                  </div>
+                  <p className="text-[11px] text-slate-500 dark:text-slate-400">
+                    Official Gate Pass &amp; Rejection PDF downloads tracked
+                  </p>
+                </div>
+              </div>
+
+              {/* Route Headcount Matrix ("Where -> Where: How Many Going & Went") */}
+              {routeSummaries.length > 0 && (
+                <div className="p-5 rounded-3xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 shadow-xs space-y-3">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <h2 className="text-xs font-extrabold uppercase tracking-wider text-slate-700 dark:text-slate-200 flex items-center gap-2">
+                      <MapPin className="w-4 h-4 text-rose-500" />
+                      <span>Route-Wise Passenger Movement (Going vs Previous Completed)</span>
+                    </h2>
+                    <span className="text-[11px] text-slate-500 dark:text-slate-400">
+                      Pickup ➔ Destination Breakdown
+                    </span>
+                  </div>
+
+                  <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-4 gap-3">
+                    {routeSummaries.map((rt, idx) => (
+                      <div
+                        key={idx}
+                        className="p-3.5 rounded-2xl border border-slate-200 dark:border-slate-800 bg-slate-50/70 dark:bg-slate-800/40 space-y-2"
+                      >
+                        <div className="flex items-start justify-between gap-2">
+                          <div className="text-xs font-bold text-slate-900 dark:text-white leading-snug min-w-0">
+                            <span className="text-slate-500 dark:text-slate-400 font-semibold block truncate">
+                              From: {rt.pickup}
+                            </span>
+                            <span className="truncate block">To: {rt.drop}</span>
+                          </div>
+                          {rt.mapHref && (
+                            <a
+                              href={rt.mapHref}
+                              target="_blank"
+                              rel="noopener noreferrer"
+                              className="text-[10px] font-bold text-blue-700 dark:text-amber-400 hover:underline shrink-0 inline-flex items-center gap-0.5"
+                            >
+                              <span>Map</span>
+                              <ExternalLink className="w-2.5 h-2.5" />
+                            </a>
+                          )}
+                        </div>
+                        <div className="flex flex-wrap gap-1.5 text-[10px] font-bold">
+                          <span className="px-2 py-0.5 rounded-full bg-emerald-100 dark:bg-emerald-950/70 text-emerald-800 dark:text-emerald-300">
+                            Going: {rt.goingPax} Pax ({rt.goingTrips})
+                          </span>
+                          <span className="px-2 py-0.5 rounded-full bg-blue-100 dark:bg-blue-950/70 text-blue-800 dark:text-blue-300">
+                            Went: {rt.wentPax} Pax ({rt.wentTrips})
+                          </span>
+                          {rt.pendingTrips > 0 && (
+                            <span className="px-2 py-0.5 rounded-full bg-amber-100 dark:bg-amber-950/70 text-amber-800 dark:text-amber-300">
+                              Pending: {rt.pendingPax} Pax ({rt.pendingTrips})
+                            </span>
+                          )}
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                </div>
+              )}
+
+              {/* Filter Pills, Search & Official PDF Records Table */}
+              <div className="rounded-3xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 shadow-xs overflow-hidden">
+                <div className="p-4 sm:p-5 border-b border-slate-200 dark:border-slate-800 flex flex-col lg:flex-row lg:items-center justify-between gap-3">
+                  <div className="flex flex-wrap gap-1.5">
+                    {(
+                      [
+                        { id: 'ALL', label: `All (${bookings.length})` },
+                        { id: 'PENDING', label: `Pending (${pendingAll.length})` },
+                        { id: 'UPCOMING', label: `Going / Upcoming (${upcomingGoing.length})` },
+                        { id: 'PREVIOUS', label: `Previous Data (${previousAll.length})` },
+                        { id: 'APPROVED', label: `Approved (${approvedAll.length})` },
+                        { id: 'REJECTED', label: `Rejected (${rejectedAll.length})` },
+                      ] as const
+                    ).map((f) => (
+                      <button
+                        key={f.id}
+                        type="button"
+                        onClick={() => setDataFilter(f.id)}
+                        className={`px-3 py-1.5 rounded-xl text-xs font-bold transition cursor-pointer ${
+                          dataFilter === f.id
+                            ? 'bg-blue-900 dark:bg-amber-500 text-white dark:text-slate-950 shadow-2xs'
+                            : 'bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300 hover:bg-slate-200 dark:hover:bg-slate-700'
+                        }`}
+                      >
+                        {f.label}
+                      </button>
+                    ))}
+                  </div>
+
+                  <div className="relative w-full lg:w-72">
+                    <Search className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
+                    <input
+                      type="text"
+                      value={dataSearch}
+                      onChange={(e) => setDataSearch(e.target.value)}
+                      placeholder="Filter ID, route, name, or reason..."
+                      className="w-full pl-9 pr-3 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-xs text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-blue-500/30"
+                    />
+                  </div>
+                </div>
+
+                {filteredRows.length === 0 ? (
+                  <div className="p-10 text-center text-xs text-slate-500 dark:text-slate-400">
+                    No applications match the current filter.
+                  </div>
+                ) : (
+                  <div className="overflow-x-auto">
+                    <table className="w-full text-left border-collapse">
+                      <thead>
+                        <tr className="border-b border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-800/60 text-[10px] font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400">
+                          <th className="py-3 px-4">Application &amp; Route</th>
+                          <th className="py-3 px-4">Schedule &amp; Headcount</th>
+                          <th className="py-3 px-4">Status, Remarks &amp; Rejection Reason</th>
+                          <th className="py-3 px-4 text-right">Official Mail PDF</th>
+                        </tr>
+                      </thead>
+                      <tbody className="divide-y divide-slate-100 dark:divide-slate-800/80 text-xs">
+                        {filteredRows.map((b) => {
+                          const mapHref = buildTripGoogleMapsUrl(b.googleMapUrl, b.pickupLocation, b.dropLocation);
+                          const past = isPastTrip(b);
+                          const dlCount = b.pdfDownloadCount || 0;
+                          return (
+                            <tr key={b.id} className="hover:bg-slate-50/80 dark:hover:bg-slate-800/30 transition">
+                              <td className="py-3.5 px-4 align-top space-y-1 max-w-xs">
+                                <div className="flex items-center gap-2 flex-wrap">
+                                  <span className="font-mono text-[11px] font-black text-blue-700 dark:text-amber-400">
+                                    {b.bookingId}
+                                  </span>
+                                  <span
+                                    className={`text-[10px] font-bold px-2 py-0.5 rounded-full ${
+                                      past
+                                        ? 'bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300'
+                                        : 'bg-emerald-50 dark:bg-emerald-950/60 text-emerald-700 dark:text-emerald-300'
+                                    }`}
+                                  >
+                                    {past ? 'Previous' : 'Upcoming'}
+                                  </span>
+                                </div>
+                                <div className="font-bold text-slate-900 dark:text-white leading-snug">
+                                  {b.tripTitle || b.eventName}
+                                </div>
+                                <div className="text-[11px] text-slate-500 dark:text-slate-400 flex items-center gap-1.5 flex-wrap">
+                                  <span>
+                                    {b.pickupLocation || 'Campus Gate 1'} ➔ <strong>{b.dropLocation || 'Destination'}</strong>
+                                  </span>
+                                  {mapHref && (
+                                    <a
+                                      href={mapHref}
+                                      target="_blank"
+                                      rel="noopener noreferrer"
+                                      className="inline-flex items-center gap-0.5 text-[10px] font-bold text-blue-700 dark:text-amber-400 hover:underline"
+                                    >
+                                      <span>Map</span>
+                                      <ExternalLink className="w-2.5 h-2.5" />
+                                    </a>
+                                  )}
+                                </div>
+                                <div className="text-[11px] text-slate-500 dark:text-slate-400">
+                                  Coordinator: <strong>{b.coordinatorName || b.requestedBy}</strong>
+                                </div>
+                              </td>
+
+                              <td className="py-3.5 px-4 align-top space-y-1 whitespace-nowrap">
+                                <div className="font-bold text-slate-900 dark:text-white">
+                                  {b.bookingDate}
+                                  {b.endDate && b.endDate !== b.bookingDate ? ` to ${b.endDate}` : ''}
+                                </div>
+                                <div className="text-[11px] text-slate-500 dark:text-slate-400">
+                                  {b.startTime} – {b.endTime}
+                                </div>
+                                <div className="inline-flex items-center gap-1 px-2 py-0.5 rounded-lg bg-slate-100 dark:bg-slate-800 text-slate-800 dark:text-slate-200 font-bold text-[11px]">
+                                  <Users className="w-3 h-3 text-emerald-500" />
+                                  <span>{b.passengerCount || 1} Passengers</span>
+                                </div>
+                              </td>
+
+                              <td className="py-3.5 px-4 align-top space-y-1.5 max-w-sm">
+                                <StatusBadge status={b.status} size="sm" />
+                                {b.vehicle && (
+                                  <div className="text-[11px] text-slate-600 dark:text-slate-300">
+                                    🚌 <strong>{b.vehicle.name}</strong> ({b.vehicle.registrationNo})
+                                    {b.assignedDriverName ? ` • ${b.assignedDriverName}` : ''}
+                                  </div>
+                                )}
+                                {b.status === 'REJECTED' && (
+                                  <div className="p-2 rounded-xl bg-rose-50 dark:bg-rose-950/50 border border-rose-200 dark:border-rose-800/70 text-[11px] text-rose-800 dark:text-rose-200 font-semibold">
+                                    Rejection Reason: {b.rejectionReason || 'No reason recorded'}
+                                  </div>
+                                )}
+                                {b.adminNotes && (
+                                  <div className="text-[11px] text-slate-500 dark:text-slate-400">
+                                    <strong>Remarks:</strong> {b.adminNotes}
+                                  </div>
+                                )}
+                              </td>
+
+                              <td className="py-3.5 px-4 align-top text-right space-y-1.5 whitespace-nowrap">
+                                <div className="flex items-center justify-end gap-2">
+                                  <button
+                                    type="button"
+                                    onClick={() => handleDownloadPdf(b)}
+                                    disabled={downloadingPdfId === b.id}
+                                    className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-blue-900 hover:bg-blue-800 dark:bg-amber-500 dark:hover:bg-amber-400 dark:text-slate-950 disabled:opacity-50 text-white text-[11px] font-bold shadow-xs transition cursor-pointer"
+                                    title="Download the exact official Gate Pass / Decision PDF sent via email"
+                                  >
+                                    <Download className="w-3.5 h-3.5" />
+                                    <span>{downloadingPdfId === b.id ? 'Generating...' : 'Download PDF'}</span>
+                                  </button>
+                                  <button
+                                    type="button"
+                                    onClick={() => {
+                                      handleSelectFromList(b);
+                                      setActiveTab('TRACKER');
+                                    }}
+                                    className="px-2.5 py-1.5 rounded-xl border border-slate-200 dark:border-slate-700 text-[11px] font-semibold text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800 cursor-pointer"
+                                  >
+                                    Track
+                                  </button>
+                                </div>
+                                <div className="text-[10px] font-semibold text-slate-500 dark:text-slate-400">
+                                  Downloaded: <strong>{dlCount}</strong> {dlCount === 1 ? 'time' : 'times'}
+                                </div>
+                              </td>
+                            </tr>
+                          );
+                        })}
+                      </tbody>
+                    </table>
+                  </div>
+                )}
+              </div>
+            </div>
+          );
+        })()
       ) : bookings.length === 0 && !selectedBooking ? (
         <div className="p-12 rounded-3xl border border-dashed border-slate-300 dark:border-slate-800 bg-white dark:bg-slate-900 text-center space-y-3">
           <Bus className="w-10 h-10 text-slate-400 mx-auto" />
@@ -359,7 +852,7 @@ export const TrackStatusPage: React.FC = () => {
           <div className="lg:col-span-4 space-y-3">
             <div className="flex items-center justify-between px-1">
               <h2 className="text-xs font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400">
-                {isAdmin || isPrincipal ? `All Applications (${bookings.length})` : `My Bookings (${bookings.length})`}
+                {canViewAllTrips ? `All Applications (${bookings.length})` : `My Bookings (${bookings.length})`}
               </h2>
               <span className="text-[11px] text-slate-400">Click any trip to track</span>
             </div>
@@ -723,13 +1216,28 @@ export const TrackStatusPage: React.FC = () => {
 
                       {/* Quick Action Footer */}
                       <div className="pt-4 border-t border-slate-100 dark:border-slate-800 flex flex-wrap items-center justify-between gap-3">
-                        <Link
-                          to="/user/bookings"
-                          className="inline-flex items-center gap-1.5 text-xs font-bold text-blue-600 dark:text-blue-400 hover:underline"
-                        >
-                          <span>Open My Vehicle Requisitions &amp; PDF Download</span>
-                          <ArrowRight className="w-3.5 h-3.5" />
-                        </Link>
+                        <div className="flex flex-wrap items-center gap-3">
+                          <button
+                            type="button"
+                            onClick={() => handleDownloadPdf(selectedBooking)}
+                            disabled={downloadingPdfId === selectedBooking.id}
+                            className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 disabled:opacity-50 text-white font-bold text-xs shadow-xs transition cursor-pointer"
+                          >
+                            <Download className="w-3.5 h-3.5" />
+                            <span>
+                              {downloadingPdfId === selectedBooking.id
+                                ? 'Generating Official PDF...'
+                                : `Download Mail PDF (${selectedBooking.pdfDownloadCount || 0})`}
+                            </span>
+                          </button>
+                          <Link
+                            to="/user/bookings"
+                            className="inline-flex items-center gap-1.5 text-xs font-bold text-blue-600 dark:text-blue-400 hover:underline"
+                          >
+                            <span>Open My Vehicle Requisitions</span>
+                            <ArrowRight className="w-3.5 h-3.5" />
+                          </Link>
+                        </div>
                         {(isAdmin || isPrincipal) && (
                           <Link
                             to={`/admin/pending?booking=${encodeURIComponent(selectedBooking.bookingId)}`}

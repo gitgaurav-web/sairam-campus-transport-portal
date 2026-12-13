@@ -25,11 +25,13 @@ export const AdminSidebar: React.FC = () => {
 
   const principalLinks: Array<{ label: string; path: string; icon: any; exact?: boolean }> = [
     { label: 'Principal Approval Queue', path: '/admin/pending', icon: Clock },
+    { label: 'Data & PDF Oversight', path: '/track-status?tab=data', icon: BarChart3 },
     { label: 'All Trip Approvals Log', path: '/admin/bookings', icon: Layers },
   ];
 
   const executiveLinks: Array<{ label: string; path: string; icon: any; exact?: boolean }> = [
     { label: 'Executive Dashboard', path: '/admin', icon: LayoutDashboard, exact: true },
+    { label: 'Data & PDF Oversight', path: '/track-status?tab=data', icon: BarChart3 },
     { label: 'Trip Ledger & PDF Passes', path: '/admin/bookings', icon: Layers },
     { label: 'Fleet Schedule Calendar', path: '/admin/calendar', icon: Calendar },
     { label: 'Campus Fleet (View Only)', path: '/admin/vehicles', icon: Car },

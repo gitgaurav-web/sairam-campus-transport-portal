@@ -157,6 +157,7 @@ export interface Booking {
   rejectedAt?: string | null;
   odometerStart?: number;
   odometerEnd?: number;
+  pdfDownloadCount?: number;
   createdAt: string;
   user?: { name: string; email: string; phone?: string };
 }
