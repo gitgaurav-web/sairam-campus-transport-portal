@@ -54,6 +54,10 @@ export const LoginPage: React.FC = () => {
     const cleanTarget = (targetEmail ?? loginOtpEmail).trim().toLowerCase();
     setLoginOtpErr(null);
     setLoginOtpMsg(null);
+    if (!cleanTarget) {
+      setLoginOtpErr('Please enter your registered email address.');
+      return;
+    }
     try {
       setLoginOtpBusy(true);
       const res = await apiRequest<{ message: string; simulatedOtpPreview?: string }>('/auth/login-otp/send', {
@@ -115,6 +119,10 @@ export const LoginPage: React.FC = () => {
     const cleanTarget = (targetEmail ?? forgotEmail).trim().toLowerCase();
     setForgotErr(null);
     setForgotMsg(null);
+    if (!cleanTarget) {
+      setForgotErr('Please enter your registered email address.');
+      return;
+    }
     try {
       setForgotBusy(true);
       const res = await apiRequest<{ message: string; simulatedOtpPreview?: string }>('/auth/forgot-password/send-otp', {
@@ -664,8 +672,9 @@ export const LoginPage: React.FC = () => {
             </div>
 
             {forgotErr && (
-              <div className="p-2.5 rounded-xl bg-rose-50 dark:bg-rose-950/60 border border-rose-200 dark:border-rose-800/70 text-xs text-rose-700 dark:text-rose-200">
-                {forgotErr}
+              <div className="p-3 rounded-xl bg-rose-50 dark:bg-rose-950/60 border border-rose-200 dark:border-rose-800/70 text-xs font-medium text-rose-700 dark:text-rose-200 flex items-start gap-2">
+                <AlertCircle className="w-4 h-4 shrink-0 mt-0.5 text-rose-600 dark:text-rose-400" />
+                <span>{forgotErr}</span>
               </div>
             )}
             {forgotMsg && (
@@ -683,7 +692,10 @@ export const LoginPage: React.FC = () => {
                   type="email"
                   required
                   value={forgotEmail}
-                  onChange={(e) => setForgotEmail(e.target.value)}
+                  onChange={(e) => {
+                    setForgotEmail(e.target.value);
+                    if (forgotErr) setForgotErr(null);
+                  }}
                   placeholder="your.name@sairamce.edu.in"
                   className="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-[#131E32] text-xs text-slate-900 dark:text-white"
                 />
@@ -692,7 +704,7 @@ export const LoginPage: React.FC = () => {
                   disabled={forgotBusy}
                   className="w-full py-2.5 rounded-xl bg-blue-900 hover:bg-blue-800 dark:bg-amber-500 dark:hover:bg-amber-400 dark:text-slate-950 text-white disabled:opacity-50 text-xs font-bold cursor-pointer"
                 >
-                  {forgotBusy ? 'Sending OTP...' : 'Send Recovery OTP'}
+                  {forgotBusy ? 'Checking Email...' : 'Send Recovery OTP'}
                 </button>
               </form>
             ) : (
@@ -773,8 +785,9 @@ export const LoginPage: React.FC = () => {
             </div>
 
             {loginOtpErr && (
-              <div className="p-2.5 rounded-xl bg-rose-50 dark:bg-rose-950/60 border border-rose-200 dark:border-rose-800/70 text-xs text-rose-700 dark:text-rose-200">
-                {loginOtpErr}
+              <div className="p-3 rounded-xl bg-rose-50 dark:bg-rose-950/60 border border-rose-200 dark:border-rose-800/70 text-xs font-medium text-rose-700 dark:text-rose-200 flex items-start gap-2">
+                <AlertCircle className="w-4 h-4 shrink-0 mt-0.5 text-rose-600 dark:text-rose-400" />
+                <span>{loginOtpErr}</span>
               </div>
             )}
             {loginOtpMsg && (
@@ -792,7 +805,10 @@ export const LoginPage: React.FC = () => {
                   type="email"
                   required
                   value={loginOtpEmail}
-                  onChange={(e) => setLoginOtpEmail(e.target.value)}
+                  onChange={(e) => {
+                    setLoginOtpEmail(e.target.value);
+                    if (loginOtpErr) setLoginOtpErr(null);
+                  }}
                   placeholder="your.name@sairamce.edu.in"
                   className="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-[#131E32] text-xs text-slate-900 dark:text-white"
                 />
@@ -801,7 +817,7 @@ export const LoginPage: React.FC = () => {
                   disabled={loginOtpBusy}
                   className="w-full py-2.5 rounded-xl bg-blue-900 hover:bg-blue-800 dark:bg-amber-500 dark:hover:bg-amber-400 dark:text-slate-950 text-white disabled:opacity-50 text-xs font-bold cursor-pointer"
                 >
-                  {loginOtpBusy ? 'Sending OTP...' : 'Send Login OTP'}
+                  {loginOtpBusy ? 'Checking Email...' : 'Send Login OTP'}
                 </button>
               </form>
             ) : (

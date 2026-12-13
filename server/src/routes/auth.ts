@@ -526,6 +526,23 @@ router.post('/change-password', authenticate, apiMutationRateLimiter, async (req
   }
 });
 
+const findActiveAccountForOtp = async (normalizedEmail: string, res: Response) => {
+  const user = await prisma.user.findUnique({ where: { email: normalizedEmail } });
+  if (!user) {
+    res.status(404).json({
+      error: 'This email is not registered on the portal. Please check your email or register a new account.',
+    });
+    return null;
+  }
+  if (user.status !== 'ACTIVE') {
+    res.status(403).json({
+      error: 'Your account is inactive or pending approval. Please contact the Transport Admin.',
+    });
+    return null;
+  }
+  return user;
+};
+
 // POST /api/auth/forgot-password/send-otp - Send free 6-digit Email OTP for password recovery
 router.post('/forgot-password/send-otp', otpRequestRateLimiter, async (req: Request, res: Response): Promise<void> => {
   try {
@@ -537,11 +554,8 @@ router.post('/forgot-password/send-otp', otpRequestRateLimiter, async (req: Requ
       return;
     }
 
-    const user = await prisma.user.findUnique({ where: { email: domainCheck.normalizedEmail } });
-    if (!user || user.status !== 'ACTIVE') {
-      res.json({ message: 'If an active campus account matches this email, a 6-digit verification OTP has been sent.' });
-      return;
-    }
+    const user = await findActiveAccountForOtp(domainCheck.normalizedEmail, res);
+    if (!user) return;
 
     const otpCode = String(crypto.randomInt(100000, 999999));
     const otpHash = await bcrypt.hash(otpCode, 8);
@@ -803,11 +817,8 @@ router.post('/login-otp/send', otpRequestRateLimiter, async (req: Request, res: 
       return;
     }
 
-    const user = await prisma.user.findUnique({ where: { email: domainCheck.normalizedEmail } });
-    if (!user || user.status !== 'ACTIVE') {
-      res.status(404).json({ error: 'No active portal account found for this email address.' });
-      return;
-    }
+    const user = await findActiveAccountForOtp(domainCheck.normalizedEmail, res);
+    if (!user) return;
 
     const otpCode = String(crypto.randomInt(100000, 999999));
     const otpHash = await bcrypt.hash(otpCode, 8);
