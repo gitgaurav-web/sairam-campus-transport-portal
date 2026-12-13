@@ -1072,13 +1072,18 @@ router.patch('/:id/approve', authenticate, requireRole('PRINCIPAL'), apiMutation
         throw new Error(`${prefix} ${driverCheck.reason}`);
       }
 
+      const fallbackExistingNotes =
+        existing.adminNotes && !existing.adminNotes.trim().startsWith('[Principal Meet/Query]:')
+          ? existing.adminNotes
+          : null;
+
       return await tx.booking.update({
         where: { id },
         data: {
           status: 'APPROVED',
           approvedById: req.user!.id,
           approvedAt: new Date(),
-          adminNotes: adminNotes !== undefined && String(adminNotes).trim() ? String(adminNotes).trim() : existing.adminNotes,
+          adminNotes: adminNotes !== undefined && String(adminNotes).trim() ? String(adminNotes).trim() : fallbackExistingNotes,
         },
         include: { vehicle: true, department: true, user: true },
       });
@@ -1428,6 +1433,11 @@ router.patch('/:id/reject', authenticate, requireRole('PRINCIPAL'), apiMutationR
 
     const finalRejectionReason = (rejectionReason || '').trim() || 'Request could not be approved by Principal.';
 
+    const fallbackExistingNotes =
+      existing.adminNotes && !existing.adminNotes.trim().startsWith('[Principal Meet/Query]:')
+        ? existing.adminNotes
+        : null;
+
     const updated = await prisma.booking.update({
       where: { id },
       data: {
@@ -1435,7 +1445,7 @@ router.patch('/:id/reject', authenticate, requireRole('PRINCIPAL'), apiMutationR
         rejectionReason: finalRejectionReason,
         approvedById: req.user!.id,
         approvedAt: new Date(),
-        adminNotes: adminNotes || existing.adminNotes,
+        adminNotes: adminNotes && String(adminNotes).trim() ? String(adminNotes).trim() : fallbackExistingNotes,
       },
       include: { vehicle: true, department: true, user: true },
     });

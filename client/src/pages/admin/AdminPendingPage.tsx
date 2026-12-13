@@ -596,7 +596,11 @@ export const AdminPendingPage: React.FC = () => {
                           onClick={() => {
                             setSelectedBooking(b);
                             setModalError(null);
-                            setAdminNotes(b.adminNotes || '');
+                            setAdminNotes(
+                              b.adminNotes && !b.adminNotes.trim().startsWith('[Principal Meet/Query]:')
+                                ? b.adminNotes
+                                : ''
+                            );
                             setRejectionModal(true);
                           }}
                           className="px-3.5 py-2 rounded-xl border border-rose-200 dark:border-rose-900/60 bg-rose-50 dark:bg-rose-950/30 hover:bg-rose-100 text-rose-600 dark:text-rose-300 font-semibold text-xs transition cursor-pointer"
@@ -627,7 +631,11 @@ export const AdminPendingPage: React.FC = () => {
                           onClick={() => {
                             setSelectedBooking(b);
                             setModalError(null);
-                            setAdminNotes(b.adminNotes || '');
+                            setAdminNotes(
+                              b.adminNotes && !b.adminNotes.trim().startsWith('[Principal Meet/Query]:')
+                                ? b.adminNotes
+                                : ''
+                            );
                             setPrincipalApprovalModal(true);
                           }}
                           className="px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 disabled:opacity-50 text-white font-bold text-xs shadow-xs transition flex items-center gap-1.5 cursor-pointer"

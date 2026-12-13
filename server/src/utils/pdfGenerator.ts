@@ -687,10 +687,16 @@ export async function generateBookingPdfBuffer(data: BookingPdfData): Promise<Bu
       }
 
       // ==========================================
-      // 10. OFFICIAL ADMIN NOTICE / INSTRUCTION (IF PRESENT, FULL TEXT)
+      // 10. OFFICIAL ADMIN NOTICE / INSTRUCTION (IF PRESENT, EXCLUDE PRE-APPROVAL MEET/QUERY NOTES)
       // ==========================================
-      if (data.adminNotes && data.adminNotes.trim()) {
-        const fullNotes = data.adminNotes.trim();
+      const cleanedAdminNotes = (data.adminNotes || '')
+        .split('\n')
+        .filter((line) => !line.trim().startsWith('[Principal Meet/Query]:'))
+        .join('\n')
+        .trim();
+
+      if (cleanedAdminNotes) {
+        const fullNotes = cleanedAdminNotes;
         const notesBoxW = contentWidth - 36;
         doc.font('Helvetica').fontSize(7.2);
         const notesTextH = doc.heightOfString(fullNotes, { width: notesBoxW, lineGap: 1.2 });
