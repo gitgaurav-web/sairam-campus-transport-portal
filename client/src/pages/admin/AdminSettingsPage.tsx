@@ -18,6 +18,7 @@ import {
   Mail,
   Eye,
   Sparkles,
+  Utensils,
 } from 'lucide-react';
 import {
   useSettings,
@@ -27,6 +28,9 @@ import {
   parseEmailGuidelines,
   DEFAULT_TM_REMINDER_24H_TEMPLATE,
   DEFAULT_PRINCIPAL_REMINDER_12H_TEMPLATE,
+  DEFAULT_FOOD_MENU_CATALOG,
+  parseFoodMenuCatalog,
+  FoodMenuCatalog,
 } from '../../contexts/SettingsContext';
 import { useAuth } from '../../contexts/AuthContext';
 import { useToast } from '../../contexts/ToastContext';
@@ -44,6 +48,15 @@ export const AdminSettingsPage: React.FC = () => {
   const [newEquipmentInput, setNewEquipmentInput] = useState('');
   const [runningReminders, setRunningReminders] = useState(false);
   const [reminderRunResult, setReminderRunResult] = useState<string | null>(null);
+
+  // Editable Food Menu Catalog State (Transport Manager, Admin, & COO)
+  const [foodMenu, setFoodMenu] = useState<FoodMenuCatalog>(DEFAULT_FOOD_MENU_CATALOG);
+  const [foodInputs, setFoodInputs] = useState<{ morning: string; lunch: string; dinner: string }>({
+    morning: '',
+    lunch: '',
+    dinner: '',
+  });
+  const [savingFoodMenu, setSavingFoodMenu] = useState(false);
 
   // Facility Terms & Conditions State (Super Admin Exclusive)
   const [newTermInput, setNewTermInput] = useState('');
@@ -66,6 +79,7 @@ export const AdminSettingsPage: React.FC = () => {
       setLoading(true);
       const data = await apiRequest<Record<string, string>>('/settings');
       setSettings(data);
+      setFoodMenu(parseFoodMenuCatalog(data.foodMenuCatalog));
     } catch (err) {
       console.error(err);
     } finally {
@@ -298,6 +312,57 @@ export const AdminSettingsPage: React.FC = () => {
       setReminderRunResult(err.message || 'Could not trigger reminder check.');
     } finally {
       setRunningReminders(false);
+    }
+  };
+
+  const handleAddFoodItem = (meal: 'morning' | 'lunch' | 'dinner') => {
+    const val = foodInputs[meal].trim();
+    if (!val) return;
+    setFoodMenu((prev) => {
+      if (prev[meal].some((x) => x.toLowerCase() === val.toLowerCase())) return prev;
+      return { ...prev, [meal]: [...prev[meal], val] };
+    });
+    setFoodInputs((prev) => ({ ...prev, [meal]: '' }));
+  };
+
+  const handleRemoveFoodItem = (meal: 'morning' | 'lunch' | 'dinner', idx: number) => {
+    setFoodMenu((prev) => {
+      if (prev[meal].length <= 1) {
+        toast.error(`Keep at least 1 item in ${meal}.`);
+        return prev;
+      }
+      return { ...prev, [meal]: prev[meal].filter((_, i) => i !== idx) };
+    });
+  };
+
+  const handleResetFoodMenu = async () => {
+    const confirmed = await confirmAction({
+      title: 'Reset Food Menu',
+      message: 'Restore default Morning, Lunch (Lemon Rice), and Dinner menu items?',
+      confirmText: 'Reset Defaults',
+    });
+    if (confirmed) {
+      setFoodMenu(DEFAULT_FOOD_MENU_CATALOG);
+      toast.info('Default food items restored. Click Save Food Menu to publish.');
+    }
+  };
+
+  const handleSaveFoodMenu = async () => {
+    try {
+      setSavingFoodMenu(true);
+      const res = await apiRequest<{ message?: string; foodMenuCatalog?: string }>('/settings/food-menu', {
+        method: 'PUT',
+        body: JSON.stringify(foodMenu),
+      });
+      if (res.foodMenuCatalog) {
+        setSettings((prev) => ({ ...prev, foodMenuCatalog: res.foodMenuCatalog! }));
+      }
+      await refreshSettings();
+      toast.success(res.message || 'Food & Mess menu saved!');
+    } catch (err: any) {
+      toast.error(err.message || 'Failed to save food menu.');
+    } finally {
+      setSavingFoodMenu(false);
     }
   };
 
@@ -1742,6 +1807,120 @@ export const AdminSettingsPage: React.FC = () => {
           </div>
         )}
       </form>
+
+      {/* Editable Food & Mess Menu Catalog (Unlocked for Transport Manager, Admin & COO) */}
+      {(isAdmin || isExecutive) && (
+        <div className="p-6 sm:p-8 rounded-3xl border border-amber-200 dark:border-amber-800/70 bg-white dark:bg-slate-900 shadow-xs space-y-5">
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-slate-100 dark:border-slate-800 pb-4">
+            <div className="flex items-start gap-3">
+              <div className="w-10 h-10 rounded-2xl bg-amber-100 dark:bg-amber-950/60 text-amber-700 dark:text-amber-400 flex items-center justify-center shrink-0">
+                <Utensils className="w-5 h-5" />
+              </div>
+              <div>
+                <div className="flex flex-wrap items-center gap-2">
+                  <h3 className="text-sm font-extrabold text-slate-900 dark:text-white">
+                    Food &amp; Mess Menu Catalog (Morning / Lunch / Dinner)
+                  </h3>
+                  <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-800 dark:bg-emerald-950/70 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-800">
+                    Editable by Transport Manager, Admin &amp; COO
+                  </span>
+                </div>
+                <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
+                  Customize Morning, Lunch, and Dinner items shown on the Vehicle Booking form.
+                </p>
+              </div>
+            </div>
+
+            <button
+              type="button"
+              onClick={handleResetFoodMenu}
+              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl border border-slate-200 dark:border-slate-700 text-xs font-semibold text-slate-700 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-800 transition cursor-pointer self-start sm:self-auto"
+            >
+              <RotateCcw className="w-3.5 h-3.5" />
+              <span>Reset Defaults</span>
+            </button>
+          </div>
+
+          <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+            {([
+              { key: 'morning', title: '🌅 Morning (Breakfast)', placeholder: 'e.g. Masala Dosa & Chutney' },
+              { key: 'lunch', title: '🍱 Lunch', placeholder: 'e.g. Lemon Rice / Pulao' },
+              { key: 'dinner', title: '🌙 Dinner', placeholder: 'e.g. Chapati & Veg Kurma' },
+            ] as const).map((meal) => (
+              <div
+                key={meal.key}
+                className="p-4 rounded-2xl border border-slate-200 dark:border-slate-800 bg-slate-50/70 dark:bg-slate-800/40 flex flex-col justify-between gap-3"
+              >
+                <div className="space-y-3">
+                  <div className="flex items-center justify-between">
+                    <h4 className="text-xs font-extrabold text-slate-900 dark:text-white">
+                      {meal.title}
+                    </h4>
+                    <span className="text-[10px] font-bold text-slate-500 dark:text-slate-400">
+                      {foodMenu[meal.key].length} items
+                    </span>
+                  </div>
+
+                  <div className="flex flex-wrap gap-1.5">
+                    {foodMenu[meal.key].map((item, idx) => (
+                      <span
+                        key={`${meal.key}-${idx}`}
+                        className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-amber-50 dark:bg-amber-950/50 border border-amber-200 dark:border-amber-800/80 text-amber-900 dark:text-amber-200 text-[11px] font-semibold"
+                      >
+                        <span>{item}</span>
+                        <button
+                          type="button"
+                          onClick={() => handleRemoveFoodItem(meal.key, idx)}
+                          className="p-0.5 rounded hover:bg-rose-100 dark:hover:bg-rose-950/70 text-amber-700 hover:text-rose-600 dark:text-amber-300 dark:hover:text-rose-400 cursor-pointer"
+                          title={`Remove ${item}`}
+                        >
+                          <X className="w-3 h-3" />
+                        </button>
+                      </span>
+                    ))}
+                  </div>
+                </div>
+
+                <div className="flex gap-1.5 pt-2 border-t border-slate-200/70 dark:border-slate-700/60">
+                  <input
+                    type="text"
+                    value={foodInputs[meal.key]}
+                    onChange={(e) => setFoodInputs((prev) => ({ ...prev, [meal.key]: e.target.value }))}
+                    onKeyDown={(e) => {
+                      if (e.key === 'Enter') {
+                        e.preventDefault();
+                        handleAddFoodItem(meal.key);
+                      }
+                    }}
+                    placeholder={meal.placeholder}
+                    className="flex-1 min-w-0 px-2.5 py-1.5 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 text-xs text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-amber-500/30"
+                  />
+                  <button
+                    type="button"
+                    onClick={() => handleAddFoodItem(meal.key)}
+                    disabled={!foodInputs[meal.key].trim()}
+                    className="px-2.5 py-1.5 rounded-lg bg-blue-900 hover:bg-blue-800 dark:bg-amber-500 dark:hover:bg-amber-400 dark:text-slate-950 disabled:opacity-40 text-white text-xs font-bold shrink-0 cursor-pointer"
+                  >
+                    + Add
+                  </button>
+                </div>
+              </div>
+            ))}
+          </div>
+
+          <div className="flex justify-end pt-1">
+            <button
+              type="button"
+              onClick={handleSaveFoodMenu}
+              disabled={savingFoodMenu}
+              className="px-5 py-2.5 rounded-xl bg-blue-900 hover:bg-blue-800 dark:bg-amber-500 dark:hover:bg-amber-400 dark:text-slate-950 disabled:opacity-50 text-white font-bold text-xs shadow-sm transition flex items-center gap-2 cursor-pointer"
+            >
+              <Save className="w-3.5 h-3.5" />
+              <span>{savingFoodMenu ? 'Saving Food Menu...' : 'Save Food Menu'}</span>
+            </button>
+          </div>
+        </div>
+      )}
 
       {/* Master Admin & Transport Manager Data Archival & Storage Retention Manager */}
       {isAdmin && <DataArchivalManager />}

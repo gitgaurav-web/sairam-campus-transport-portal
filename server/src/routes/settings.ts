@@ -68,6 +68,39 @@ The following vehicle requisition has been allocated a fleet unit by the Transpo
 
 — Sri Sairam Campus Transport Desk`;
 
+export interface FoodMenuCatalog {
+  morning: string[];
+  lunch: string[];
+  dinner: string[];
+}
+
+export const DEFAULT_FOOD_MENU_CATALOG: FoodMenuCatalog = {
+  morning: ['Idli, Vada & Sambar', 'Ven Pongal & Chutney'],
+  lunch: ['Lemon Rice & Curd Rice', 'Veg Meals (Chapati, Rice & Sambar)'],
+  dinner: ['Chapati & Paneer Kurma', 'Veg Pulao & Raita'],
+};
+
+const normalizeFoodMenuCatalog = (raw: any): FoodMenuCatalog | null => {
+  try {
+    const parsed = typeof raw === 'string' ? JSON.parse(raw) : raw;
+    if (!parsed || typeof parsed !== 'object') return null;
+    const cleanList = (arr: any) =>
+      Array.isArray(arr)
+        ? Array.from(new Set(arr.map((x) => String(x || '').trim()).filter(Boolean))).slice(0, 30)
+        : [];
+    const morning = cleanList(parsed.morning);
+    const lunch = cleanList(parsed.lunch);
+    const dinner = cleanList(parsed.dinner);
+    return {
+      morning: morning.length ? morning : [...DEFAULT_FOOD_MENU_CATALOG.morning],
+      lunch: lunch.length ? lunch : [...DEFAULT_FOOD_MENU_CATALOG.lunch],
+      dinner: dinner.length ? dinner : [...DEFAULT_FOOD_MENU_CATALOG.dinner],
+    };
+  } catch {
+    return null;
+  }
+};
+
 export const EMAIL_SETTING_KEYS = [
   'emailHeaderTitle',
   'emailHeaderSubtitle',
@@ -103,6 +136,7 @@ export const ALLOWED_SETTING_KEYS = new Set([
   'emailNotificationsEnabled',
   'publicUpcomingDisplay',
   'customEquipmentCatalog',
+  'foodMenuCatalog',
   'transportManagerEmail',
   'principalNotificationEmail',
   'cooNotificationEmail',
@@ -141,6 +175,7 @@ router.get('/', async (_req: Request, res: Response): Promise<void> => {
       emailNotificationsEnabled: 'true',
       publicUpcomingDisplay: 'EVENT_TITLE', // 'EVENT_TITLE' | 'DEPARTMENT_EVENT' | 'RESERVED_SLOT'
       customEquipmentCatalog: '',
+      foodMenuCatalog: JSON.stringify(DEFAULT_FOOD_MENU_CATALOG),
       transportManagerEmail: 'estate.admin@sairamce.edu.in',
       principalNotificationEmail: 'principal@sairamce.edu.in',
       cooNotificationEmail: 'coo@sairamce.edu.in',
@@ -256,6 +291,15 @@ router.put('/', authenticate, requireRole('ADMIN', 'SUPER_ADMIN'), apiMutationRa
           // Keep as string
         }
       }
+    }
+
+    if (updates.foodMenuCatalog !== undefined) {
+      const normalizedMenu = normalizeFoodMenuCatalog(updates.foodMenuCatalog);
+      if (!normalizedMenu) {
+        res.status(400).json({ error: 'foodMenuCatalog must be a valid { morning, lunch, dinner } object.' });
+        return;
+      }
+      updates.foodMenuCatalog = JSON.stringify(normalizedMenu);
     }
 
     // 2. Validate boolean settings strictly
@@ -416,6 +460,47 @@ router.put('/', authenticate, requireRole('ADMIN', 'SUPER_ADMIN'), apiMutationRa
     res.status(500).json({ error: 'Failed to save settings.' });
   }
 });
+
+// PUT /api/settings/food-menu - Update editable Morning/Lunch/Dinner menu catalog (Admin, Transport Manager, or COO)
+router.put(
+  '/food-menu',
+  authenticate,
+  requireRole('ADMIN', 'SUPER_ADMIN', 'EXECUTIVE'),
+  apiMutationRateLimiter,
+  async (req: AuthRequest, res: Response): Promise<void> => {
+    try {
+      const rawMenu = req.body?.foodMenuCatalog ?? req.body;
+      const normalizedMenu = normalizeFoodMenuCatalog(rawMenu);
+      if (!normalizedMenu) {
+        res.status(400).json({ error: 'Please provide valid morning, lunch, and dinner food item lists.' });
+        return;
+      }
+
+      const serialized = JSON.stringify(normalizedMenu);
+      await prisma.systemSetting.upsert({
+        where: { key: 'foodMenuCatalog' },
+        update: { value: serialized },
+        create: { key: 'foodMenuCatalog', value: serialized },
+      });
+
+      await logActivity(
+        req.user!.id,
+        'UPDATE_FOOD_MENU',
+        'SYSTEM_SETTING',
+        null,
+        `Updated Food Menu Catalog (${normalizedMenu.morning.length} Morning, ${normalizedMenu.lunch.length} Lunch, ${normalizedMenu.dinner.length} Dinner items)`
+      );
+
+      res.json({
+        message: 'Food & Mess menu catalog updated successfully!',
+        foodMenuCatalog: serialized,
+        menu: normalizedMenu,
+      });
+    } catch (error) {
+      res.status(500).json({ error: 'Failed to update food menu catalog.' });
+    }
+  }
+);
 
 // POST /api/settings/test-email - Send an instant live SMTP verification email (Master Admin / Transport Manager)
 router.post('/test-email', authenticate, requireRole('ADMIN', 'SUPER_ADMIN'), apiMutationRateLimiter, async (req: AuthRequest, res: Response): Promise<void> => {

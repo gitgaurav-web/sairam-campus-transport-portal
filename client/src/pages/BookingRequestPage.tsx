@@ -14,7 +14,7 @@ import {
 import confetti from 'canvas-confetti';
 import { apiRequest, getAuthToken } from '../services/api';
 import { useAuth } from '../contexts/AuthContext';
-import { useSettings, parseBookingTerms } from '../contexts/SettingsContext';
+import { useSettings, parseBookingTerms, parseFoodMenuCatalog } from '../contexts/SettingsContext';
 import { useToast } from '../contexts/ToastContext';
 import { Department } from '../types';
 import { validatePortalEmail } from '../utils/emailValidation';
@@ -122,6 +122,7 @@ export const BookingRequestPage: React.FC = () => {
   // Optional Food / Mess Arrangement State
   const [foodRequired, setFoodRequired] = useState<boolean>(false);
   const [foodDetails, setFoodDetails] = useState<string>('');
+  const [activeMealFilter, setActiveMealFilter] = useState<'ALL' | 'morning' | 'lunch' | 'dinner'>('ALL');
   const [storeRequired, setStoreRequired] = useState<boolean>(false);
   const [storeDetails, setStoreDetails] = useState<string>('');
 
@@ -864,47 +865,101 @@ export const BookingRequestPage: React.FC = () => {
                   )}
                 </div>
 
-                {foodRequired && (
-                  <div className="space-y-3 pt-2 border-t border-amber-200/70 dark:border-amber-800/50 animate-fadeIn">
-                    <div className="flex flex-wrap items-center gap-1.5">
-                      <span className="text-[10px] font-bold uppercase tracking-wider text-amber-700 dark:text-amber-400 mr-1">
-                        Quick Add:
-                      </span>
-                      {[
-                        'Morning Breakfast Packets',
-                        'Veg Lunch Meals',
-                        'Evening Tea & Snacks',
-                        'Mineral Water Bottles',
-                        'Dinner Packets',
-                      ].map((mealOpt) => (
-                        <button
-                          key={mealOpt}
-                          type="button"
-                          onClick={() => appendFoodItem(mealOpt)}
-                          className="text-[11px] px-2.5 py-1 rounded-lg bg-white dark:bg-slate-900 border border-amber-200 dark:border-amber-700 text-amber-900 dark:text-amber-200 hover:bg-amber-100 dark:hover:bg-amber-900/40 font-semibold transition cursor-pointer"
-                        >
-                          + {mealOpt}
-                        </button>
-                      ))}
-                    </div>
+                {foodRequired && (() => {
+                  const menuCatalog = parseFoodMenuCatalog(settings.foodMenuCatalog);
+                  const mealGroups: Array<{ key: 'morning' | 'lunch' | 'dinner'; label: string; badge: string; items: string[] }> = [
+                    { key: 'morning', label: '🌅 Morning (Breakfast)', badge: 'Morning', items: menuCatalog.morning },
+                    { key: 'lunch', label: '🍱 Lunch', badge: 'Lunch', items: menuCatalog.lunch },
+                    { key: 'dinner', label: '🌙 Dinner', badge: 'Dinner', items: menuCatalog.dinner },
+                  ];
+                  const visibleGroups =
+                    activeMealFilter === 'ALL'
+                      ? mealGroups
+                      : mealGroups.filter((g) => g.key === activeMealFilter);
 
-                    <div>
-                      <label className="block text-xs font-bold text-slate-800 dark:text-slate-200 mb-1">
-                        Specify Food Menu, Quantity &amp; Timing (Manual Entry)
-                      </label>
-                      <textarea
-                        rows={2}
-                        value={foodDetails}
-                        onChange={(e) => setFoodDetails(e.target.value)}
-                        placeholder="Type what food is required (e.g. 50 Breakfast Boxes at 7:30 AM, 50 Veg Lunch Meals, Tea/Biscuits for 5 Faculty)"
-                        className="w-full px-3.5 py-2.5 rounded-xl border border-amber-300 dark:border-amber-700 bg-white dark:bg-slate-900 text-xs text-slate-900 dark:text-white focus:ring-2 focus:ring-amber-500 outline-hidden"
-                      />
-                      <p className="text-[11px] text-amber-800/80 dark:text-amber-300/80 mt-1">
-                        Food / Mess Manager receives this catering copy ONLY after Principal approval.
-                      </p>
+                  return (
+                    <div className="space-y-3 pt-2 border-t border-amber-200/70 dark:border-amber-800/50 animate-fadeIn">
+                      {/* Meal Filter Tabs */}
+                      <div className="flex flex-wrap items-center justify-between gap-2">
+                        <span className="text-[10px] font-bold uppercase tracking-wider text-amber-800 dark:text-amber-300">
+                          Select Meal &amp; Items (Click to Add):
+                        </span>
+                        <div className="inline-flex items-center gap-1 p-0.5 rounded-xl bg-amber-100/80 dark:bg-slate-800 border border-amber-200 dark:border-slate-700 text-[11px] font-bold">
+                          {[
+                            { id: 'ALL', label: 'All Meals' },
+                            { id: 'morning', label: '🌅 Morning' },
+                            { id: 'lunch', label: '🍱 Lunch' },
+                            { id: 'dinner', label: '🌙 Dinner' },
+                          ].map((tab) => (
+                            <button
+                              key={tab.id}
+                              type="button"
+                              onClick={() => setActiveMealFilter(tab.id as any)}
+                              className={`px-2.5 py-1 rounded-lg transition cursor-pointer ${
+                                activeMealFilter === tab.id
+                                  ? 'bg-amber-500 text-slate-950 shadow-2xs'
+                                  : 'text-amber-900 dark:text-slate-300 hover:bg-amber-200/60 dark:hover:bg-slate-700'
+                              }`}
+                            >
+                              {tab.label}
+                            </button>
+                          ))}
+                        </div>
+                      </div>
+
+                      {/* Meal Option Rows (Morning / Lunch / Dinner) */}
+                      <div className="space-y-2">
+                        {visibleGroups.map((group) => (
+                          <div
+                            key={group.key}
+                            className="p-2.5 rounded-xl bg-white/80 dark:bg-slate-900/70 border border-amber-200/80 dark:border-amber-900/50 space-y-1.5"
+                          >
+                            <span className="text-[11px] font-extrabold text-amber-950 dark:text-amber-200 block">
+                              {group.label}
+                            </span>
+                            <div className="flex flex-wrap gap-1.5">
+                              {group.items.map((item) => {
+                                const tagged = `${group.badge}: ${item}`;
+                                const isAdded = foodDetails.toLowerCase().includes(tagged.toLowerCase());
+                                return (
+                                  <button
+                                    key={item}
+                                    type="button"
+                                    onClick={() => appendFoodItem(tagged)}
+                                    className={`text-[11px] px-2.5 py-1 rounded-lg border font-semibold transition cursor-pointer ${
+                                      isAdded
+                                        ? 'bg-amber-500 text-slate-950 border-amber-600 shadow-2xs'
+                                        : 'bg-white dark:bg-slate-900 border-amber-200 dark:border-amber-700 text-amber-900 dark:text-amber-200 hover:bg-amber-100 dark:hover:bg-amber-900/40'
+                                    }`}
+                                  >
+                                    {isAdded ? '✓ ' : '+ '}
+                                    {item}
+                                  </button>
+                                );
+                              })}
+                            </div>
+                          </div>
+                        ))}
+                      </div>
+
+                      <div>
+                        <label className="block text-xs font-bold text-slate-800 dark:text-slate-200 mb-1">
+                          Specify Food Menu, Quantity &amp; Timing (Manual Entry)
+                        </label>
+                        <textarea
+                          rows={2}
+                          value={foodDetails}
+                          onChange={(e) => setFoodDetails(e.target.value)}
+                          placeholder="e.g. Morning: Idli, Vada & Sambar (50 Pax at 7:30 AM), Lunch: Lemon Rice & Curd Rice (50 Pax)"
+                          className="w-full px-3.5 py-2.5 rounded-xl border border-amber-300 dark:border-amber-700 bg-white dark:bg-slate-900 text-xs text-slate-900 dark:text-white focus:ring-2 focus:ring-amber-500 outline-hidden"
+                        />
+                        <p className="text-[11px] text-amber-800/80 dark:text-amber-300/80 mt-1">
+                          Food / Mess Manager receives this catering copy ONLY after Principal approval.
+                        </p>
+                      </div>
                     </div>
-                  </div>
-                )}
+                  );
+                })()}
               </div>
 
               {/* Optional Store / Campus Logistics Requisition */}

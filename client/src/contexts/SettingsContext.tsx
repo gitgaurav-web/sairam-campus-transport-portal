@@ -19,6 +19,7 @@ export interface SystemSettings {
   emailNotificationsEnabled: string;
   publicUpcomingDisplay: string;
   customEquipmentCatalog?: string;
+  foodMenuCatalog?: string;
   transportOfficerEmail?: string;
   transportManagerEmail?: string;
   principalNotificationEmail?: string;
@@ -119,6 +120,36 @@ export const DEFAULT_EMAIL_SETTINGS = {
   emailFooterLine2: 'Sai Leo Nagar, Guddanahalli Village, Anekal, Bengaluru, Karnataka • Transport Desk: transport@sairamce.edu.in',
 };
 
+export interface FoodMenuCatalog {
+  morning: string[];
+  lunch: string[];
+  dinner: string[];
+}
+
+export const DEFAULT_FOOD_MENU_CATALOG: FoodMenuCatalog = {
+  morning: ['Idli, Vada & Sambar', 'Ven Pongal & Chutney'],
+  lunch: ['Lemon Rice & Curd Rice', 'Veg Meals (Chapati, Rice & Sambar)'],
+  dinner: ['Chapati & Paneer Kurma', 'Veg Pulao & Raita'],
+};
+
+export const parseFoodMenuCatalog = (raw?: string): FoodMenuCatalog => {
+  if (!raw) return DEFAULT_FOOD_MENU_CATALOG;
+  try {
+    const parsed = JSON.parse(raw);
+    const clean = (arr: any, fallback: string[]) =>
+      Array.isArray(arr)
+        ? arr.map((x) => String(x || '').trim()).filter(Boolean)
+        : fallback;
+    return {
+      morning: clean(parsed?.morning, DEFAULT_FOOD_MENU_CATALOG.morning),
+      lunch: clean(parsed?.lunch, DEFAULT_FOOD_MENU_CATALOG.lunch),
+      dinner: clean(parsed?.dinner, DEFAULT_FOOD_MENU_CATALOG.dinner),
+    };
+  } catch {
+    return DEFAULT_FOOD_MENU_CATALOG;
+  }
+};
+
 export const parseBookingTerms = (termsString?: string): string[] => {
   if (!termsString) return DEFAULT_BOOKING_TERMS;
   try {
@@ -181,6 +212,7 @@ const defaultSettings: SystemSettings = {
   principalReminder12hTemplate: DEFAULT_PRINCIPAL_REMINDER_12H_TEMPLATE,
   gateSecurityPhone: '+91 98765 00019',
   bookingTermsAndConditions: JSON.stringify(DEFAULT_BOOKING_TERMS),
+  foodMenuCatalog: JSON.stringify(DEFAULT_FOOD_MENU_CATALOG),
   ...DEFAULT_EMAIL_SETTINGS,
 };
 

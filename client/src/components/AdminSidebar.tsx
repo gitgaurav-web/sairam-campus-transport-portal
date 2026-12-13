@@ -37,7 +37,7 @@ export const AdminSidebar: React.FC = () => {
     { label: 'Reports & CSV Exports', path: '/admin/reports', icon: BarChart3 },
     { label: 'Audit & Activity Logs', path: '/admin/logs', icon: ScrollText },
     { label: 'Users Directory (View Only)', path: '/admin/users', icon: Users },
-    { label: 'System Settings (View Only)', path: '/admin/settings', icon: Settings },
+    { label: 'Settings & Food Menu', path: '/admin/settings', icon: Settings },
   ];
 
   const managerGroups: Array<{ title: string; items: Array<{ label: string; path: string; icon: any; exact?: boolean }> }> = [
