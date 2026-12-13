@@ -1,5 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import { apiRequest } from '../../services/api';
+import { useToast } from '../../contexts/ToastContext';
 import { CampusRoute, RouteStop } from '../../types';
 import {
   Compass,
@@ -23,6 +24,7 @@ import {
 } from 'lucide-react';
 
 export const AdminRoutesPage: React.FC = () => {
+  const { toast, confirmAction } = useToast();
   const [routes, setRoutes] = useState<CampusRoute[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -153,7 +155,7 @@ export const AdminRoutesPage: React.FC = () => {
   const handleSaveRoute = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!routeNumber.trim() || !routeName.trim() || !origin.trim()) {
-      alert('Route Number, Corridor Name, and Origin are required.');
+      toast.error('Route Number, Corridor Name, and Origin are required.');
       return;
     }
 
@@ -213,9 +215,13 @@ export const AdminRoutesPage: React.FC = () => {
   };
 
   const handleDeleteRoute = async (route: CampusRoute) => {
-    if (!window.confirm(`Are you sure you want to permanently delete "${route.routeNumber} - ${route.routeName}"?`)) {
-      return;
-    }
+    const confirmed = await confirmAction({
+      title: 'Delete Route',
+      message: `Permanently delete "${route.routeNumber} - ${route.routeName}"?`,
+      confirmText: 'Delete',
+      danger: true,
+    });
+    if (!confirmed) return;
 
     try {
       await apiRequest(`/routes/${route.id}`, { method: 'DELETE' });
@@ -237,7 +243,7 @@ export const AdminRoutesPage: React.FC = () => {
         prev.map((r) => (r.id === routeId ? { ...r, status: newStatus as any } : r))
       );
     } catch (err: any) {
-      alert(err.message || 'Failed to update route status.');
+      toast.error(err.message || 'Failed to update route status.');
     }
   };
 

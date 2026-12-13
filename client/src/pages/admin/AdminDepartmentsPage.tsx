@@ -2,8 +2,10 @@ import React, { useState, useEffect } from 'react';
 import { apiRequest } from '../../services/api';
 import { Department } from '../../types';
 import { Building, Plus, Trash2, Edit2, AlertTriangle, RefreshCw } from 'lucide-react';
+import { useToast } from '../../contexts/ToastContext';
 
 export const AdminDepartmentsPage: React.FC = () => {
+  const { toast } = useToast();
   const [departments, setDepartments] = useState<Department[]>([]);
   const [loading, setLoading] = useState(true);
   const [showAdd, setShowAdd] = useState(false);
@@ -42,9 +44,10 @@ export const AdminDepartmentsPage: React.FC = () => {
       setName('');
       setCode('');
       setDescription('');
+      toast.success('Department added.');
       loadDepartments();
     } catch (err: any) {
-      alert(err.message || 'Failed to add department');
+      toast.error(err.message || 'Failed to add department');
     }
   };
 
@@ -71,9 +74,10 @@ export const AdminDepartmentsPage: React.FC = () => {
         body: JSON.stringify(editForm),
       });
       setEditingId(null);
+      toast.success('Department updated.');
       loadDepartments();
     } catch (err: any) {
-      alert(err.message || 'Failed to update department');
+      toast.error(err.message || 'Failed to update department');
     }
   };
 
@@ -85,9 +89,10 @@ export const AdminDepartmentsPage: React.FC = () => {
       });
       setDepartments((prev) => prev.filter((d) => d.id !== dept.id));
       setDeletingDept(null);
+      toast.success('Department deleted.');
       await loadDepartments();
     } catch (err: any) {
-      alert(err.message || 'Failed to delete department');
+      toast.error(err.message || 'Failed to delete department');
     } finally {
       setIsDeleting(false);
     }

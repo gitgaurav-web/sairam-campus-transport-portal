@@ -2,8 +2,10 @@ import React, { useState, useEffect } from 'react';
 import { apiRequest } from '../../services/api';
 import { Holiday } from '../../types';
 import { CalendarDays, Trash2, Plus } from 'lucide-react';
+import { useToast } from '../../contexts/ToastContext';
 
 export const AdminHolidaysPage: React.FC = () => {
+  const { toast, confirmAction } = useToast();
   const [holidays, setHolidays] = useState<Holiday[]>([]);
   const [loading, setLoading] = useState(true);
 
@@ -40,19 +42,27 @@ export const AdminHolidaysPage: React.FC = () => {
       setName('');
       setDate('');
       setDescription('');
+      toast.success('Holiday added.');
       loadHolidays();
     } catch (err: any) {
-      alert(err.message || 'Failed to add holiday');
+      toast.error(err.message || 'Failed to add holiday');
     }
   };
 
   const handleDelete = async (id: string) => {
-    if (!window.confirm('Delete this institutional holiday?')) return;
+    const confirmed = await confirmAction({
+      title: 'Delete Holiday',
+      message: 'Remove this college holiday?',
+      confirmText: 'Delete',
+      danger: true,
+    });
+    if (!confirmed) return;
     try {
       await apiRequest(`/holidays/${id}`, { method: 'DELETE' });
+      toast.success('Holiday removed.');
       loadHolidays();
     } catch (err: any) {
-      alert(err.message || 'Failed to delete');
+      toast.error(err.message || 'Failed to delete');
     }
   };
 
@@ -70,7 +80,7 @@ export const AdminHolidaysPage: React.FC = () => {
 
         <button
           onClick={() => setShowAdd(!showAdd)}
-          className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-slate-900 dark:bg-slate-800 text-white font-semibold text-xs shadow-xs transition"
+          className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-blue-900 hover:bg-blue-800 dark:bg-amber-500 dark:hover:bg-amber-400 dark:text-slate-950 text-white font-semibold text-xs shadow-xs transition cursor-pointer"
         >
           <Plus className="w-3.5 h-3.5" />
           <span>{showAdd ? 'Close' : 'Add Holiday'}</span>

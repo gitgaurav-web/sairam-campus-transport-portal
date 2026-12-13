@@ -32,9 +32,11 @@ import {
 } from 'recharts';
 import { DataArchivalManager } from '../../components/admin/DataArchivalManager';
 import { useAuth } from '../../contexts/AuthContext';
+import { useToast } from '../../contexts/ToastContext';
 
 export const AdminReportsPage: React.FC = () => {
   const { isAdmin } = useAuth();
+  const { toast } = useToast();
   const [data, setData] = useState<any>(null);
   const [bookings, setBookings] = useState<Booking[]>([]);
   const [loading, setLoading] = useState(true);
@@ -87,7 +89,7 @@ export const AdminReportsPage: React.FC = () => {
     return (
       <div className="p-16 text-center space-y-3">
         <div className="w-8 h-8 border-3 border-blue-600 border-t-transparent rounded-full animate-spin mx-auto" />
-        <p className="text-slate-500 text-xs font-semibold">Generating institutional reports &amp; facility ledger...</p>
+        <p className="text-slate-500 text-xs font-semibold">Loading fleet reports &amp; trip ledger...</p>
       </div>
     );
   }
@@ -162,7 +164,7 @@ export const AdminReportsPage: React.FC = () => {
           </p>
         </div>
 
-        <div className="flex items-center gap-2">
+        <div className="flex flex-wrap items-center gap-2">
           <button
             type="button"
             onClick={handlePrint}
@@ -177,10 +179,10 @@ export const AdminReportsPage: React.FC = () => {
               try {
                 await downloadCsvFile('/reports/export-csv', 'facility_bookings_report.csv');
               } catch (err: any) {
-                alert(err.message || 'Failed to download CSV');
+                toast.error(err.message || 'Failed to download CSV');
               }
             }}
-            className="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-xl bg-blue-600 hover:bg-blue-700 text-white font-bold text-xs shadow-md shadow-blue-500/20 transition cursor-pointer"
+            className="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-xl bg-blue-900 hover:bg-blue-800 dark:bg-amber-500 dark:hover:bg-amber-400 dark:text-slate-950 text-white font-bold text-xs shadow-md transition cursor-pointer"
           >
             <FileSpreadsheet className="w-4 h-4" />
             <span>Export Trips CSV</span>
@@ -191,7 +193,7 @@ export const AdminReportsPage: React.FC = () => {
               try {
                 await downloadCsvFile('/reports/export-logs-csv', 'sairam_transport_audit_logs.csv');
               } catch (err: any) {
-                alert(err.message || 'Failed to export audit logs CSV');
+                toast.error(err.message || 'Failed to export audit logs CSV');
               }
             }}
             className="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 hover:bg-slate-50 text-slate-800 dark:text-slate-200 font-bold text-xs shadow-xs transition cursor-pointer"

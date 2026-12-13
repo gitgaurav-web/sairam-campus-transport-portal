@@ -2,8 +2,10 @@ import React, { useState, useEffect, useMemo } from 'react';
 import { apiRequest, downloadCsvFile } from '../../services/api';
 import { ActivityLogItem } from '../../types';
 import { ScrollText, Clock, User, RefreshCw, Search, ShieldCheck, FileSpreadsheet } from 'lucide-react';
+import { useToast } from '../../contexts/ToastContext';
 
 export const AdminLogsPage: React.FC = () => {
+  const { toast } = useToast();
   const [logs, setLogs] = useState<ActivityLogItem[]>([]);
   const [loading, setLoading] = useState(true);
   const [searchQuery, setSearchQuery] = useState('');
@@ -80,10 +82,10 @@ export const AdminLogsPage: React.FC = () => {
               try {
                 await downloadCsvFile('/reports/export-logs-csv', 'sairam_transport_audit_logs.csv');
               } catch (err: any) {
-                alert(err.message || 'Failed to export audit logs CSV');
+                toast.error(err.message || 'Failed to export audit logs CSV');
               }
             }}
-            className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-blue-600 hover:bg-blue-700 text-white font-bold text-xs shadow-xs transition cursor-pointer"
+            className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-blue-900 hover:bg-blue-800 dark:bg-amber-500 dark:hover:bg-amber-400 dark:text-slate-950 text-white font-bold text-xs shadow-xs transition cursor-pointer"
           >
             <FileSpreadsheet className="w-3.5 h-3.5" />
             <span>Export Audit CSV</span>

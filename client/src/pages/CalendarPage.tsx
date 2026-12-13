@@ -116,10 +116,10 @@ export const CalendarPage: React.FC = () => {
             <span>Master Transport Schedule</span>
           </div>
           <h1 className="text-3xl sm:text-4xl font-extrabold text-slate-900 dark:text-white tracking-tight">
-            Fleet Schedule &amp; Availability Calendar
+            Fleet Schedule Calendar
           </h1>
-          <p className="mt-1 text-sm sm:text-base text-slate-500 dark:text-slate-400 max-w-2xl">
-            Unified schedule for Sri Sairam College of Engineering buses, staff cars, and vans. Inspect confirmed bookings, pending reviews, and reserve official vehicles.
+          <p className="mt-1 text-sm text-slate-500 dark:text-slate-400 max-w-2xl">
+            Check bus, van, and staff car availability across dates.
           </p>
         </div>
 
@@ -201,7 +201,7 @@ export const CalendarPage: React.FC = () => {
             onChange={(e) => handleVehicleChange(e.target.value)}
             className="px-3 py-1.5 rounded-xl text-xs font-semibold bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-slate-900 dark:text-white focus:outline-hidden focus:ring-2 focus:ring-blue-500"
           >
-            <option value="ALL">Entire Campus Fleet (All 6 Units)</option>
+            <option value="ALL">All Campus Vehicles ({vehicles.length})</option>
             {displayedVehicles.map((v) => (
               <option key={v.id} value={v.id}>
                 {v.name} ({v.registrationNo}) - {v.capacity} Seats

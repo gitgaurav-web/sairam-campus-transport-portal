@@ -1,4 +1,5 @@
 @import "tailwindcss";
+@custom-variant dark (&:where(.dark, .dark *));
 
 @layer base {
   :root {
@@ -12,6 +13,34 @@
   body {
     font-family: 'Plus Jakarta Sans', system-ui, -apple-system, sans-serif;
   }
+}
+
+@keyframes fadeIn {
+  from {
+    opacity: 0;
+    transform: translateY(4px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+.animate-fadeIn,
+.animate-fade-in {
+  animation: fadeIn 0.2s ease-out both;
+}
+
+.animate-spin-slow {
+  animation: spin 8s linear infinite;
+}
+
+.font-serif-college {
+  font-family: 'Plus Jakarta Sans', Georgia, serif;
+}
+
+.font-crest {
+  font-family: 'Plus Jakarta Sans', system-ui, sans-serif;
 }
 
 /* Custom modern sleek scrollbars */

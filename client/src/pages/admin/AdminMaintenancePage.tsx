@@ -2,8 +2,10 @@ import React, { useState, useEffect } from 'react';
 import { apiRequest } from '../../services/api';
 import { Maintenance, Hall } from '../../types';
 import { Wrench, Trash2, Plus, Calendar } from 'lucide-react';
+import { useToast } from '../../contexts/ToastContext';
 
 export const AdminMaintenancePage: React.FC = () => {
+  const { toast, confirmAction } = useToast();
   const [items, setItems] = useState<Maintenance[]>([]);
   const [halls, setHalls] = useState<Hall[]>([]);
   const [loading, setLoading] = useState(true);
@@ -57,19 +59,27 @@ export const AdminMaintenancePage: React.FC = () => {
       setReason('');
       setNotes('');
       setResponsiblePerson('');
+      toast.success('Maintenance window scheduled.');
       loadData();
     } catch (err: any) {
-      alert(err.message || 'Failed to schedule maintenance');
+      toast.error(err.message || 'Failed to schedule maintenance');
     }
   };
 
   const handleDelete = async (id: string) => {
-    if (!window.confirm('Delete this maintenance record?')) return;
+    const confirmed = await confirmAction({
+      title: 'Delete Maintenance Record',
+      message: 'Remove this vehicle maintenance window?',
+      confirmText: 'Delete',
+      danger: true,
+    });
+    if (!confirmed) return;
     try {
       await apiRequest(`/maintenance/${id}`, { method: 'DELETE' });
+      toast.success('Maintenance record deleted.');
       loadData();
     } catch (err: any) {
-      alert(err.message || 'Failed to delete');
+      toast.error(err.message || 'Failed to delete');
     }
   };
 
@@ -78,16 +88,16 @@ export const AdminMaintenancePage: React.FC = () => {
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div>
           <h1 className="text-2xl font-extrabold text-slate-900 dark:text-white">
-            Maintenance Management
+            Vehicle Maintenance &amp; Garage Service
           </h1>
           <p className="text-xs text-slate-500 dark:text-slate-400 mt-1">
-            Schedule acoustic, audiovisual, projector, or air conditioning maintenance downtime.
+            Schedule bus/car garage service, RTO fitness inspection, or brake &amp; tyre maintenance.
           </p>
         </div>
 
         <button
           onClick={() => setShowAdd(!showAdd)}
-          className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-slate-900 dark:bg-slate-800 text-white font-semibold text-xs shadow-xs transition"
+          className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-blue-900 hover:bg-blue-800 dark:bg-amber-500 dark:hover:bg-amber-400 dark:text-slate-950 text-white font-semibold text-xs shadow-xs transition cursor-pointer"
         >
           <Plus className="w-3.5 h-3.5" />
           <span>{showAdd ? 'Close' : 'Schedule Maintenance'}</span>
@@ -156,7 +166,7 @@ export const AdminMaintenancePage: React.FC = () => {
               <input
                 type="text"
                 required
-                placeholder="e.g. Projector Lamp Replacement & Audio Calibration"
+                placeholder="e.g. Brake Overhaul, Engine Oil & Tyre Service"
                 value={reason}
                 onChange={(e) => setReason(e.target.value)}
                 className="w-full px-3 py-2 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-xs"
@@ -165,11 +175,11 @@ export const AdminMaintenancePage: React.FC = () => {
 
             <div>
               <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">
-                Responsible Technician / Engineer
+                Service Center / Mechanic
               </label>
               <input
                 type="text"
-                placeholder="e.g. Mr. Arvind Gupta (Head AV Technician)"
+                placeholder="e.g. Campus Garage / Authorized Service Center"
                 value={responsiblePerson}
                 onChange={(e) => setResponsiblePerson(e.target.value)}
                 className="w-full px-3 py-2 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-xs"
@@ -187,7 +197,7 @@ export const AdminMaintenancePage: React.FC = () => {
             </button>
             <button
               type="submit"
-              className="px-5 py-2 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-xs font-semibold"
+              className="px-5 py-2 rounded-xl bg-blue-900 hover:bg-blue-800 dark:bg-amber-500 dark:hover:bg-amber-400 dark:text-slate-950 text-white text-xs font-semibold cursor-pointer"
             >
               Schedule Downtime
             </button>

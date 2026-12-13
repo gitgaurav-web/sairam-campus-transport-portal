@@ -417,11 +417,11 @@ export const AdminBookingsPage: React.FC = () => {
   };
 
   const presetRemarks = [
-    'Please collect room keys & AV remote from Central Facilities Office 15 mins prior to the event.',
-    'Approved as per approval of Principal & Dean Academics.',
-    'AV technician has been assigned for audio & projection assistance.',
-    'Kindly ensure lights, AC, and equipment are switched off post program.',
-    'Reservation cancelled due to unavoidable institutional scheduling conflict.',
+    'Report at Campus Gate 1 Transport Bay 15 mins prior to departure.',
+    'Approved by Principal & Transport Office. Driver trip sheet ready.',
+    'Verify passenger headcount & Gate Pass QR check before exit.',
+    'Submit toll/parking receipts to Transport Desk within 48 hours.',
+    'Booking cancelled due to vehicle maintenance or schedule conflict.',
   ];
 
   const filtered = bookings.filter((b) => {

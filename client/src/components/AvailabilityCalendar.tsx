@@ -278,7 +278,7 @@ export const AvailabilityCalendar: React.FC<AvailabilityCalendarProps> = ({
           <span className="w-2.5 h-2.5 rounded-full bg-emerald-500 shadow-xs" /> Available
         </span>
         <span className="inline-flex items-center gap-1.5 text-rose-700 dark:text-rose-400 font-bold">
-          <span className="w-2.5 h-2.5 rounded-full bg-rose-500 shadow-xs" /> Booked (Approved)
+          <span className="w-2.5 h-2.5 rounded-full bg-rose-500 shadow-xs" /> Vehicle Booked (Busy)
         </span>
         <span className="inline-flex items-center gap-1.5 text-amber-700 dark:text-amber-400 font-bold">
           <span className="w-2.5 h-2.5 rounded-full bg-amber-500 shadow-xs" /> Pending Approval

@@ -2,8 +2,10 @@ import React, { useState, useEffect } from 'react';
 import { apiRequest } from '../../services/api';
 import { BlockedDate, Hall } from '../../types';
 import { Ban, Trash2, Plus, Calendar } from 'lucide-react';
+import { useToast } from '../../contexts/ToastContext';
 
 export const AdminBlockedDatesPage: React.FC = () => {
+  const { toast, confirmAction } = useToast();
   const [blockedDates, setBlockedDates] = useState<BlockedDate[]>([]);
   const [halls, setHalls] = useState<Hall[]>([]);
   const [loading, setLoading] = useState(true);
@@ -53,19 +55,27 @@ export const AdminBlockedDatesPage: React.FC = () => {
       setStartDate('');
       setEndDate('');
       setDescription('');
+      toast.success('Date range blocked.');
       loadData();
     } catch (err: any) {
-      alert(err.message || 'Failed to block date');
+      toast.error(err.message || 'Failed to block date');
     }
   };
 
   const handleDelete = async (id: string) => {
-    if (!window.confirm('Are you sure you want to unblock this date range?')) return;
+    const confirmed = await confirmAction({
+      title: 'Unblock Dates',
+      message: 'Remove this blocked date range?',
+      confirmText: 'Unblock',
+      danger: true,
+    });
+    if (!confirmed) return;
     try {
       await apiRequest(`/blocked-dates/${id}`, { method: 'DELETE' });
+      toast.success('Date range unblocked.');
       loadData();
     } catch (err: any) {
-      alert(err.message || 'Failed to unblock');
+      toast.error(err.message || 'Failed to unblock');
     }
   };
 
@@ -83,7 +93,7 @@ export const AdminBlockedDatesPage: React.FC = () => {
 
         <button
           onClick={() => setShowAdd(!showAdd)}
-          className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-slate-900 text-white dark:bg-slate-800 font-semibold text-xs shadow-xs transition"
+          className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-blue-900 hover:bg-blue-800 dark:bg-amber-500 dark:hover:bg-amber-400 dark:text-slate-950 text-white font-semibold text-xs shadow-xs transition cursor-pointer"
         >
           <Plus className="w-3.5 h-3.5" />
           <span>{showAdd ? 'Close Form' : 'Block New Date Range'}</span>
@@ -188,7 +198,7 @@ export const AdminBlockedDatesPage: React.FC = () => {
             </button>
             <button
               type="submit"
-              className="px-5 py-2 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-xs font-semibold"
+              className="px-5 py-2 rounded-xl bg-blue-900 hover:bg-blue-800 dark:bg-amber-500 dark:hover:bg-amber-400 dark:text-slate-950 text-white text-xs font-semibold cursor-pointer"
             >
               Save Block Period
             </button>

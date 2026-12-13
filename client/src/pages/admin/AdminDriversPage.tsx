@@ -1,6 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import { apiRequest } from '../../services/api';
 import { useAuth } from '../../contexts/AuthContext';
+import { useToast } from '../../contexts/ToastContext';
 import { Driver } from '../../types';
 import {
   ShieldCheck,
@@ -18,6 +19,7 @@ import {
 
 export const AdminDriversPage: React.FC = () => {
   const { isAdmin } = useAuth();
+  const { toast, confirmAction } = useToast();
   const [drivers, setDrivers] = useState<Driver[]>([]);
   const [loading, setLoading] = useState(true);
   const [search, setSearch] = useState('');
@@ -129,14 +131,19 @@ export const AdminDriversPage: React.FC = () => {
   };
 
   const handleDelete = async (driver: Driver) => {
-    if (!window.confirm(`Delete driver "${driver.name}" (${driver.licenseNumber}) from Driver Master?`)) {
-      return;
-    }
+    const confirmed = await confirmAction({
+      title: 'Delete Driver',
+      message: `Delete driver "${driver.name}" (${driver.licenseNumber})?`,
+      confirmText: 'Delete',
+      danger: true,
+    });
+    if (!confirmed) return;
     try {
       await apiRequest(`/drivers/${driver.id}`, { method: 'DELETE' });
+      toast.success(`Driver ${driver.name} removed.`);
       await loadDrivers();
     } catch (err: any) {
-      alert(err.message || 'Could not delete driver.');
+      toast.error(err.message || 'Could not delete driver.');
     }
   };
 
@@ -181,7 +188,7 @@ export const AdminDriversPage: React.FC = () => {
           <button
             type="button"
             onClick={openCreateModal}
-            className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-xs font-bold shadow-md shadow-blue-500/20 transition cursor-pointer"
+            className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-blue-900 hover:bg-blue-800 dark:bg-amber-500 dark:hover:bg-amber-400 dark:text-slate-950 text-white text-xs font-bold shadow-md transition cursor-pointer"
           >
             <Plus className="w-4 h-4" />
             <span>Add Campus Driver</span>

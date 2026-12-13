@@ -1,6 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import { apiRequest, downloadFile } from '../../services/api';
 import { useAuth } from '../../contexts/AuthContext';
+import { useToast } from '../../contexts/ToastContext';
 import {
   Archive,
   Trash2,
@@ -63,6 +64,7 @@ interface DataArchivalManagerProps {
 
 export const DataArchivalManager: React.FC<DataArchivalManagerProps> = ({ onDataPurged }) => {
   const { isSuperAdmin } = useAuth();
+  const { toast } = useToast();
 
   const [metrics, setMetrics] = useState<StorageMetrics | null>(null);
   const [loadingMetrics, setLoadingMetrics] = useState(false);
@@ -189,7 +191,7 @@ export const DataArchivalManager: React.FC<DataArchivalManagerProps> = ({ onData
 
   const handlePurgeRange = async () => {
     if (confirmationInput !== 'DELETE-CONFIRMED') {
-      alert('Please type DELETE-CONFIRMED in exact uppercase to verify.');
+      toast.error('Please type DELETE-CONFIRMED in exact uppercase to verify.');
       return;
     }
 
@@ -223,7 +225,7 @@ export const DataArchivalManager: React.FC<DataArchivalManagerProps> = ({ onData
       await loadRangePreview();
       if (onDataPurged) onDataPurged();
     } catch (err: any) {
-      alert(err.message || 'Failed to purge data.');
+      toast.error(err.message || 'Failed to purge data.');
     } finally {
       setPurging(false);
     }
@@ -231,7 +233,7 @@ export const DataArchivalManager: React.FC<DataArchivalManagerProps> = ({ onData
 
   const handlePurgeOrphans = async () => {
     if (confirmationInput !== 'DELETE-CONFIRMED') {
-      alert('Please type DELETE-CONFIRMED to clean orphan files.');
+      toast.error('Please type DELETE-CONFIRMED to clean orphan files.');
       return;
     }
 
@@ -258,7 +260,7 @@ export const DataArchivalManager: React.FC<DataArchivalManagerProps> = ({ onData
 
       await loadMetrics();
     } catch (err: any) {
-      alert(err.message || 'Failed to clean orphan storage.');
+      toast.error(err.message || 'Failed to clean orphan storage.');
     } finally {
       setPurging(false);
     }
