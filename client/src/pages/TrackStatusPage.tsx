@@ -2,6 +2,7 @@ import React, { useState, useEffect } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import {
   Search,
+  Check,
   CheckCircle2,
   Clock,
   XCircle,
@@ -45,49 +46,70 @@ const StepIcon: React.FC<{ state: StepState }> = ({ state }) => {
   switch (state) {
     case 'DONE':
       return (
-        <div className="w-9 h-9 rounded-full bg-emerald-100 dark:bg-emerald-950/60 border-2 border-emerald-500 text-emerald-600 dark:text-emerald-400 flex items-center justify-center shrink-0 shadow-xs">
-          <CheckCircle2 className="w-5 h-5" />
+        <div className="w-9 h-9 rounded-full bg-emerald-500 border-2 border-emerald-400 text-white flex items-center justify-center shrink-0 shadow-md shadow-emerald-500/30">
+          <Check className="w-5 h-5 stroke-[2.75]" />
         </div>
       );
     case 'WAITING':
       return (
-        <div className="w-9 h-9 rounded-full bg-amber-100 dark:bg-amber-950/60 border-2 border-amber-500 text-amber-600 dark:text-amber-400 flex items-center justify-center shrink-0 animate-pulse shadow-xs">
-          <Clock className="w-5 h-5" />
+        <div className="w-9 h-9 rounded-full bg-rose-500/15 dark:bg-rose-950/70 border-2 border-rose-500 text-rose-600 dark:text-rose-400 flex items-center justify-center shrink-0 ring-4 ring-rose-500/15 animate-pulse shadow-xs">
+          <Clock className="w-4 h-4" />
         </div>
       );
     case 'REJECTED':
       return (
-        <div className="w-9 h-9 rounded-full bg-rose-100 dark:bg-rose-950/60 border-2 border-rose-500 text-rose-600 dark:text-rose-400 flex items-center justify-center shrink-0 shadow-xs">
+        <div className="w-9 h-9 rounded-full bg-rose-600 border-2 border-rose-400 text-white flex items-center justify-center shrink-0 shadow-md shadow-rose-500/30">
           <XCircle className="w-5 h-5" />
         </div>
       );
     default:
       return (
-        <div className="w-9 h-9 rounded-full bg-slate-100 dark:bg-slate-800 border-2 border-slate-300 dark:border-slate-700 text-slate-400 flex items-center justify-center shrink-0">
-          <PauseCircle className="w-5 h-5" />
+        <div className="w-9 h-9 rounded-full bg-rose-500/10 dark:bg-rose-950/40 border-2 border-rose-500/70 text-rose-500 dark:text-rose-400 flex items-center justify-center shrink-0">
+          <PauseCircle className="w-4 h-4" />
         </div>
       );
   }
+};
+
+const StepConnector: React.FC<{ completed: boolean }> = ({ completed }) => (
+  <div
+    className={`w-0.5 flex-1 min-h-[20px] my-1 rounded-full transition-colors duration-300 ${
+      completed
+        ? 'bg-emerald-500 shadow-[0_0_8px_rgba(16,185,129,0.45)]'
+        : 'bg-rose-500/75 dark:bg-rose-500/60'
+    }`}
+  />
+);
+
+const getStepCardClass = (state: StepState) => {
+  if (state === 'DONE') {
+    return 'border-emerald-300 dark:border-emerald-700/80 bg-emerald-50/50 dark:bg-emerald-950/20';
+  }
+  if (state === 'WAITING') {
+    return 'border-rose-400 dark:border-rose-700 bg-rose-50/50 dark:bg-rose-950/20 ring-1 ring-rose-500/20';
+  }
+  return 'border-rose-300/80 dark:border-rose-900/70 bg-rose-50/30 dark:bg-rose-950/10';
 };
 
 const stepBadge = (state: StepState, customLabel?: string) => {
   switch (state) {
     case 'DONE':
       return (
-        <span className="text-[11px] font-bold px-2.5 py-0.5 rounded-full bg-emerald-100 text-emerald-800 dark:bg-emerald-950/70 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-800">
-          ✅ {customLabel || 'Approved / Completed'}
+        <span className="inline-flex items-center gap-1 text-[11px] font-bold px-2.5 py-0.5 rounded-full bg-emerald-100 text-emerald-800 dark:bg-emerald-950/80 dark:text-emerald-300 border border-emerald-300 dark:border-emerald-700">
+          <Check className="w-3 h-3 stroke-[2.75]" />
+          <span>{customLabel || 'Approved / Completed'}</span>
         </span>
       );
     case 'WAITING':
       return (
-        <span className="text-[11px] font-bold px-2.5 py-0.5 rounded-full bg-amber-100 text-amber-800 dark:bg-amber-950/70 dark:text-amber-300 border border-amber-200 dark:border-amber-800">
-          ⏳ {customLabel || 'Waiting / Pending Action'}
+        <span className="text-[11px] font-bold px-2.5 py-0.5 rounded-full bg-rose-100 text-rose-800 dark:bg-rose-950/80 dark:text-rose-300 border border-rose-300 dark:border-rose-700">
+          ⏳ {customLabel || 'Pending Action'}
         </span>
       );
     case 'REJECTED':
       return (
-        <span className="text-[11px] font-bold px-2.5 py-0.5 rounded-full bg-rose-100 text-rose-800 dark:bg-rose-950/70 dark:text-rose-300 border border-rose-200 dark:border-rose-800">
-          ❌ {customLabel || 'Not Approved / Rejected'}
+        <span className="text-[11px] font-bold px-2.5 py-0.5 rounded-full bg-rose-600 text-white border border-rose-500">
+          ✕ {customLabel || 'Not Approved / Rejected'}
         </span>
       );
     case 'SKIPPED':
@@ -98,8 +120,8 @@ const stepBadge = (state: StepState, customLabel?: string) => {
       );
     default:
       return (
-        <span className="text-[11px] font-semibold px-2.5 py-0.5 rounded-full bg-slate-100 text-slate-500 dark:bg-slate-800 dark:text-slate-400 border border-slate-200 dark:border-slate-700">
-          ⏸️ {customLabel || 'Waiting for Previous Stage'}
+        <span className="text-[11px] font-bold px-2.5 py-0.5 rounded-full bg-rose-100/80 text-rose-700 dark:bg-rose-950/60 dark:text-rose-300 border border-rose-200 dark:border-rose-800">
+          ⏳ {customLabel || 'Waiting for Previous Stage'}
         </span>
       );
   }
@@ -438,11 +460,15 @@ export const TrackStatusPage: React.FC = () => {
                         Stage-by-Stage Approval Progress
                       </h3>
 
-                      <div className="space-y-5 relative">
+                      <div className="flex flex-col">
                         {/* STAGE 1: APPLICATION SUBMITTED */}
                         <div className="flex gap-4">
-                          <StepIcon state={tl.stage1State} />
-                          <div className="flex-1 p-4 rounded-2xl border border-slate-200 dark:border-slate-800 bg-slate-50/70 dark:bg-slate-800/40 space-y-2">
+                          <div className="flex flex-col items-center shrink-0">
+                            <StepIcon state={tl.stage1State} />
+                            <StepConnector completed={tl.stage2State === 'DONE'} />
+                          </div>
+                          <div className="flex-1 pb-5">
+                            <div className={`p-4 rounded-2xl border space-y-2 transition-colors ${getStepCardClass(tl.stage1State)}`}>
                             <div className="flex flex-wrap items-center justify-between gap-2">
                               <h4 className="text-sm font-bold text-slate-900 dark:text-white">
                                 1. Request Submitted
@@ -475,21 +501,18 @@ export const TrackStatusPage: React.FC = () => {
                                 <span>Store Option: {hasStore ? 'Ticked (Included)' : 'Not Requested'}</span>
                               </span>
                             </div>
+                            </div>
                           </div>
                         </div>
 
                         {/* STAGE 2: TRANSPORT MANAGER */}
                         <div className="flex gap-4">
-                          <StepIcon state={tl.stage2State} />
-                          <div
-                            className={`flex-1 p-4 rounded-2xl border space-y-2 ${
-                              tl.stage2State === 'WAITING'
-                                ? 'border-amber-300 dark:border-amber-700 bg-amber-50/50 dark:bg-amber-950/20'
-                                : tl.stage2State === 'DONE'
-                                ? 'border-emerald-200 dark:border-emerald-800/70 bg-emerald-50/40 dark:bg-emerald-950/20'
-                                : 'border-slate-200 dark:border-slate-800 bg-slate-50/70 dark:bg-slate-800/40'
-                            }`}
-                          >
+                          <div className="flex flex-col items-center shrink-0">
+                            <StepIcon state={tl.stage2State} />
+                            <StepConnector completed={tl.stage2State === 'DONE' && tl.stage3State === 'DONE'} />
+                          </div>
+                          <div className="flex-1 pb-5">
+                            <div className={`p-4 rounded-2xl border space-y-2 transition-colors ${getStepCardClass(tl.stage2State)}`}>
                             <div className="flex flex-wrap items-center justify-between gap-2">
                               <h4 className="text-sm font-bold text-slate-900 dark:text-white">
                                 2. Transport Manager (Vehicle &amp; Driver)
@@ -498,7 +521,7 @@ export const TrackStatusPage: React.FC = () => {
                             </div>
 
                             {tl.stage2State === 'WAITING' ? (
-                              <p className="text-xs text-amber-900 dark:text-amber-200">
+                              <p className="text-xs text-rose-800 dark:text-rose-200">
                                 Waiting for <strong>Transport Manager</strong> to assign a vehicle &amp; driver.
                               </p>
                             ) : tl.stage2State === 'DONE' ? (
@@ -522,25 +545,20 @@ export const TrackStatusPage: React.FC = () => {
                                 )}
                               </div>
                             ) : (
-                              <p className="text-xs text-slate-500">Booking was cancelled prior to vehicle allocation.</p>
+                              <p className="text-xs text-rose-700 dark:text-rose-300">Booking was cancelled prior to vehicle allocation.</p>
                             )}
+                            </div>
                           </div>
                         </div>
 
                         {/* STAGE 3: PRINCIPAL DECISION */}
                         <div className="flex gap-4">
-                          <StepIcon state={tl.stage3State} />
-                          <div
-                            className={`flex-1 p-4 rounded-2xl border space-y-2 ${
-                              tl.stage3State === 'WAITING'
-                                ? 'border-indigo-300 dark:border-indigo-700 bg-indigo-50/50 dark:bg-indigo-950/20'
-                                : tl.stage3State === 'DONE'
-                                ? 'border-emerald-200 dark:border-emerald-800/70 bg-emerald-50/40 dark:bg-emerald-950/20'
-                                : tl.stage3State === 'REJECTED'
-                                ? 'border-rose-300 dark:border-rose-800 bg-rose-50/60 dark:bg-rose-950/20'
-                                : 'border-slate-200 dark:border-slate-800 bg-slate-50/70 dark:bg-slate-800/40'
-                            }`}
-                          >
+                          <div className="flex flex-col items-center shrink-0">
+                            <StepIcon state={tl.stage3State} />
+                            <StepConnector completed={tl.stage3State === 'DONE' && tl.stage4State === 'DONE'} />
+                          </div>
+                          <div className="flex-1 pb-5">
+                            <div className={`p-4 rounded-2xl border space-y-2 transition-colors ${getStepCardClass(tl.stage3State)}`}>
                             <div className="flex flex-wrap items-center justify-between gap-2">
                               <h4 className="text-sm font-bold text-slate-900 dark:text-white">
                                 3. Principal (Final Approval)
@@ -549,12 +567,12 @@ export const TrackStatusPage: React.FC = () => {
                             </div>
 
                             {tl.stage3State === 'UPCOMING' && (
-                              <p className="text-xs text-slate-500">
+                              <p className="text-xs text-rose-700/90 dark:text-rose-300/80">
                                 Pending Stage 1 vehicle allocation before Principal review.
                               </p>
                             )}
                             {tl.stage3State === 'WAITING' && (
-                              <p className="text-xs text-indigo-900 dark:text-indigo-200">
+                              <p className="text-xs text-rose-800 dark:text-rose-200">
                                 Vehicle assigned — waiting for <strong>Principal</strong> approval.
                               </p>
                             )}
@@ -584,13 +602,16 @@ export const TrackStatusPage: React.FC = () => {
                                 )}
                               </div>
                             )}
+                            </div>
                           </div>
                         </div>
 
                         {/* STAGE 4: FINAL COPIES & DEPARTMENT DISPATCH */}
                         <div className="flex gap-4">
-                          <StepIcon state={tl.stage4State} />
-                          <div className="flex-1 p-4 rounded-2xl border border-slate-200 dark:border-slate-800 bg-slate-50/70 dark:bg-slate-800/40 space-y-3">
+                          <div className="flex flex-col items-center shrink-0">
+                            <StepIcon state={tl.stage4State} />
+                          </div>
+                          <div className={`flex-1 p-4 rounded-2xl border space-y-3 transition-colors ${getStepCardClass(tl.stage4State)}`}>
                             <div className="flex flex-wrap items-center justify-between gap-2">
                               <h4 className="text-sm font-bold text-slate-900 dark:text-white">
                                 4. Gate Pass PDF &amp; Department Copies
@@ -697,7 +718,7 @@ export const TrackStatusPage: React.FC = () => {
                         {(isAdmin || isPrincipal) && (
                           <Link
                             to={`/admin/pending?booking=${encodeURIComponent(selectedBooking.bookingId)}`}
-                            className="px-4 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white font-bold text-xs shadow-xs transition"
+                            className="px-4 py-2 rounded-xl bg-blue-900 hover:bg-blue-800 dark:bg-amber-500 dark:hover:bg-amber-400 dark:text-slate-950 text-white font-bold text-xs shadow-xs transition"
                           >
                             Review in Action Queue ➔
                           </Link>
