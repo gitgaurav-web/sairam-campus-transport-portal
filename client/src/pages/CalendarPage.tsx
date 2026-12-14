@@ -136,70 +136,47 @@ export const CalendarPage: React.FC = () => {
       </div>
 
       {/* Filter Toolbar: Category & Vehicle Selectors */}
-      <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4 p-4 rounded-3xl bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-800">
-        {/* Category Pills */}
-        <div className="flex items-center gap-1.5 overflow-x-auto pb-1 lg:pb-0 scrollbar-thin">
-          <span className="text-[11px] font-bold uppercase tracking-wider text-slate-400 shrink-0 mr-1">
+      <div className="flex flex-col xl:flex-row xl:items-center justify-between gap-3.5 p-4 rounded-3xl bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-800">
+        {/* Category Pills (Wrap cleanly without horizontal scrollbar clipping) */}
+        <div className="flex flex-wrap items-center gap-2">
+          <span className="text-[11px] font-bold uppercase tracking-wider text-slate-400 shrink-0 mr-0.5">
             Category:
           </span>
-          <button
-            type="button"
-            onClick={() => setVehicleTypeFilter('ALL')}
-            className={`px-3 py-1.5 rounded-xl text-xs font-bold transition shrink-0 cursor-pointer ${
-              vehicleTypeFilter === 'ALL'
-                ? 'bg-blue-900 dark:bg-amber-500 text-white dark:text-slate-950 shadow-xs'
-                : 'bg-white dark:bg-slate-800 text-slate-600 dark:text-slate-300 hover:bg-slate-100 border border-slate-200 dark:border-slate-700'
-            }`}
-          >
-            All Categories
-          </button>
-          <button
-            type="button"
-            onClick={() => setVehicleTypeFilter('BUS')}
-            className={`px-3 py-1.5 rounded-xl text-xs font-bold flex items-center gap-1.5 transition shrink-0 cursor-pointer ${
-              vehicleTypeFilter === 'BUS'
-                ? 'bg-blue-900 dark:bg-amber-500 text-white dark:text-slate-950 shadow-xs'
-                : 'bg-white dark:bg-slate-800 text-slate-600 dark:text-slate-300 hover:bg-slate-100 border border-slate-200 dark:border-slate-700'
-            }`}
-          >
-            <Bus className="w-3 h-3" />
-            <span>College Buses (55-Seater)</span>
-          </button>
-          <button
-            type="button"
-            onClick={() => setVehicleTypeFilter('CAR')}
-            className={`px-3 py-1.5 rounded-xl text-xs font-bold flex items-center gap-1.5 transition shrink-0 cursor-pointer ${
-              vehicleTypeFilter === 'CAR'
-                ? 'bg-blue-900 dark:bg-amber-500 text-white dark:text-slate-950 shadow-xs'
-                : 'bg-white dark:bg-slate-800 text-slate-600 dark:text-slate-300 hover:bg-slate-100 border border-slate-200 dark:border-slate-700'
-            }`}
-          >
-            <Car className="w-3 h-3" />
-            <span>Staff Cars</span>
-          </button>
-          <button
-            type="button"
-            onClick={() => setVehicleTypeFilter('VAN')}
-            className={`px-3 py-1.5 rounded-xl text-xs font-bold flex items-center gap-1.5 transition shrink-0 cursor-pointer ${
-              vehicleTypeFilter === 'VAN'
-                ? 'bg-blue-900 dark:bg-amber-500 text-white dark:text-slate-950 shadow-xs'
-                : 'bg-white dark:bg-slate-800 text-slate-600 dark:text-slate-300 hover:bg-slate-100 border border-slate-200 dark:border-slate-700'
-            }`}
-          >
-            <Users className="w-3 h-3" />
-            <span>Academic Vans</span>
-          </button>
+          {[
+            { id: 'ALL' as const, label: 'All Categories', icon: null },
+            { id: 'BUS' as const, label: 'College Buses (55-Seater)', icon: Bus },
+            { id: 'CAR' as const, label: 'Staff Cars', icon: Car },
+            { id: 'VAN' as const, label: 'Academic Vans', icon: Users },
+          ].map((cat) => {
+            const Icon = cat.icon;
+            const active = vehicleTypeFilter === cat.id;
+            return (
+              <button
+                key={cat.id}
+                type="button"
+                onClick={() => setVehicleTypeFilter(cat.id)}
+                className={`px-3 py-1.5 rounded-xl text-xs font-bold flex items-center gap-1.5 transition shrink-0 cursor-pointer ${
+                  active
+                    ? 'bg-blue-900 dark:bg-amber-500 text-white dark:text-slate-950 shadow-xs'
+                    : 'bg-white dark:bg-slate-800 text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-700 border border-slate-200 dark:border-slate-700'
+                }`}
+              >
+                {Icon && <Icon className="w-3.5 h-3.5 shrink-0" />}
+                <span>{cat.label}</span>
+              </button>
+            );
+          })}
         </div>
 
         {/* Specific Fleet Unit Selector */}
-        <div className="flex items-center gap-2 self-start lg:self-auto">
+        <div className="flex flex-wrap sm:flex-nowrap items-center gap-2 min-w-0 xl:shrink-0">
           <span className="text-[11px] font-bold uppercase tracking-wider text-slate-400 shrink-0">
             Focus Vehicle:
           </span>
           <select
             value={selectedVehicleId}
             onChange={(e) => handleVehicleChange(e.target.value)}
-            className="px-3 py-1.5 rounded-xl text-xs font-semibold bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-slate-900 dark:text-white focus:outline-hidden focus:ring-2 focus:ring-blue-500"
+            className="w-full sm:w-auto max-w-full min-w-0 px-3 py-1.5 rounded-xl text-xs font-semibold bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-slate-900 dark:text-white focus:outline-hidden focus:ring-2 focus:ring-blue-500"
           >
             <option value="ALL">All Campus Vehicles ({vehicles.length})</option>
             {displayedVehicles.map((v) => (
