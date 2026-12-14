@@ -74,7 +74,7 @@ export const BookingRequestPage: React.FC = () => {
     const isInvalid = !!fieldErrors[fieldName];
     return `w-full ${extraClasses} py-2.5 rounded-xl text-xs font-medium outline-hidden transition ${
       isInvalid
-        ? 'border-2 border-rose-500 ring-2 ring-rose-500/20 bg-rose-50/70 dark:bg-rose-950/40 text-rose-950 dark:text-rose-100 placeholder:text-rose-400'
+        ? 'border border-amber-500/80 ring-2 ring-amber-500/20 bg-amber-50/50 dark:bg-amber-950/20 text-slate-900 dark:text-white placeholder:text-slate-400'
         : 'border border-slate-200 dark:border-slate-700 bg-slate-50/50 dark:bg-slate-800 text-slate-900 dark:text-white focus:ring-2 focus:ring-blue-500'
     }`;
   };
@@ -455,17 +455,17 @@ export const BookingRequestPage: React.FC = () => {
       </div>
 
       {error && (
-        <div className="p-5 rounded-2xl bg-rose-50 dark:bg-rose-950/40 border-2 border-rose-300 dark:border-rose-800 shadow-md space-y-3 animate-fadeIn">
+        <div className="p-5 rounded-2xl bg-amber-50/80 dark:bg-amber-950/25 border border-amber-300/80 dark:border-amber-700/60 shadow-md space-y-3 animate-fadeIn">
           <div className="flex items-start justify-between gap-3">
             <div className="flex items-start gap-3">
-              <div className="w-8 h-8 rounded-xl bg-rose-100 dark:bg-rose-900/60 text-rose-600 dark:text-rose-400 flex items-center justify-center shrink-0">
+              <div className="w-8 h-8 rounded-xl bg-amber-100 dark:bg-amber-900/50 text-amber-700 dark:text-amber-400 flex items-center justify-center shrink-0">
                 <AlertCircle className="w-5 h-5" />
               </div>
               <div>
-                <h3 className="text-sm font-bold text-rose-900 dark:text-rose-100">
+                <h3 className="text-sm font-bold text-amber-950 dark:text-amber-100">
                   Missing Required Information
                 </h3>
-                <p className="text-xs text-rose-700 dark:text-rose-300 mt-0.5">
+                <p className="text-xs text-amber-800 dark:text-amber-300 mt-0.5">
                   {error}
                 </p>
               </div>
@@ -474,7 +474,7 @@ export const BookingRequestPage: React.FC = () => {
               <button
                 type="button"
                 onClick={() => scrollToField(Object.keys(fieldErrors)[0])}
-                className="px-3 py-1.5 rounded-lg bg-rose-600 hover:bg-rose-700 text-white text-[11px] font-bold shadow-xs transition shrink-0 cursor-pointer"
+                className="px-3 py-1.5 rounded-lg bg-amber-500 hover:bg-amber-400 text-slate-950 text-[11px] font-bold shadow-xs transition shrink-0 cursor-pointer"
               >
                 Go to Missing Field ↓
               </button>
@@ -482,8 +482,8 @@ export const BookingRequestPage: React.FC = () => {
           </div>
 
           {Object.keys(fieldErrors).length > 0 && (
-            <div className="pt-2 border-t border-rose-200 dark:border-rose-900/60 flex flex-wrap items-center gap-1.5">
-              <span className="text-[10px] font-bold uppercase tracking-wider text-rose-600 dark:text-rose-400 mr-1">
+            <div className="pt-2 border-t border-amber-200 dark:border-amber-800/50 flex flex-wrap items-center gap-1.5">
+              <span className="text-[10px] font-bold uppercase tracking-wider text-amber-700 dark:text-amber-400 mr-1">
                 Please complete:
               </span>
               {Object.keys(fieldErrors).map((fKey) => (
@@ -491,9 +491,9 @@ export const BookingRequestPage: React.FC = () => {
                   key={fKey}
                   type="button"
                   onClick={() => scrollToField(fKey)}
-                  className="px-2.5 py-1 rounded-md bg-white dark:bg-rose-950/80 border border-rose-300 dark:border-rose-800 text-[11px] font-semibold text-rose-700 dark:text-rose-300 hover:bg-rose-100 dark:hover:bg-rose-900 transition flex items-center gap-1 cursor-pointer"
+                  className="px-2.5 py-1 rounded-md bg-white dark:bg-slate-900 border border-amber-300 dark:border-amber-700/70 text-[11px] font-semibold text-amber-800 dark:text-amber-300 hover:bg-amber-100 dark:hover:bg-amber-900/40 transition flex items-center gap-1 cursor-pointer"
                 >
-                  <span className="w-1.5 h-1.5 rounded-full bg-rose-500 animate-pulse" />
+                  <span className="w-1.5 h-1.5 rounded-full bg-amber-500 animate-pulse" />
                   <span>{FIELD_LABELS[fKey] || fKey}</span>
                 </button>
               ))}
@@ -539,7 +539,7 @@ export const BookingRequestPage: React.FC = () => {
                 />
               </div>
               {fieldErrors.pickupLocation && (
-                <p className="text-[11px] font-semibold text-rose-600 dark:text-rose-400 mt-1 flex items-center gap-1.5">
+                <p className="text-[11px] font-semibold text-amber-700 dark:text-amber-400 mt-1 flex items-center gap-1.5">
                   <AlertCircle className="w-3.5 h-3.5 shrink-0" />
                   <span>{fieldErrors.pickupLocation}</span>
                 </p>
@@ -565,7 +565,7 @@ export const BookingRequestPage: React.FC = () => {
                 />
               </div>
               {fieldErrors.dropLocation && (
-                <p className="text-[11px] font-semibold text-rose-600 dark:text-rose-400 mt-1 flex items-center gap-1.5">
+                <p className="text-[11px] font-semibold text-amber-700 dark:text-amber-400 mt-1 flex items-center gap-1.5">
                   <AlertCircle className="w-3.5 h-3.5 shrink-0" />
                   <span>{fieldErrors.dropLocation}</span>
                 </p>
@@ -661,7 +661,7 @@ export const BookingRequestPage: React.FC = () => {
                 className={getInputClass('tripTitle', 'px-4')}
               />
               {fieldErrors.tripTitle && (
-                <p className="text-[11px] font-semibold text-rose-600 dark:text-rose-400 mt-1 flex items-center gap-1.5">
+                <p className="text-[11px] font-semibold text-amber-700 dark:text-amber-400 mt-1 flex items-center gap-1.5">
                   <AlertCircle className="w-3.5 h-3.5 shrink-0" />
                   <span>{fieldErrors.tripTitle}</span>
                 </p>
@@ -695,7 +695,7 @@ export const BookingRequestPage: React.FC = () => {
                 <option value="OTHER">Other (Specify Category)</option>
               </select>
               {fieldErrors.tripPurpose && (
-                <p className="text-[11px] font-semibold text-rose-600 dark:text-rose-400 mt-1 flex items-center gap-1.5">
+                <p className="text-[11px] font-semibold text-amber-700 dark:text-amber-400 mt-1 flex items-center gap-1.5">
                   <AlertCircle className="w-3.5 h-3.5 shrink-0" />
                   <span>{fieldErrors.tripPurpose}</span>
                 </p>
@@ -721,7 +721,7 @@ export const BookingRequestPage: React.FC = () => {
                 ))}
               </select>
               {fieldErrors.departmentId && (
-                <p className="text-[11px] font-semibold text-rose-600 dark:text-rose-400 mt-1 flex items-center gap-1.5">
+                <p className="text-[11px] font-semibold text-amber-700 dark:text-amber-400 mt-1 flex items-center gap-1.5">
                   <AlertCircle className="w-3.5 h-3.5 shrink-0" />
                   <span>{fieldErrors.departmentId}</span>
                 </p>
@@ -744,7 +744,7 @@ export const BookingRequestPage: React.FC = () => {
                   className={getInputClass('customPurpose', 'px-4')}
                 />
                 {fieldErrors.customPurpose && (
-                  <p className="text-[11px] font-semibold text-rose-600 dark:text-rose-400 mt-1 flex items-center gap-1.5">
+                  <p className="text-[11px] font-semibold text-amber-700 dark:text-amber-400 mt-1 flex items-center gap-1.5">
                     <AlertCircle className="w-3.5 h-3.5 shrink-0" />
                     <span>{fieldErrors.customPurpose}</span>
                   </p>
@@ -779,7 +779,7 @@ export const BookingRequestPage: React.FC = () => {
                 className={getInputClass('startDate', 'px-4')}
               />
               {fieldErrors.startDate && (
-                <p className="text-[11px] font-semibold text-rose-600 dark:text-rose-400 mt-1 flex items-center gap-1.5">
+                <p className="text-[11px] font-semibold text-amber-700 dark:text-amber-400 mt-1 flex items-center gap-1.5">
                   <AlertCircle className="w-3.5 h-3.5 shrink-0" />
                   <span>{fieldErrors.startDate}</span>
                 </p>
@@ -802,7 +802,7 @@ export const BookingRequestPage: React.FC = () => {
                   className={getInputClass('endDate', 'px-4')}
                 />
                 {fieldErrors.endDate && (
-                  <p className="text-[11px] font-semibold text-rose-600 dark:text-rose-400 mt-1 flex items-center gap-1.5">
+                  <p className="text-[11px] font-semibold text-amber-700 dark:text-amber-400 mt-1 flex items-center gap-1.5">
                     <AlertCircle className="w-3.5 h-3.5 shrink-0" />
                     <span>{fieldErrors.endDate}</span>
                   </p>
@@ -824,7 +824,7 @@ export const BookingRequestPage: React.FC = () => {
                 className={getInputClass('departureTime', 'px-4')}
               />
               {fieldErrors.departureTime && (
-                <p className="text-[11px] font-semibold text-rose-600 dark:text-rose-400 mt-1 flex items-center gap-1.5">
+                <p className="text-[11px] font-semibold text-amber-700 dark:text-amber-400 mt-1 flex items-center gap-1.5">
                   <AlertCircle className="w-3.5 h-3.5 shrink-0" />
                   <span>{fieldErrors.departureTime}</span>
                 </p>
@@ -845,7 +845,7 @@ export const BookingRequestPage: React.FC = () => {
                 className={getInputClass('returnTime', 'px-4')}
               />
               {fieldErrors.returnTime && (
-                <p className="text-[11px] font-semibold text-rose-600 dark:text-rose-400 mt-1 flex items-center gap-1.5">
+                <p className="text-[11px] font-semibold text-amber-700 dark:text-amber-400 mt-1 flex items-center gap-1.5">
                   <AlertCircle className="w-3.5 h-3.5 shrink-0" />
                   <span>{fieldErrors.returnTime}</span>
                 </p>
@@ -1108,7 +1108,7 @@ export const BookingRequestPage: React.FC = () => {
                 className={getInputClass('coordinatorName', 'px-4')}
               />
               {fieldErrors.coordinatorName && (
-                <p className="text-[11px] font-semibold text-rose-600 dark:text-rose-400 mt-1 flex items-center gap-1.5">
+                <p className="text-[11px] font-semibold text-amber-700 dark:text-amber-400 mt-1 flex items-center gap-1.5">
                   <AlertCircle className="w-3.5 h-3.5 shrink-0" />
                   <span>{fieldErrors.coordinatorName}</span>
                 </p>
@@ -1130,7 +1130,7 @@ export const BookingRequestPage: React.FC = () => {
                 className={getInputClass('coordinatorPhone', 'px-4')}
               />
               {fieldErrors.coordinatorPhone && (
-                <p className="text-[11px] font-semibold text-rose-600 dark:text-rose-400 mt-1 flex items-center gap-1.5">
+                <p className="text-[11px] font-semibold text-amber-700 dark:text-amber-400 mt-1 flex items-center gap-1.5">
                   <AlertCircle className="w-3.5 h-3.5 shrink-0" />
                   <span>{fieldErrors.coordinatorPhone}</span>
                 </p>
@@ -1158,13 +1158,13 @@ export const BookingRequestPage: React.FC = () => {
                     ✓ {liveEmailCheck.hint}
                   </p>
                 ) : liveEmailCheck.state === 'invalid' ? (
-                  <p className="text-[11px] font-semibold text-rose-600 dark:text-rose-400 mt-1">
+                  <p className="text-[11px] font-semibold text-amber-700 dark:text-amber-400 mt-1">
                     ✕ {liveEmailCheck.hint}
                   </p>
                 ) : null;
               })()}
               {fieldErrors.email && (
-                <p className="text-[11px] font-semibold text-rose-600 dark:text-rose-400 mt-1 flex items-center gap-1.5">
+                <p className="text-[11px] font-semibold text-amber-700 dark:text-amber-400 mt-1 flex items-center gap-1.5">
                   <AlertCircle className="w-3.5 h-3.5 shrink-0" />
                   <span>{fieldErrors.email}</span>
                 </p>
@@ -1268,7 +1268,7 @@ export const BookingRequestPage: React.FC = () => {
           id="field-acceptedTerms"
           className={`p-6 rounded-3xl border transition-all ${
             fieldErrors.acceptedTerms
-              ? 'border-2 border-rose-500 ring-2 ring-rose-500/20 bg-rose-50/40 dark:bg-rose-950/20 shadow-md shadow-rose-500/10'
+              ? 'border border-amber-500/80 ring-2 ring-amber-500/20 bg-amber-50/40 dark:bg-amber-950/15 shadow-md shadow-amber-500/10'
               : 'bg-slate-50 dark:bg-slate-900/60 border-slate-200 dark:border-slate-800'
           } space-y-4`}
         >
@@ -1309,7 +1309,7 @@ export const BookingRequestPage: React.FC = () => {
             </span>
           </label>
           {fieldErrors.acceptedTerms && (
-            <p className="text-[11px] font-semibold text-rose-600 dark:text-rose-400 flex items-center gap-1.5 animate-fadeIn">
+            <p className="text-[11px] font-semibold text-amber-700 dark:text-amber-400 flex items-center gap-1.5 animate-fadeIn">
               <AlertCircle className="w-3.5 h-3.5 shrink-0" />
               <span>{fieldErrors.acceptedTerms}</span>
             </p>
