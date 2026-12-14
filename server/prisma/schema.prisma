@@ -261,3 +261,14 @@ model AccountOtp {
   usedAt    DateTime?
   createdAt DateTime  @default(now())
 }
+
+model UploadedFile {
+  id           String   @id @default(uuid())
+  filename     String   @unique
+  originalName String
+  mimeType     String
+  size         Int
+  dataBase64   String
+  uploaderId   String?
+  createdAt    DateTime @default(now())
+}

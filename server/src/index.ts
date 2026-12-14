@@ -118,6 +118,8 @@ app.get('/api/health', (_req, res) => {
     status: 'online',
     portal: 'Sri Sairam College of Engineering - Central Transport & Vehicle Reservation Portal',
     demoLoginEnabled: process.env.NODE_ENV !== 'production' || process.env.ALLOW_DEMO_LOGIN === 'true',
+    databasePersistent: /^postgres(ql)?:\/\//i.test(process.env.DATABASE_URL || ''),
+    uploadsPersistent: true,
     allowedEmailDomains: getAllowedEmailDomains(),
     ...isLiveEmailConfigured(),
     timestamp: new Date().toISOString(),

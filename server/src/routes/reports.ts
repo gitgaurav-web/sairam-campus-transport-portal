@@ -341,27 +341,41 @@ router.get('/storage-metrics', authenticate, requireRole('ADMIN', 'SUPER_ADMIN')
       prisma.booking.count({ where: { status: 'CANCELLED' } }),
     ]);
 
-    // Inspect upload directory
+    // Inspect upload directory & DB-backed UploadedFiles
     const uploadDir = getUploadDirectory();
     let totalFiles = 0;
     let totalBytes = 0;
     let orphanFilesCount = 0;
     let orphanBytes = 0;
 
+    const allBookingsWithAttachment = await prisma.booking.findMany({
+      where: { attachmentUrl: { not: null } },
+      select: { attachmentUrl: true },
+    });
+    const activeFilenames = new Set(
+      allBookingsWithAttachment
+        .map((b) => (b.attachmentUrl ? path.basename(b.attachmentUrl.split('?')[0]) : null))
+        .filter(Boolean)
+    );
+
+    const dbFiles = await prisma.uploadedFile.findMany({
+      select: { filename: true, size: true },
+    });
+    const countedNames = new Set<string>();
+    for (const f of dbFiles) {
+      countedNames.add(f.filename);
+      totalFiles++;
+      totalBytes += f.size;
+      if (!activeFilenames.has(f.filename)) {
+        orphanFilesCount++;
+        orphanBytes += f.size;
+      }
+    }
+
     if (fs.existsSync(uploadDir)) {
       const dirEntries = fs.readdirSync(uploadDir);
-      const allBookingsWithAttachment = await prisma.booking.findMany({
-        where: { attachmentUrl: { not: null } },
-        select: { attachmentUrl: true },
-      });
-
-      const activeFilenames = new Set(
-        allBookingsWithAttachment
-          .map((b) => (b.attachmentUrl ? path.basename(b.attachmentUrl.split('?')[0]) : null))
-          .filter(Boolean)
-      );
-
       for (const entry of dirEntries) {
+        if (countedNames.has(entry)) continue;
         try {
           const fullPath = path.join(uploadDir, entry);
           const stat = fs.statSync(fullPath);
@@ -633,26 +647,49 @@ router.post('/purge-range', authenticate, requireRole('ADMIN', 'SUPER_ADMIN'), a
       return;
     }
 
-    // 2. Physical File Cleanup in uploads folder
+    // 2. Physical & DB File Cleanup for purged bookings
     let deletedFilesCount = 0;
     let freedBytes = 0;
     const uploadDir = getUploadDirectory();
+    const filenamesToDelete: string[] = [];
 
     for (const b of matchingBookings) {
       if (b.attachmentUrl) {
+        const cleanFilename = path.basename(b.attachmentUrl.split('?')[0]);
+        filenamesToDelete.push(cleanFilename);
+        let counted = false;
         try {
-          const cleanFilename = path.basename(b.attachmentUrl.split('?')[0]);
+          const dbRow = await prisma.uploadedFile.findUnique({
+            where: { filename: cleanFilename },
+            select: { size: true },
+          });
+          if (dbRow) {
+            freedBytes += dbRow.size;
+            deletedFilesCount++;
+            counted = true;
+          }
+        } catch {}
+
+        try {
           const filePath = path.join(uploadDir, cleanFilename);
           if (filePath.startsWith(uploadDir) && fs.existsSync(filePath)) {
             const stat = fs.statSync(filePath);
-            freedBytes += stat.size;
+            if (!counted) {
+              freedBytes += stat.size;
+              deletedFilesCount++;
+            }
             fs.unlinkSync(filePath);
-            deletedFilesCount++;
           }
         } catch (fileErr) {
           console.error(`Failed to delete physical file for booking ${b.bookingId}:`, fileErr);
         }
       }
+    }
+
+    if (filenamesToDelete.length > 0) {
+      await prisma.uploadedFile.deleteMany({
+        where: { filename: { in: filenamesToDelete } },
+      });
     }
 
     // 3. Delete database records
@@ -696,12 +733,6 @@ router.post('/purge-orphans', authenticate, requireRole('ADMIN', 'SUPER_ADMIN'),
     }
 
     const uploadDir = getUploadDirectory();
-    if (!fs.existsSync(uploadDir)) {
-      res.json({ success: true, deletedCount: 0, freedBytes: 0, formattedFreedBytes: '0 Bytes' });
-      return;
-    }
-
-    const dirEntries = fs.readdirSync(uploadDir);
     const allBookingsWithAttachment = await prisma.booking.findMany({
       where: { attachmentUrl: { not: null } },
       select: { attachmentUrl: true },
@@ -716,17 +747,39 @@ router.post('/purge-orphans', authenticate, requireRole('ADMIN', 'SUPER_ADMIN'),
     let deletedOrphanCount = 0;
     let freedOrphanBytes = 0;
 
-    for (const entry of dirEntries) {
-      if (!activeFilenames.has(entry)) {
-        try {
-          const fullPath = path.join(uploadDir, entry);
-          const stat = fs.statSync(fullPath);
-          if (stat.isFile()) {
-            freedOrphanBytes += stat.size;
-            fs.unlinkSync(fullPath);
-            deletedOrphanCount++;
-          }
-        } catch {}
+    const dbOrphans = await prisma.uploadedFile.findMany({
+      select: { id: true, filename: true, size: true },
+    });
+    const orphanIdsToDelete: string[] = [];
+    const deletedNames = new Set<string>();
+    for (const row of dbOrphans) {
+      if (!activeFilenames.has(row.filename)) {
+        orphanIdsToDelete.push(row.id);
+        deletedNames.add(row.filename);
+        freedOrphanBytes += row.size;
+        deletedOrphanCount++;
+      }
+    }
+    if (orphanIdsToDelete.length > 0) {
+      await prisma.uploadedFile.deleteMany({ where: { id: { in: orphanIdsToDelete } } });
+    }
+
+    if (fs.existsSync(uploadDir)) {
+      const dirEntries = fs.readdirSync(uploadDir);
+      for (const entry of dirEntries) {
+        if (!activeFilenames.has(entry)) {
+          try {
+            const fullPath = path.join(uploadDir, entry);
+            const stat = fs.statSync(fullPath);
+            if (stat.isFile()) {
+              if (!deletedNames.has(entry)) {
+                freedOrphanBytes += stat.size;
+                deletedOrphanCount++;
+              }
+              fs.unlinkSync(fullPath);
+            }
+          } catch {}
+        }
       }
     }
 

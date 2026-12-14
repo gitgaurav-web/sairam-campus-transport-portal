@@ -48,3 +48,31 @@ export async function downloadOfficialBookingPdf(booking: DownloadableBookingRef
   document.body.removeChild(a);
   URL.revokeObjectURL(url);
 }
+
+/**
+ * Fetches an uploaded sanction document with the caller's Bearer token
+ * and opens it cleanly in a new browser tab without exposing tokens in the URL.
+ */
+export async function openAuthorizedAttachment(attachmentUrl: string): Promise<void> {
+  const token = getAuthToken();
+  const headers: Record<string, string> = {};
+  if (token) {
+    headers.Authorization = `Bearer ${token}`;
+  }
+
+  const res = await fetch(attachmentUrl, { method: 'GET', headers });
+  if (!res.ok) {
+    const errText = await res.text().catch(() => '');
+    try {
+      const parsed = JSON.parse(errText);
+      throw new Error(parsed.error || `Unable to open document (${res.status})`);
+    } catch {
+      throw new Error(errText || `Unable to open document (${res.status})`);
+    }
+  }
+
+  const blob = await res.blob();
+  const objUrl = URL.createObjectURL(blob);
+  window.open(objUrl, '_blank', 'noopener,noreferrer');
+  setTimeout(() => URL.revokeObjectURL(objUrl), 60000);
+}

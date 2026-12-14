@@ -3,12 +3,14 @@ import multer from 'multer';
 import path from 'path';
 import fs from 'fs';
 import jwt from 'jsonwebtoken';
-import { authenticate } from '../middleware/auth';
+import { authenticate, AuthRequest } from '../middleware/auth';
 import { getJwtSecret } from '../utils/jwt';
+import { apiMutationRateLimiter } from '../middleware/rateLimiter';
+import { prisma } from '../prisma';
 
 const router = Router();
 
-// Ensure uploads folder exists (Configurable via UPLOADS_DIR for persistent volumes)
+// Legacy uploads directory path (kept for fallback / cleanup on local environments)
 export const getUploadDirectory = (): string => {
   const dir = process.env.UPLOADS_DIR ? path.resolve(process.env.UPLOADS_DIR) : path.join(process.cwd(), 'uploads');
   if (!fs.existsSync(dir)) {
@@ -17,20 +19,9 @@ export const getUploadDirectory = (): string => {
   return dir;
 };
 
-const storage = multer.diskStorage({
-  destination: (_req, _file, cb) => {
-    cb(null, getUploadDirectory());
-  },
-  filename: (req: any, file, cb) => {
-    const ext = path.extname(file.originalname);
-    const uploaderId = req.user?.id || 'anon';
-    const uniqueSuffix = `u-${uploaderId}-${Date.now()}-${Math.round(Math.random() * 1e9)}${ext}`;
-    cb(null, uniqueSuffix);
-  },
-});
-
+// Store in memory temporarily so we can validate magic bytes and persist directly to PostgreSQL/SQLite DB
 const upload = multer({
-  storage,
+  storage: multer.memoryStorage(),
   limits: { fileSize: 10 * 1024 * 1024 }, // 10MB limit
   fileFilter: (_req, file, cb) => {
     const allowedExts = ['.pdf', '.png', '.jpg', '.jpeg', '.doc', '.docx'];
@@ -55,37 +46,24 @@ const upload = multer({
   },
 });
 
-// Security: Verify file signature (magic bytes) to prevent extension spoofing
-function verifyFileSignature(filePath: string, ext: string): boolean {
+// Security: Verify file signature (magic bytes) directly from uploaded buffer
+function verifyBufferSignature(buffer: Buffer, ext: string): boolean {
   try {
-    const buffer = Buffer.alloc(8);
-    const fd = fs.openSync(filePath, 'r');
-    fs.readSync(fd, buffer, 0, 8, 0);
-    fs.closeSync(fd);
-
+    if (!buffer || buffer.length < 4) return false;
     const cleanExt = ext.toLowerCase();
 
-    // PDF: %PDF- (0x25 0x50 0x44 0x46)
     if (cleanExt === '.pdf') {
       return buffer.slice(0, 4).toString('ascii') === '%PDF';
     }
-
-    // PNG: 89 50 4E 47 0D 0A 1A 0A
     if (cleanExt === '.png') {
-      return buffer[0] === 0x89 && buffer[1] === 0x50 && buffer[2] === 0x4e && buffer[3] === 0x47;
+      return buffer.length >= 8 && buffer[0] === 0x89 && buffer[1] === 0x50 && buffer[2] === 0x4e && buffer[3] === 0x47;
     }
-
-    // JPEG / JPG: FF D8 FF
     if (cleanExt === '.jpg' || cleanExt === '.jpeg') {
       return buffer[0] === 0xff && buffer[1] === 0xd8 && buffer[2] === 0xff;
     }
-
-    // DOCX (ZIP container: 50 4B 03 04)
     if (cleanExt === '.docx') {
       return buffer[0] === 0x50 && buffer[1] === 0x4b && buffer[2] === 0x03 && buffer[3] === 0x04;
     }
-
-    // Legacy DOC (Compound File Binary Format: D0 CF 11 E0)
     if (cleanExt === '.doc') {
       return buffer[0] === 0xd0 && buffer[1] === 0xcf && buffer[2] === 0x11 && buffer[3] === 0xe0;
     }
@@ -97,9 +75,7 @@ function verifyFileSignature(filePath: string, ext: string): boolean {
   }
 }
 
-import { apiMutationRateLimiter } from '../middleware/rateLimiter';
-
-router.post('/', authenticate, apiMutationRateLimiter, upload.single('file'), (req: Request, res: Response): void => {
+router.post('/', authenticate, apiMutationRateLimiter, upload.single('file'), async (req: AuthRequest, res: Response): Promise<void> => {
   try {
     if (!req.file) {
       res.status(400).json({ error: 'No file uploaded.' });
@@ -107,107 +83,138 @@ router.post('/', authenticate, apiMutationRateLimiter, upload.single('file'), (r
     }
 
     const ext = path.extname(req.file.originalname).toLowerCase();
-    const isValidSignature = verifyFileSignature(req.file.path, ext);
-
-    if (!isValidSignature) {
-      // Security: Clean up spoofed / suspicious file immediately
-      try {
-        if (fs.existsSync(req.file.path)) {
-          fs.unlinkSync(req.file.path);
-        }
-      } catch (cleanupErr) {
-        console.error('Failed to cleanup rejected file:', cleanupErr);
-      }
+    if (!verifyBufferSignature(req.file.buffer, ext)) {
       res.status(400).json({
         error: 'Invalid file content: The file content does not match its declared document type or signature.',
       });
       return;
     }
 
-    const fileUrl = `/uploads/${req.file.filename}`;
+    const uploaderId = req.user?.id || 'anon';
+    const safeFilename = `u-${uploaderId}-${Date.now()}-${Math.round(Math.random() * 1e9)}${ext}`;
+
+    // Persist permanently inside DB so Render Free redeploys/restarts never lose uploaded Sanction Letters
+    await prisma.uploadedFile.create({
+      data: {
+        filename: safeFilename,
+        originalName: req.file.originalname,
+        mimeType: req.file.mimetype,
+        size: req.file.size,
+        dataBase64: req.file.buffer.toString('base64'),
+        uploaderId: req.user?.id || null,
+      },
+    });
+
+    // Best-effort local disk cache (non-fatal if disk is read-only or ephemeral)
+    try {
+      const diskPath = path.join(getUploadDirectory(), safeFilename);
+      fs.writeFileSync(diskPath, req.file.buffer);
+    } catch {
+      // Safe to ignore because DB copy is primary
+    }
+
+    const fileUrl = `/uploads/${safeFilename}`;
     res.json({
       url: fileUrl,
       originalName: req.file.originalname,
       size: req.file.size,
     });
   } catch (error: any) {
+    console.error('Upload failed:', error);
     res.status(500).json({ error: error.message || 'File upload failed.' });
   }
 });
 
-import { prisma } from '../prisma';
+async function serveStoredFile(res: Response, safeFilename: string): Promise<boolean> {
+  const dbFile = await prisma.uploadedFile.findUnique({ where: { filename: safeFilename } });
+  if (dbFile) {
+    const buf = Buffer.from(dbFile.dataBase64, 'base64');
+    const cleanDownloadName = dbFile.originalName.replace(/["\r\n]/g, '_');
+    res.setHeader('Content-Type', dbFile.mimeType || 'application/octet-stream');
+    res.setHeader('Content-Disposition', `inline; filename="${cleanDownloadName}"`);
+    res.send(buf);
+    return true;
+  }
+
+  const diskPath = path.join(getUploadDirectory(), safeFilename);
+  if (fs.existsSync(diskPath)) {
+    res.sendFile(diskPath);
+    return true;
+  }
+
+  res.status(404).json({ error: 'Requested file not found.' });
+  return false;
+}
 
 export async function handleAuthorizedFileDownload(req: Request, res: Response): Promise<void> {
-  const authHeader = req.headers.authorization;
-  const token = (authHeader && authHeader.startsWith('Bearer ')) 
-    ? authHeader.split(' ')[1] 
-    : (req.query.token as string);
-
-  if (!token) {
-    res.status(401).json({ error: 'Authentication required to access permission documents.' });
-    return;
-  }
-
-  let decoded: any;
   try {
-    decoded = jwt.verify(token, getJwtSecret());
-  } catch {
-    res.status(403).json({ error: 'Invalid or expired authentication token.' });
-    return;
-  }
+    const authHeader = req.headers.authorization;
+    const token = (authHeader && authHeader.startsWith('Bearer '))
+      ? authHeader.split(' ')[1]
+      : (req.query.token as string);
 
-  // Confirm user account is active in database
-  const dbUser = await prisma.user.findUnique({
-    where: { id: decoded.id },
-    select: { id: true, role: true, status: true, departmentId: true },
-  });
-
-  if (!dbUser || dbUser.status !== 'ACTIVE') {
-    res.status(403).json({ error: 'User account is inactive or not found.' });
-    return;
-  }
-
-  const safeFilename = path.basename(req.params.filename as string);
-  const filePath = path.join(getUploadDirectory(), safeFilename);
-
-  if (!fs.existsSync(filePath)) {
-    res.status(404).json({ error: 'Requested file not found.' });
-    return;
-  }
-
-  // Admins have campus-wide oversight
-  if (dbUser.role === 'ADMIN' || dbUser.role === 'SUPER_ADMIN') {
-    res.sendFile(filePath);
-    return;
-  }
-
-  // Verify ownership via attached booking if already saved
-  const attachedBooking = await prisma.booking.findFirst({
-    where: { attachmentUrl: { contains: safeFilename } },
-  });
-
-  if (attachedBooking) {
-    const isOwner = attachedBooking.userId === dbUser.id;
-    const isSameDept = Boolean(dbUser.departmentId && attachedBooking.departmentId === dbUser.departmentId);
-    if (!isOwner && !isSameDept) {
-      res.status(403).json({
-        error: 'Access denied: You are not authorized to view permission documents belonging to other faculty or departments.',
-      });
+    if (!token) {
+      res.status(401).json({ error: 'Authentication required to access permission documents.' });
       return;
     }
-    res.sendFile(filePath);
-    return;
-  }
 
-  // For unattached files, verify that the requester is the original uploader (encoded in filename prefix)
-  if (safeFilename.startsWith(`u-${dbUser.id}-`)) {
-    res.sendFile(filePath);
-    return;
-  }
+    let decoded: any;
+    try {
+      decoded = jwt.verify(token, getJwtSecret());
+    } catch {
+      res.status(403).json({ error: 'Invalid or expired authentication token.' });
+      return;
+    }
 
-  res.status(403).json({
-    error: 'Access denied: You are not authorized to access this permission document.',
-  });
+    const dbUser = await prisma.user.findUnique({
+      where: { id: decoded.id },
+      select: { id: true, role: true, status: true, departmentId: true },
+    });
+
+    if (!dbUser || dbUser.status !== 'ACTIVE') {
+      res.status(403).json({ error: 'User account is inactive or not found.' });
+      return;
+    }
+
+    const safeFilename = path.basename(req.params.filename as string);
+
+    // Transport Admins, Master Admin, Principal, and Read-Only COO can inspect all attached sanction letters
+    if (['ADMIN', 'SUPER_ADMIN', 'PRINCIPAL', 'EXECUTIVE'].includes(dbUser.role)) {
+      await serveStoredFile(res, safeFilename);
+      return;
+    }
+
+    // Verify ownership via attached booking if already saved
+    const attachedBooking = await prisma.booking.findFirst({
+      where: { attachmentUrl: { contains: safeFilename } },
+    });
+
+    if (attachedBooking) {
+      const isOwner = attachedBooking.userId === dbUser.id;
+      const isSameDept = Boolean(dbUser.departmentId && attachedBooking.departmentId === dbUser.departmentId);
+      if (!isOwner && !isSameDept) {
+        res.status(403).json({
+          error: 'Access denied: You are not authorized to view permission documents belonging to other faculty or departments.',
+        });
+        return;
+      }
+      await serveStoredFile(res, safeFilename);
+      return;
+    }
+
+    // For unattached files, verify that the requester is the original uploader
+    if (safeFilename.startsWith(`u-${dbUser.id}-`)) {
+      await serveStoredFile(res, safeFilename);
+      return;
+    }
+
+    res.status(403).json({
+      error: 'Access denied: You are not authorized to access this permission document.',
+    });
+  } catch (error) {
+    console.error('File download error:', error);
+    res.status(500).json({ error: 'Failed to retrieve permission document.' });
+  }
 }
 
 // Authenticated document retrieval route

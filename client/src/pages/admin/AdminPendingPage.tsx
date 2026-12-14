@@ -28,6 +28,7 @@ import {
 } from 'lucide-react';
 import { buildTripGoogleMapsUrl } from '../../utils/mapLink';
 import { RequisitionFoodStoreSummary } from '../../components/RequisitionFoodStoreSummary';
+import { openAuthorizedAttachment } from '../../utils/bookingPdfDownload';
 
 const formatVehicleDisplay = (v?: Vehicle | null) => {
   if (!v) return '';
@@ -555,14 +556,13 @@ export const AdminPendingPage: React.FC = () => {
                           <FileText className="w-3.5 h-3.5 text-blue-500" />
                           <span>Sanction Letter Attached</span>
                         </span>
-                        <a
-                          href={b.attachmentUrl}
-                          target="_blank"
-                          rel="noreferrer"
-                          className="font-bold text-blue-600 dark:text-blue-400 hover:underline"
+                        <button
+                          type="button"
+                          onClick={() => openAuthorizedAttachment(b.attachmentUrl!).catch((err) => setPageError(err.message || 'Unable to open document.'))}
+                          className="font-bold text-blue-600 dark:text-blue-400 hover:underline cursor-pointer"
                         >
                           Open ↗
-                        </a>
+                        </button>
                       </div>
                     )}
                   </div>

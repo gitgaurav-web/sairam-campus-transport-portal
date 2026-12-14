@@ -1,7 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { apiRequest, downloadCsvFile } from '../../services/api';
-import { downloadOfficialBookingPdf } from '../../utils/bookingPdfDownload';
+import { downloadOfficialBookingPdf, openAuthorizedAttachment } from '../../utils/bookingPdfDownload';
 import { useAuth } from '../../contexts/AuthContext';
 import { useToast } from '../../contexts/ToastContext';
 import { Booking, Hall, Department, Driver } from '../../types';
@@ -651,14 +651,13 @@ export const AdminBookingsPage: React.FC = () => {
                           {b.startTime} - {b.endTime}
                         </div>
                         {b.attachmentUrl && (
-                          <a
-                            href={b.attachmentUrl}
-                            target="_blank"
-                            rel="noreferrer"
-                            className="inline-block text-[11px] text-indigo-600 dark:text-indigo-400 hover:underline font-semibold mt-0.5"
+                          <button
+                            type="button"
+                            onClick={() => openAuthorizedAttachment(b.attachmentUrl!).catch((err) => toast.error(err.message || 'Unable to open document.'))}
+                            className="inline-block text-[11px] text-indigo-600 dark:text-indigo-400 hover:underline font-semibold mt-0.5 cursor-pointer"
                           >
                             📎 Proposal ↗
-                          </a>
+                          </button>
                         )}
                       </td>
                       <td className="py-3 px-3">
