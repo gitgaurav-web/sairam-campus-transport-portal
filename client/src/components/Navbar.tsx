@@ -164,9 +164,19 @@ export const Navbar: React.FC = () => {
   const profileMenuRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
-    if (user) {
+    if (!user) return;
+    loadNotifications();
+    const intervalId = window.setInterval(() => {
       loadNotifications();
-    }
+    }, 30000);
+    const handleFocus = () => {
+      loadNotifications();
+    };
+    window.addEventListener('focus', handleFocus);
+    return () => {
+      window.clearInterval(intervalId);
+      window.removeEventListener('focus', handleFocus);
+    };
   }, [user]);
 
   // Close notifications & profile menu on outside click or Escape

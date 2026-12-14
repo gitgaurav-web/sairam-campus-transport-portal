@@ -77,11 +77,11 @@ export const CampusGoogleMap: React.FC<CampusGoogleMapProps> = ({
           <div>
             <div className="flex items-center gap-2">
               <span className="text-[11px] font-bold uppercase tracking-widest text-amber-400">
-                Live Campus Transit Map
+                Campus Route & Stops Map
               </span>
               <span className="inline-flex items-center gap-1 text-[10px] font-bold px-2 py-0.5 rounded-full bg-emerald-500/20 text-emerald-400 border border-emerald-500/30">
                 <span className="h-1.5 w-1.5 rounded-full bg-emerald-400 animate-pulse" />
-                GPS Active
+                Route Map Ready
               </span>
             </div>
             <h3 className="text-lg font-bold text-white leading-tight">
