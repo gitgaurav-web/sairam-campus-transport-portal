@@ -1067,7 +1067,7 @@ export const CampusTransitExplorer: React.FC<CampusTransitExplorerProps> = ({
                       Corridor Stoppages Timeline
                     </span>
                     <span className="text-xs text-slate-400">
-                      Live GPS Speed: <strong className="text-emerald-400">{currentRoute?.currentSpeedKmH || 48} km/h</strong>
+                      Avg Scheduled Speed: <strong className="text-emerald-400">{currentRoute?.currentSpeedKmH || 48} km/h</strong>
                     </span>
                   </div>
                   <p className="text-xs text-slate-400">

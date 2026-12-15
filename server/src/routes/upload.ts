@@ -24,12 +24,13 @@ const upload = multer({
   storage: multer.memoryStorage(),
   limits: { fileSize: 10 * 1024 * 1024 }, // 10MB limit
   fileFilter: (_req, file, cb) => {
-    const allowedExts = ['.pdf', '.png', '.jpg', '.jpeg', '.doc', '.docx'];
+    const allowedExts = ['.pdf', '.png', '.jpg', '.jpeg', '.webp', '.doc', '.docx'];
     const allowedMimes = [
       'application/pdf',
       'image/jpeg',
       'image/png',
       'image/jpg',
+      'image/webp',
       'application/msword',
       'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
     ];
@@ -61,6 +62,13 @@ function verifyBufferSignature(buffer: Buffer, ext: string): boolean {
     if (cleanExt === '.jpg' || cleanExt === '.jpeg') {
       return buffer[0] === 0xff && buffer[1] === 0xd8 && buffer[2] === 0xff;
     }
+    if (cleanExt === '.webp') {
+      return (
+        buffer.length >= 12 &&
+        buffer.slice(0, 4).toString('ascii') === 'RIFF' &&
+        buffer.slice(8, 12).toString('ascii') === 'WEBP'
+      );
+    }
     if (cleanExt === '.docx') {
       return buffer[0] === 0x50 && buffer[1] === 0x4b && buffer[2] === 0x03 && buffer[3] === 0x04;
     }
@@ -91,7 +99,12 @@ router.post('/', authenticate, apiMutationRateLimiter, upload.single('file'), as
     }
 
     const uploaderId = req.user?.id || 'anon';
-    const safeFilename = `u-${uploaderId}-${Date.now()}-${Math.round(Math.random() * 1e9)}${ext}`;
+    const isAdminVehicleUpload =
+      req.query.purpose === 'vehicle' &&
+      ['ADMIN', 'SUPER_ADMIN'].includes(req.user?.role || '') &&
+      req.file.mimetype.toLowerCase().startsWith('image/');
+    const prefix = isAdminVehicleUpload ? 'veh' : 'u';
+    const safeFilename = `${prefix}-${uploaderId}-${Date.now()}-${Math.round(Math.random() * 1e9)}${ext}`;
 
     // Persist permanently inside DB so Render Free redeploys/restarts never lose uploaded Sanction Letters
     await prisma.uploadedFile.create({
@@ -148,6 +161,33 @@ async function serveStoredFile(res: Response, safeFilename: string): Promise<boo
 
 export async function handleAuthorizedFileDownload(req: Request, res: Response): Promise<void> {
   try {
+    const safeFilename = path.basename(req.params.filename as string);
+
+    // Public-readable fleet vehicle images uploaded by Admins (browser <img> tags do not send Bearer tokens).
+    // Strict guard: only image files prefixed with `veh-` or linked strictly to a Vehicle.image record (never Booking attachments).
+    const lowerExt = path.extname(safeFilename).toLowerCase();
+    const isImageExt = ['.png', '.jpg', '.jpeg', '.webp'].includes(lowerExt);
+    if (isImageExt) {
+      let isPublicVehicleAsset = safeFilename.startsWith('veh-');
+      if (!isPublicVehicleAsset) {
+        const linkedVehicle = await prisma.vehicle.findFirst({
+          where: { image: { contains: safeFilename } },
+          select: { id: true },
+        });
+        if (linkedVehicle) isPublicVehicleAsset = true;
+      }
+      if (isPublicVehicleAsset) {
+        const storedImg = await prisma.uploadedFile.findUnique({
+          where: { filename: safeFilename },
+          select: { mimeType: true },
+        });
+        if (!storedImg || storedImg.mimeType.toLowerCase().startsWith('image/')) {
+          await serveStoredFile(res, safeFilename);
+          return;
+        }
+      }
+    }
+
     const authHeader = req.headers.authorization;
     const token = (authHeader && authHeader.startsWith('Bearer '))
       ? authHeader.split(' ')[1]
@@ -175,8 +215,6 @@ export async function handleAuthorizedFileDownload(req: Request, res: Response):
       res.status(403).json({ error: 'User account is inactive or not found.' });
       return;
     }
-
-    const safeFilename = path.basename(req.params.filename as string);
 
     // Transport Admins, Master Admin, Principal, and Read-Only COO can inspect all attached sanction letters
     if (['ADMIN', 'SUPER_ADMIN', 'PRINCIPAL', 'EXECUTIVE'].includes(dbUser.role)) {

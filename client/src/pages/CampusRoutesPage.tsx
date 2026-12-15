@@ -68,10 +68,10 @@ export const CampusRoutesPage: React.FC = () => {
             <span>Campus Transit Network</span>
           </div>
           <h1 className="text-3xl sm:text-4xl font-extrabold text-slate-900 dark:text-white tracking-tight">
-            Daily Campus Bus Routes &amp; Live Map
+            Daily Campus Bus Routes &amp; Route Map
           </h1>
           <p className="mt-1 text-sm sm:text-base text-slate-500 dark:text-slate-400 max-w-2xl">
-            Real-time route timetables, stoppage timings, seat availability, and interactive Google Map for Sri Sairam College of Engineering daily commuters.
+            Daily route timetables, stoppage timings, seat capacity, and interactive Google Map for Sri Sairam College of Engineering daily commuters.
           </p>
         </div>
 

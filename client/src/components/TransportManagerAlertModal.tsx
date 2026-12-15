@@ -57,7 +57,7 @@ function playNotificationChime() {
 }
 
 export const TransportManagerAlertModal: React.FC = () => {
-  const { user, isAdmin } = useAuth();
+  const { user, isAdmin, isPrincipal } = useAuth();
   const navigate = useNavigate();
   const location = useLocation();
 
@@ -66,7 +66,7 @@ export const TransportManagerAlertModal: React.FC = () => {
   const seenInSessionRef = useRef<Set<string>>(new Set());
 
   useEffect(() => {
-    if (!user || !isAdmin) {
+    if (!user || (!isAdmin && !isPrincipal)) {
       setIsOpen(false);
       setPendingAlerts([]);
       return;
@@ -123,9 +123,9 @@ export const TransportManagerAlertModal: React.FC = () => {
       cancelled = true;
       clearInterval(interval);
     };
-  }, [user, isAdmin, location.pathname]);
+  }, [user, isAdmin, isPrincipal, location.pathname]);
 
-  if (!user || (!isAdmin && user.role !== 'PRINCIPAL') || !isOpen || pendingAlerts.length === 0) {
+  if (!user || (!isAdmin && !isPrincipal) || !isOpen || pendingAlerts.length === 0) {
     return null;
   }
 
@@ -250,7 +250,8 @@ export const TransportManagerAlertModal: React.FC = () => {
 
           {pendingAlerts.length > 1 && (
             <p className="text-[11px] text-slate-500 dark:text-slate-400 text-center font-medium">
-              + {pendingAlerts.length - 1} more pending {pendingAlerts.length - 1 === 1 ? 'requisition' : 'requisitions'} awaiting allocation
+              + {pendingAlerts.length - 1} more pending {pendingAlerts.length - 1 === 1 ? 'requisition' : 'requisitions'}{' '}
+              {isPrincipalUser ? 'awaiting Principal decision' : 'awaiting allocation'}
             </p>
           )}
 
@@ -267,7 +268,7 @@ export const TransportManagerAlertModal: React.FC = () => {
               onClick={handleReviewNow}
               className="px-5 py-2.5 rounded-xl bg-blue-600 hover:bg-blue-700 dark:bg-amber-500 dark:text-slate-950 dark:hover:bg-amber-400 text-white font-bold text-xs shadow-md transition flex items-center gap-1.5 cursor-pointer"
             >
-              <span>Check Fleet &amp; Assign Vehicle</span>
+              <span>{isPrincipalUser ? 'Review & Approve / Reject' : 'Check Fleet & Assign Vehicle'}</span>
               <ArrowRight className="w-4 h-4" />
             </button>
           </div>

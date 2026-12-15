@@ -258,7 +258,7 @@ export const Navbar: React.FC = () => {
     markSingleRead(n.id);
     setNotificationsOpen(false);
 
-    const match = n.message.match(/(?:BUS|CAR|VAN|AMB|HB)-[A-Z0-9]+(?:-[A-Z0-9]+)*/i);
+    const match = n.message.match(/(?:REQ|BUS|CAR|VAN|AMB|HB)-[A-Z0-9]+(?:-[A-Z0-9]+)*/i);
     const bookingId = match ? match[0] : '';
     const text = (n.title + ' ' + n.message).toLowerCase();
 
@@ -279,7 +279,7 @@ export const Navbar: React.FC = () => {
           navigate(bookingId ? `/admin/bookings?search=${encodeURIComponent(bookingId)}` : '/admin/bookings');
         }
       } else {
-        navigate('/user/bookings');
+        navigate(bookingId ? `/track-status?booking=${encodeURIComponent(bookingId)}` : '/user/bookings');
       }
       return;
     }

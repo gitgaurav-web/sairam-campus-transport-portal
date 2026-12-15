@@ -92,7 +92,7 @@ export const AdminVehiclesPage: React.FC = () => {
       form.append('file', file);
 
       const token = getAuthToken();
-      const res = await fetch('/api/upload', {
+      const res = await fetch('/api/upload?purpose=vehicle', {
         method: 'POST',
         headers: token ? { Authorization: `Bearer ${token}` } : {},
         body: form,
